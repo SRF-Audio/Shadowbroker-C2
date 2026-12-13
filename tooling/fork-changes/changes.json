@@ -1,26 +1,26 @@
 {
   "ignore": {
     "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157],
-    "commits": ["26a71c4"]
+    "commits": ["26a71c4", "17b3052"]
   },
   "changes": [
     {"title": "Pinned toolchain, Helm and Argo lint, Playwright evidence, no-comment hook", "kind": "tooling", "pr": 1},
     {"title": "AGENTS.md standing rules", "kind": "tooling", "pr": 2},
     {"title": "Tag published fork images and print ArgoCD pins", "kind": "tooling", "pr": 4},
-    {"title": "Pin popups, API list sizing and Meshtastic message age (upstream PR 790)", "kind": "fix", "commit": "b407612", "upstream_issues": [781, 782, 784, 785], "upstream_pr": 790},
+    {"title": "Pin popups, API list sizing and Meshtastic message age (upstream PR 790)", "kind": "fix", "commit": "b407612", "upstream_issues": [781, 782, 784, 785], "upstream_pr": 790, "merged_upstream": {"commit": "048a62f"}},
     {"title": "Scale bar remembers the chosen distance unit", "kind": "feature", "commit": "616677a", "upstream_issues": [788], "upstream_branch": "fix/scale-bar-unit-persist", "upstream_pr": 798},
     {"title": "Meshtastic chat keeps the text box when replying directly", "kind": "fix", "commit": "f1fff9c", "upstream_issues": [789], "upstream_branch": "fix/meshtastic-direct-reply", "upstream_pr": 799},
     {"title": "Pinned popups and the AI Intel panel allow text selection and copying", "kind": "fix", "commit": "3477a15", "upstream_issues": [787], "upstream_branch": "fix/text-selection-upstream", "upstream_pr": 800},
-    {"title": "Proxy PATCH requests through the catch-all API route", "kind": "fix", "pr": 14, "fork_issues": [5], "upstream_issues": [782], "upstream_branch": "fix/proxy-patch-method", "upstream_pr": 797},
-    {"title": "Zoom to a local view when a custom pin is clicked", "kind": "fix", "pr": 15, "fork_issues": [8], "upstream_branch": "fix/pin-click-zoom-upstream", "upstream_pr": 796},
+    {"title": "Proxy PATCH requests through the catch-all API route", "kind": "fix", "pr": 14, "fork_issues": [5], "upstream_issues": [782], "upstream_branch": "fix/proxy-patch-method", "upstream_pr": 797, "merged_upstream": {"commit": "55d765f"}},
+    {"title": "Zoom to a local view when a custom pin is clicked", "kind": "fix", "pr": 15, "fork_issues": [8], "upstream_branch": "fix/pin-click-zoom-upstream", "upstream_pr": 796, "merged_upstream": {"commit": "ce4464c"}},
     {"title": "Fix squashed Meshtastic reply input beside the direct target chip", "kind": "fix", "pr": 16},
     {"title": "Wrap unbroken Meshtastic payloads in the chat view", "kind": "fix", "pr": 17},
     {"title": "Remove unused imports flagged in page.tsx", "kind": "fix", "pr": 18},
-    {"title": "Let Tools header tabs shrink so AI Intel is not clipped", "kind": "fix", "pr": 23, "fork_issues": [22], "upstream_branch": "fix/tools-header-overflow", "upstream_pr": 792},
+    {"title": "Let Tools header tabs shrink so AI Intel is not clipped", "kind": "fix", "pr": 23, "fork_issues": [22], "upstream_branch": "fix/tools-header-overflow", "upstream_pr": 792, "merged_upstream": {"commit": "6412439"}},
     {"title": "Sync the map pin popup when an AI Intel pin row is clicked", "kind": "fix", "pr": 24, "fork_issues": [21]},
     {"title": "Stop wheel events in pin popups from zooming the map", "kind": "fix", "pr": 25, "fork_issues": [7]},
-    {"title": "Collapse the public mesh notice once acknowledged and remember it", "kind": "fix", "pr": 26, "fork_issues": [10], "upstream_branch": "fix/meshtastic-public-ack-upstream", "upstream_pr": 793},
-    {"title": "Release the Meshtastic send lock on every failure path", "kind": "fix", "pr": 27, "fork_issues": [19], "upstream_branch": "fix/meshtastic-send-lock-upstream", "upstream_pr": 794},
+    {"title": "Collapse the public mesh notice once acknowledged and remember it", "kind": "fix", "pr": 26, "fork_issues": [10], "upstream_branch": "fix/meshtastic-public-ack-upstream", "upstream_pr": 793, "merged_upstream": {"commit": "52bc2f6"}},
+    {"title": "Release the Meshtastic send lock on every failure path", "kind": "fix", "pr": 27, "fork_issues": [19], "upstream_branch": "fix/meshtastic-send-lock-upstream", "upstream_pr": 794, "merged_upstream": {"commit": "83def26"}},
     {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 28, "fork_issues": [11]},
     {"title": "Keep base64 and non-text Meshtastic payloads out of the chat feed", "kind": "fix", "pr": 29, "fork_issues": [12], "upstream_branch": "fix/meshtastic-nontext-payloads-upstream", "upstream_pr": 795},
     {"title": "Near Me is unit-aware, clickable and explicit about what it searched", "kind": "feature", "pr": 30, "fork_issues": [9]},
@@ -32,7 +32,7 @@
     {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 81, "fork_issues": [40]},
     {"title": "Pick the nearest track within a per-layer hit radius and ring it on hover", "kind": "fix", "pr": 86, "fork_issues": [41]},
     {"title": "Clear eslint warnings outside MeshChat with real types, deps and dead code removal", "kind": "fix", "pr": 88},
-    {"title": "Replace orjson with msgspec after unfixed orjson advisories", "kind": "fix", "pr": 96, "fork_issues": [94]},
+    {"title": "Replace orjson with msgspec after unfixed orjson advisories", "kind": "fix", "pr": 96, "fork_issues": [94], "upstream_pr": 812, "merged_upstream": {"commit": "40e00ba"}},
     {"title": "Open the article link when a news headline has no map coordinates", "kind": "fix", "pr": 98, "fork_issues": [97]},
     {"title": "Keep map popups clear of HUD panels with a callout back to the track", "kind": "fix", "pr": 101, "fork_issues": [100]},
     {"title": "Switch selection in one click and clear only on a blank map click", "kind": "fix", "pr": 99, "fork_issues": [41]},
@@ -48,6 +48,9 @@
     {"title": "Open a popup for internet outage markers", "kind": "feature", "pr": 142, "fork_issues": [141]},
     {"title": "Open popups for thermal hotspot and malware C2 markers", "kind": "feature", "pr": 145, "fork_issues": [141]},
     {"title": "Run only the CI jobs a change needs", "kind": "tooling", "pr": 147},
-    {"title": "Popup HUD avoidance returns to place, sees the left panel and fits wide popups", "kind": "fix", "pr": 156, "fork_issues": [155]}
+    {"title": "Popup HUD avoidance returns to place, sees the left panel and fits wide popups", "kind": "fix", "pr": 156, "fork_issues": [155]},
+    {"title": "Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS", "kind": "fix", "pr": 152},
+    {"title": "Clear NewsFeed lint warnings", "kind": "fix", "pr": 154},
+    {"title": "Skip the generated privacy core wasm output in eslint", "kind": "tooling", "pr": 161}
   ]
 }
