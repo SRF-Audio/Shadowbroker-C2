@@ -4,8 +4,19 @@ on:
   push:
     branches: ["main"]
     tags: ["v*.*.*"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/images/**"
+      - LICENSE
+      - viewer/**
+      - openclaw-skills/**
+      - .github/ISSUE_TEMPLATE/**
   pull_request:
     branches: ["main"]
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'docker-publish-main' || format('docker-publish-{0}', github.ref) }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -14,15 +25,42 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
     outputs:
       image_frontend: ${{ steps.paths.outputs.image_frontend }}
       image_backend: ${{ steps.paths.outputs.image_backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+      - name: Log into registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Find the commits of the last published images
+        id: published
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "frontend=$(bash tooling/ci/published-revision frontend)" >> "$GITHUB_OUTPUT"
+          echo "backend=$(bash tooling/ci/published-revision backend)" >> "$GITHUB_OUTPUT"
       - id: paths
-        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}"
+        env:
+          EVENT: ${{ github.ref_type == 'tag' && 'tag' || github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PUBLISHED_FRONTEND: ${{ steps.published.outputs.frontend }}
+          PUBLISHED_BACKEND: ${{ steps.published.outputs.backend }}
+        run: >-
+          python3 -I tooling/ci/changed_paths.py
+          --event "$EVENT"
+          --before "$BEFORE"
+          --published-frontend "$PUBLISHED_FRONTEND"
+          --published-backend "$PUBLISHED_BACKEND"
 
   ci-gate:
     name: CI Gate
@@ -32,6 +70,7 @@ jobs:
     needs: [ci-gate, changes]
     if: needs.changes.outputs.image_frontend == 'true'
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -48,7 +87,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lowercase image name
         run: echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: buildx_first
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        continue-on-error: true
+        timeout-minutes: 5
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.buildx_first.outcome == 'failure'
+        timeout-minutes: 5
       - name: Log into registry
         if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -88,18 +133,20 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build-frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Lowercase image name
-        run: echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
+      - name: Lowercase image name and name the commit tag
+        run: |
+          echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
+          echo "COMMIT_TAG=sha-${GITHUB_SHA:0:12}" >> $GITHUB_ENV
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: /tmp/digests/frontend
           pattern: digests-frontend-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
@@ -113,6 +160,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.COMMIT_TAG }},enable={{is_default_branch}}
       - name: Create and push manifest
         working-directory: /tmp/digests/frontend
         run: |
@@ -124,6 +172,7 @@ jobs:
     needs: [ci-gate, changes]
     if: needs.changes.outputs.image_backend == 'true'
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
@@ -140,7 +189,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lowercase image name
         run: echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: buildx_first
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        continue-on-error: true
+        timeout-minutes: 5
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.buildx_first.outcome == 'failure'
+        timeout-minutes: 5
       - name: Log into registry
         if: github.event_name != 'pull_request'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -181,18 +236,20 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build-backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Lowercase image name
-        run: echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
+      - name: Lowercase image name and name the commit tag
+        run: |
+          echo "IMAGE_NAME=${IMAGE_NAME,,}" >> $GITHUB_ENV
+          echo "COMMIT_TAG=sha-${GITHUB_SHA:0:12}" >> $GITHUB_ENV
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: /tmp/digests/backend
           pattern: digests-backend-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
@@ -206,6 +263,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.COMMIT_TAG }},enable={{is_default_branch}}
       - name: Create and push manifest
         working-directory: /tmp/digests/backend
         run: |

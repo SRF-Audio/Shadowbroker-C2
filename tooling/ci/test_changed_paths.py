@@ -1,5 +1,8 @@
+import argparse
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -61,6 +64,87 @@ class Classify(unittest.TestCase):
         self.assertTrue(cp.matches("c.md", ["**/*.md"]))
         self.assertFalse(cp.matches("a/c.mdx", ["**/*.md"]))
         self.assertTrue(cp.matches("docker-compose.e2e.yml", ["docker-compose*.yml"]))
+
+
+class PushRepo(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.root = Path(self.dir.name)
+        self.git("init", "-q")
+        self.shas = []
+        self.original_root = cp.ROOT
+        cp.ROOT = self.root
+        self.addCleanup(setattr, cp, "ROOT", self.original_root)
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip()
+
+    def commit(self, path):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(str(len(self.shas)))
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", path)
+        sha = self.git("rev-parse", "HEAD")
+        self.shas.append(sha)
+        return sha
+
+    def resolve(self, before, frontend="", backend=""):
+        args = argparse.Namespace(
+            event="push",
+            before=before,
+            published_frontend=frontend,
+            published_backend=backend,
+        )
+        return {k for k, v in cp.resolve(args, RULES).items() if v}
+
+    def test_docs_push_builds_nothing(self):
+        first = self.commit("frontend/a.ts")
+        self.commit("README.md")
+        got = self.resolve(first, first, first)
+        self.assertEqual(got, {"docs"})
+
+    def test_unbuilt_earlier_commit_is_not_forgotten(self):
+        published = self.commit("start.sh")
+        self.commit("backend/a.py")
+        before = self.commit("frontend/a.ts")
+        self.commit("README.md")
+        got = self.resolve(before, published, published)
+        self.assertTrue({"image_frontend", "image_backend"} <= got)
+
+    def test_frontend_only_since_published_skips_backend_image(self):
+        published = self.commit("backend/a.py")
+        before = self.commit("frontend/a.ts")
+        self.commit("frontend/b.ts")
+        got = self.resolve(before, published, published)
+        self.assertIn("image_frontend", got)
+        self.assertNotIn("image_backend", got)
+
+    def test_unknown_published_revision_builds_both(self):
+        before = self.commit("frontend/a.ts")
+        self.commit("frontend/b.ts")
+        got = self.resolve(before, "", "")
+        self.assertTrue({"image_frontend", "image_backend"} <= got)
+
+    def test_unknown_before_runs_everything(self):
+        self.commit("frontend/a.ts")
+        got = self.resolve("0" * 40)
+        self.assertTrue({"frontend", "backend", "windows", "helm", "docs"} <= got)
+
+    def test_tag_event_runs_everything(self):
+        self.commit("README.md")
+        args = argparse.Namespace(
+            event="tag", before="", published_frontend="", published_backend=""
+        )
+        self.assertTrue(all(cp.resolve(args, RULES).values()))
 
 
 if __name__ == "__main__":

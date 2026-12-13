@@ -3,6 +3,13 @@ name: CI - Lint & Test
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/images/**"
+      - LICENSE
+      - viewer/**
+      - openclaw-skills/**
+      - .github/ISSUE_TEMPLATE/**
   pull_request:
     branches: [main]
   workflow_call:
@@ -40,9 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - id: paths
-        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}"
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}" --before "$BEFORE"
 
   secret-scan:
     name: Secret Scan
