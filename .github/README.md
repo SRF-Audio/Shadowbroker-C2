@@ -25,9 +25,9 @@ It is a personal project. It is not affiliated with or endorsed by the upstream 
 
 ## Features that differ from ShadowBroker
 
-This variant adds 48 changes, 7 of which are integrated upstream.
+This variant adds 49 changes, 7 of which are integrated upstream.
 
-Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
+Compared against upstream `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
 ### Features
 
@@ -84,6 +84,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Let the Upstream PR workflow be started by hand and tolerate register gaps | [#139](https://github.com/SRF-Audio/ShadowBroker-C2/pull/139) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ac409d3d8f337666bcc3a976a4ecf21171c2f5c8...22c926b52ea19c618aec45093fdd731754037102) | Fork only |
 | Run only the CI jobs a change needs | [#147](https://github.com/SRF-Audio/ShadowBroker-C2/pull/147) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/07db4be00d2067173de8e279b2e7abffdccf44ae...97c6248d3bf1e37d9af10394330bb41e40072d98) | Fork only |
 | Skip the generated privacy core wasm output in eslint | [#161](https://github.com/SRF-Audio/ShadowBroker-C2/pull/161) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/2265f97e7ee08c71a3290d73b825886a2ac08632...3bb7a80f4ed9026628c930fe84e15a3f99cf74d7) | Fork only |
+| Make pushes to main path-aware and serialise image publishing | [#164](https://github.com/SRF-Audio/ShadowBroker-C2/pull/164) | [#163](https://github.com/SRF-Audio/ShadowBroker-C2/issues/163) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/66fd9d7fddf78e343615e9152badd546ed4bd438...fd51c491c1976ae1eb459c52cc3d5578590068d4) | Fork only |
 
 ## Merged into upstream
 
