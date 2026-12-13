@@ -245,7 +245,6 @@ import uvicorn
 import hashlib
 import math
 import json as json_mod
-import msgspec
 import socket
 from cachetools import TTLCache
 import threading
@@ -903,7 +902,7 @@ def _release_attestation_snapshot() -> dict[str, Any]:
     file_required = bool(explicit_raw)
     if candidate.exists():
         try:
-            payload = msgspec.json.decode(candidate.read_bytes())
+            payload = json_mod.loads(candidate.read_bytes())
             if not isinstance(payload, dict):
                 raise ValueError("release attestation payload must be an object")
             source = "file"
@@ -4765,9 +4764,8 @@ async def mesh_messages(
     channel: str = "",
     limit: int = 30,
     include_direct: bool = False,
-    include_packets: bool = True,
 ):
-    """Get recent Meshtastic messages from the MQTT bridge, with non-text packets as labelled rows unless include_packets is false."""
+    """Get recent Meshtastic text messages from the MQTT bridge."""
     from services.sigint_bridge import sigint_grid
 
     bridge = sigint_grid.mesh
@@ -4787,8 +4785,6 @@ async def mesh_messages(
         msgs = [m for m in msgs if m.get("root", "").upper() == root_filter]
     if channel:
         msgs = [m for m in msgs if m.get("channel", "").lower() == channel.lower()]
-    if not include_packets:
-        msgs = [m for m in msgs if m.get("kind", "text") == "text"]
     if not include_direct:
         msgs = [
             m
