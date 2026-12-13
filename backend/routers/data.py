@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from limiter import limiter
 from auth import require_admin, require_local_operator
 from services.data_fetcher import update_all_data
-import msgspec
+from services import json_bytes
 import json as json_mod
 
 logger = logging.getLogger(__name__)
@@ -187,12 +187,9 @@ def _sanitize_payload(value):
     return value
 
 
-_LIVE_DATA_ENCODER = msgspec.json.Encoder(enc_hook=str)
-
-
 def _live_data_json_bytes(payload: dict) -> bytes:
-    """Serialize dashboard payloads with the same defensive msgspec options everywhere."""
-    return _LIVE_DATA_ENCODER.encode(_sanitize_payload(payload))
+    """Serialize dashboard payloads with the same defensive options everywhere."""
+    return json_bytes.dumps(_sanitize_payload(payload), default=str)
 
 
 def _cached_live_data_bytes(etag: str, build_payload_fn: Callable[[], dict]) -> bytes:
