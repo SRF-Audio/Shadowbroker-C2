@@ -44,41 +44,112 @@ helm install shadowbroker bjw-s-labs/app-template \
 
 The backend deployment runs with the following settings by default:
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `controllers.backend.type` | Controller type | `deployment` |
-| `controllers.backend.strategy` | Update strategy | `RollingUpdate` |
-| `controllers.backend.rollingUpdate.unavailable` | Max unavailable during update | `1` |
-| `controllers.backend.containers.main.runAsUser` | Security context user | `1001` |
-| `controllers.backend.containers.main.runAsGroup` | Security context group | `1001` |
-| `controllers.backend.containers.main.image.repository` | Container image | `registry.gitlab.com/bigbodycobain/shadowbroker/backend` (or `ghcr.io/bigbodycobain/shadowbroker-backend`) |
-| `controllers.backend.containers.main.image.tag` | Container tag | `latest` |
-| `controllers.backend.service.type` | Service type | `ClusterIP` |
-| `controllers.backend.service.ports.http.port` | HTTP port | `8000` |
+| Parameter                                              | Description                   | Default                                                                                                    |
+| ------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `controllers.backend.type`                             | Controller type               | `deployment`                                                                                               |
+| `controllers.backend.strategy`                         | Update strategy               | `RollingUpdate`                                                                                            |
+| `controllers.backend.rollingUpdate.unavailable`        | Max unavailable during update | `1`                                                                                                        |
+| `controllers.backend.containers.main.runAsUser`        | Security context user         | `1001`                                                                                                     |
+| `controllers.backend.containers.main.runAsGroup`       | Security context group        | `1001`                                                                                                     |
+| `controllers.backend.containers.main.image.repository` | Container image               | `registry.gitlab.com/bigbodycobain/shadowbroker/backend` (or `ghcr.io/bigbodycobain/shadowbroker-backend`) |
+| `controllers.backend.containers.main.image.tag`        | Container tag                 | `latest`                                                                                                   |
+| `controllers.backend.service.type`                     | Service type                  | `ClusterIP`                                                                                                |
+| `controllers.backend.service.ports.http.port`          | HTTP port                     | `8000`                                                                                                     |
 
 #### Backend Environment Variables
 
-The following environment variables are configured via secrets:
+Credentials are passed by reference, never as values in a values file. The backend reads every key of the referenced Secrets as an environment variable, so each key must be named exactly like the variable it sets, for example `AIS_API_KEY`, `OPENSKY_CLIENT_ID` or `FIRMS_MAP_KEY`. See `.env.example` in the repository root for the full list of variables.
 
-- `AIS_API_KEY` - API key for AIS service
-- `OPENSKY_CLIENT_ID` - OpenSky client ID
-- `OPENSKY_CLIENT_SECRET` - OpenSky client secret
+By default the chart references one Secret named `shadowbroker-env` and marks it optional. The pods start even if the Secret does not exist or holds only some keys. A data source whose key is absent stays unavailable.
 
-These can be injected using a Secret resource or Kubernetes ConfigMap.
+Any tool that produces a Kubernetes Secret works. The chart does not need to change.
+
+Plain Kubernetes Secret:
+
+```bash
+kubectl create secret generic shadowbroker-env \
+  --namespace shadowbroker \
+  --from-literal=AIS_API_KEY=... \
+  --from-literal=OPENSKY_CLIENT_ID=... \
+  --from-literal=OPENSKY_CLIENT_SECRET=...
+```
+
+1Password Kubernetes operator. Name the item fields after the environment variables and let the operator create the Secret:
+
+```yaml
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: shadowbroker-env
+  namespace: shadowbroker
+spec:
+  itemPath: vaults/<vault>/items/<item>
+```
+
+External Secrets Operator with Vault, or any other store it supports:
+
+```yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: shadowbroker-env
+  namespace: shadowbroker
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault
+  target:
+    name: shadowbroker-env
+  dataFrom:
+    - extract:
+        key: shadowbroker
+```
+
+To read from a differently named Secret, or from several, replace the list in your values file. Helm replaces lists as a whole, so repeat every Secret you want:
+
+```yaml
+shadowbroker:
+  controllers:
+    backend:
+      containers:
+        main:
+          envFrom:
+            - secretRef:
+                name: shadowbroker-feeds
+                optional: true
+            - secretRef:
+                name: shadowbroker-mesh
+                optional: true
+```
+
+When a Secret stores a key under a different name than the variable, reference that single key. Unlike `envFrom`, a missing key here stops the pod from starting:
+
+```yaml
+shadowbroker:
+  controllers:
+    backend:
+      containers:
+        main:
+          env:
+            AIS_API_KEY:
+              secretKeyRef:
+                name: my-secret
+                key: ais-token
+```
 
 ### Frontend Service
 
 The frontend deployment configuration:
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `controllers.frontend.type` | Controller type | `deployment` |
-| `controllers.frontend.strategy` | Update strategy | `RollingUpdate` |
-| `controllers.frontend.rollingUpdate.unavailable` | Max unavailable during update | `1` |
-| `controllers.frontend.containers.main.runAsUser` | Security context user | `1001` |
-| `controllers.frontend.containers.main.runAsGroup` | Security context group | `1001` |
-| `controllers.frontend.containers.main.image.repository` | Container image | `registry.gitlab.com/bigbodycobain/shadowbroker/frontend` (or `ghcr.io/bigbodycobain/shadowbroker-frontend`) |
-| `controllers.frontend.containers.main.image.tag` | Container tag | `latest` |
+| Parameter                                               | Description                   | Default                                                                                                      |
+| ------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `controllers.frontend.type`                             | Controller type               | `deployment`                                                                                                 |
+| `controllers.frontend.strategy`                         | Update strategy               | `RollingUpdate`                                                                                              |
+| `controllers.frontend.rollingUpdate.unavailable`        | Max unavailable during update | `1`                                                                                                          |
+| `controllers.frontend.containers.main.runAsUser`        | Security context user         | `1001`                                                                                                       |
+| `controllers.frontend.containers.main.runAsGroup`       | Security context group        | `1001`                                                                                                       |
+| `controllers.frontend.containers.main.image.repository` | Container image               | `registry.gitlab.com/bigbodycobain/shadowbroker/frontend` (or `ghcr.io/bigbodycobain/shadowbroker-frontend`) |
+| `controllers.frontend.containers.main.image.tag`        | Container tag                 | `latest`                                                                                                     |
 
 #### Frontend Environment Variables
 
@@ -86,12 +157,12 @@ The frontend deployment configuration:
 
 ### Service Configuration
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `service.backend.type` | Service type | `ClusterIP` |
-| `service.backend.ports.http.port` | Backend HTTP port | `8000` |
-| `service.frontend.type` | Service type | `ClusterIP` |
-| `service.frontend.ports.http.port` | Frontend HTTP port | `3000` |
+| Parameter                          | Description        | Default     |
+| ---------------------------------- | ------------------ | ----------- |
+| `service.backend.type`             | Service type       | `ClusterIP` |
+| `service.backend.ports.http.port`  | Backend HTTP port  | `8000`      |
+| `service.frontend.type`            | Service type       | `ClusterIP` |
+| `service.frontend.ports.http.port` | Frontend HTTP port | `3000`      |
 
 ## Uninstall
 
