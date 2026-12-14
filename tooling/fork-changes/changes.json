@@ -55,6 +55,7 @@
     {"title": "Make pushes to main path-aware and serialise image publishing", "kind": "tooling", "pr": 164, "fork_issues": [163]},
     {"title": "Popup HUD avoidance re-measures when a HUD column scrolls", "kind": "fix", "pr": 170, "fork_issues": [169]},
     {"title": "Hover quick-view with type and ID", "kind": "feature", "pr": 175, "fork_issues": [42]},
-    {"title": "Helm chart takes credentials from optional Secrets by reference", "kind": "fix", "pr": 176, "fork_issues": [43], "upstream_branch": "fix/helm-secret-refs-upstream"}
+    {"title": "Helm chart takes credentials from optional Secrets by reference", "kind": "fix", "pr": 176, "fork_issues": [43], "upstream_branch": "fix/helm-secret-refs-upstream"},
+    {"title": "Check live Mode B status before showing the SAR mode chooser", "kind": "fix", "pr": 179, "fork_issues": [177], "upstream_branch": "fix/sar-chooser-live-status-upstream"}
   ]
 }
