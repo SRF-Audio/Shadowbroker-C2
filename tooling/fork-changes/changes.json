@@ -52,6 +52,7 @@
     {"title": "Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS", "kind": "fix", "pr": 152},
     {"title": "Clear NewsFeed lint warnings", "kind": "fix", "pr": 154},
     {"title": "Skip the generated privacy core wasm output in eslint", "kind": "tooling", "pr": 161},
-    {"title": "Make pushes to main path-aware and serialise image publishing", "kind": "tooling", "pr": 164, "fork_issues": [163]}
+    {"title": "Make pushes to main path-aware and serialise image publishing", "kind": "tooling", "pr": 164, "fork_issues": [163]},
+    {"title": "Popup HUD avoidance re-measures when a HUD column scrolls", "kind": "fix", "pr": 170, "fork_issues": [169]}
   ]
 }
