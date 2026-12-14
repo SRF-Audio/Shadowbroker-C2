@@ -49,7 +49,7 @@
     {"title": "Open popups for thermal hotspot and malware C2 markers", "kind": "feature", "pr": 145, "fork_issues": [141]},
     {"title": "Run only the CI jobs a change needs", "kind": "tooling", "pr": 147},
     {"title": "Popup HUD avoidance returns to place, sees the left panel and fits wide popups", "kind": "fix", "pr": 156, "fork_issues": [155]},
-    {"title": "Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS", "kind": "fix", "pr": 152},
+    {"title": "Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS", "kind": "fix", "pr": 152, "upstream_branch": "fix/aircraft-type-match-upstream", "upstream_pr": 813},
     {"title": "Clear NewsFeed lint warnings", "kind": "fix", "pr": 154},
     {"title": "Skip the generated privacy core wasm output in eslint", "kind": "tooling", "pr": 161},
     {"title": "Make pushes to main path-aware and serialise image publishing", "kind": "tooling", "pr": 164, "fork_issues": [163]},
