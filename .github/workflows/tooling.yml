@@ -73,6 +73,8 @@ jobs:
         run: bash tooling/bin/setup --all
       - name: Helm lint, template and kubeconform
         run: bash tooling/lint/helm-lint
+      - name: Helm secret reference rendering
+        run: bash tooling/lint/helm-secret-refs-test
 
   docs:
     needs: changes
