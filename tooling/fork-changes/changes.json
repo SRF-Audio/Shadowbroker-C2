@@ -53,6 +53,7 @@
     {"title": "Clear NewsFeed lint warnings", "kind": "fix", "pr": 154, "fork_issues": [172], "upstream_branch": "fix/news-feed-lint-upstream", "upstream_pr": 814},
     {"title": "Skip the generated privacy core wasm output in eslint", "kind": "tooling", "pr": 161},
     {"title": "Make pushes to main path-aware and serialise image publishing", "kind": "tooling", "pr": 164, "fork_issues": [163]},
-    {"title": "Popup HUD avoidance re-measures when a HUD column scrolls", "kind": "fix", "pr": 170, "fork_issues": [169]}
+    {"title": "Popup HUD avoidance re-measures when a HUD column scrolls", "kind": "fix", "pr": 170, "fork_issues": [169]},
+    {"title": "Hover quick-view with type and ID", "kind": "feature", "pr": 175, "fork_issues": [42]}
   ]
 }

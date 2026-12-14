@@ -65,3 +65,21 @@ export function pickNearestFeature<F extends PickableFeature>(
 export function isBlankMapClick(hits: ReadonlyArray<unknown> | null | undefined): boolean {
   return !hits || hits.length === 0;
 }
+
+export function pickFeaturesWithin<F extends PickableFeature>(
+  features: readonly F[],
+  point: PickPoint,
+  project: (lngLat: [number, number]) => PickPoint,
+): F[] {
+  const hits: { feature: F; distance: number }[] = [];
+  for (const feature of features) {
+    if (feature.geometry.type !== 'Point') continue;
+    const [lng, lat] = feature.geometry.coordinates;
+    const screen = project([lng, lat]);
+    const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
+    if (distance > hitRadiusFor(feature.layer?.id)) continue;
+    hits.push({ feature, distance });
+  }
+  hits.sort((a, b) => a.distance - b.distance);
+  return hits.map((h) => h.feature);
+}

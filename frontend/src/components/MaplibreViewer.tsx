@@ -176,7 +176,15 @@ import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSv
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { selectionOpacity } from '@/components/map/selectionDim';
-import { hitRadiusFor, isBlankMapClick, maxHitRadius, pickNearestFeature } from '@/components/map/trackPicker';
+import {
+  hitRadiusFor,
+  isBlankMapClick,
+  maxHitRadius,
+  pickFeaturesWithin,
+  pickNearestFeature,
+} from '@/components/map/trackPicker';
+import HoverQuickView, { type HoverTip } from '@/components/map/HoverQuickView';
+import { summarizeHover } from '@/components/map/hoverQuickView';
 import { useDynamicMapLayersWorker } from '@/components/map/hooks/useDynamicMapLayersWorker';
 import { useStaticMapLayersWorker } from '@/components/map/hooks/useStaticMapLayersWorker';
 import { applyDynamicLayerInterp } from '@/components/map/applyDynamicLayerInterp';
@@ -2054,6 +2062,7 @@ const MaplibreViewer = ({
   });
   const [hoverCursor, setHoverCursor] = useState<string | undefined>(undefined);
   const hoverFrameRef = useRef<number | null>(null);
+  const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
 
   const pickTrackAt = useCallback((point: { x: number; y: number }) => {
     const map = mapRef.current?.getMap();
@@ -2070,6 +2079,35 @@ const MaplibreViewer = ({
     );
     return pickNearestFeature(features, point, (lngLat) => map.project(lngLat))?.feature ?? null;
   }, []);
+
+  const pickAllAt = useCallback((point: { x: number; y: number }) => {
+    const map = mapRef.current?.getMap();
+    if (!map) return [];
+    const layers = interactiveLayerIdsRef.current.filter((id) => map.getLayer(id));
+    if (layers.length === 0) return [];
+    const radius = maxHitRadius(layers);
+    const features = map.queryRenderedFeatures(
+      [
+        [point.x - radius, point.y - radius],
+        [point.x + radius, point.y + radius],
+      ],
+      { layers },
+    );
+    return pickFeaturesWithin(features, point, (lngLat) => map.project(lngLat));
+  }, []);
+
+  const hoverSuppressed =
+    isMapInteracting ||
+    Boolean(measureMode) ||
+    pinPlacementMode ||
+    sarAoiDropMode ||
+    Boolean(pendingPin) ||
+    Boolean(openPinDetailId);
+  const hoverSuppressedRef = useRef(hoverSuppressed);
+  useEffect(() => {
+    hoverSuppressedRef.current = hoverSuppressed;
+    if (hoverSuppressed) setHoverTip(null);
+  }, [hoverSuppressed]);
 
   const setHoverRing = useCallback((feature: ReturnType<typeof pickTrackAt>) => {
     const source = mapRef.current?.getMap().getSource('hover-ring') as
@@ -2099,13 +2137,24 @@ const MaplibreViewer = ({
       const point = evt.point;
       hoverFrameRef.current = requestAnimationFrame(() => {
         hoverFrameRef.current = null;
+        if (hoverSuppressedRef.current) return;
         const picked = pickTrackAt(point);
         setHoverRing(picked);
         setHoverCursor(picked ? 'pointer' : undefined);
+        const summary = summarizeHover(pickAllAt(point));
+        setHoverTip(summary ? { x: point.x, y: point.y, summary } : null);
       });
     },
-    [onMouseCoords, pickTrackAt, setHoverRing],
+    [onMouseCoords, pickTrackAt, pickAllAt, setHoverRing],
   );
+
+  const handleMouseLeave = useCallback(() => {
+    if (hoverFrameRef.current !== null) cancelAnimationFrame(hoverFrameRef.current);
+    hoverFrameRef.current = null;
+    setHoverRing(null);
+    setHoverCursor(undefined);
+    setHoverTip(null);
+  }, [setHoverRing]);
 
   const opacityFilter = selectionOpacity(selectedEntity);
 
@@ -2143,6 +2192,7 @@ const MaplibreViewer = ({
           updateBounds();
         }}
         onMouseMove={handleMouseMove}
+        onMouseOut={handleMouseLeave}
         cursor={hoverCursor}
         onContextMenu={(evt) => {
           evt.preventDefault();
@@ -7064,6 +7114,7 @@ const MaplibreViewer = ({
         <MeasurementLayers measurePoints={measurePoints} />
       </Map>
       )}
+      {hoverTip && !hoverSuppressed && <HoverQuickView tip={hoverTip} />}
     </div>
   );
 };
