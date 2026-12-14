@@ -25,9 +25,9 @@ It is a personal project. It is not affiliated with or endorsed by the upstream 
 
 ## Features that differ from ShadowBroker
 
-This variant adds 49 changes, 7 of which are integrated upstream.
+This variant adds 50 changes, 7 of which are integrated upstream.
 
-Compared against upstream `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
+Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
 ### Features
 
@@ -68,8 +68,9 @@ Compared against upstream `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCoba
 | Clear the four AIIntelPanel lint warnings upstream | [#133](https://github.com/SRF-Audio/ShadowBroker-C2/pull/133) | [#92](https://github.com/SRF-Audio/ShadowBroker-C2/issues/92) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/39154af47a359382e945e5761f7047a8d70d6e8b...e10c4b2d3c15eba552b37ab2ca1d856cfccc7343) | [Upstream PR #808](https://github.com/BigBodyCobain/Shadowbroker/pull/808) open |
 | Clear the 14 eslint warnings in MaplibreViewer | [#146](https://github.com/SRF-Audio/ShadowBroker-C2/pull/146) | [#143](https://github.com/SRF-Audio/ShadowBroker-C2/issues/143) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/07db4be00d2067173de8e279b2e7abffdccf44ae...fa05841097219e73f21d6b9faebf541e3916c84e) | [Upstream PR #810](https://github.com/BigBodyCobain/Shadowbroker/pull/810) open |
 | Popup HUD avoidance returns to place, sees the left panel and fits wide popups | [#156](https://github.com/SRF-Audio/ShadowBroker-C2/pull/156) | [#155](https://github.com/SRF-Audio/ShadowBroker-C2/issues/155) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/734d613d8baaca8988586b70829a4275e65df3b7...720d17ff3be3b30bba10e36da98e73f136bc241e) | Fork only |
-| Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS | [#152](https://github.com/SRF-Audio/ShadowBroker-C2/pull/152) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6b62c0c43b467468b3e8e865488c8fb983577bce...ec0c3ecb86901877043ff7440177f1ee24be0fee) | Fork only |
+| Identify aircraft types from backend data so civil aircraft are not shown as E-3 AWACS | [#152](https://github.com/SRF-Audio/ShadowBroker-C2/pull/152) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6b62c0c43b467468b3e8e865488c8fb983577bce...ec0c3ecb86901877043ff7440177f1ee24be0fee) | [Upstream PR #813](https://github.com/BigBodyCobain/Shadowbroker/pull/813) open |
 | Clear NewsFeed lint warnings | [#154](https://github.com/SRF-Audio/ShadowBroker-C2/pull/154) | none | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6b62c0c43b467468b3e8e865488c8fb983577bce...96b28af3f2691466ba1983292fbe5d979e75fd38) | Fork only |
+| Popup HUD avoidance re-measures when a HUD column scrolls | [#170](https://github.com/SRF-Audio/ShadowBroker-C2/pull/170) | [#169](https://github.com/SRF-Audio/ShadowBroker-C2/issues/169) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/93adccecb11b83894ab079b15a10da31c7fcb93c...4f4fd6716ee178c5423658b8b111d239013a9dcb) | Fork only |
 
 ### Tooling and architecture
 
