@@ -83,19 +83,6 @@ def ensure_priority_field(project_id):
     return data["createProjectV2Field"]["projectV2Field"]["id"]
 
 
-def link_repository(project_id):
-    repo_id = graphql(
-        "query($o:String!,$n:String!){repository(owner:$o,name:$n){id}}",
-        o=OWNER,
-        n=NAME,
-    )["repository"]["id"]
-    graphql(
-        "mutation($p:ID!,$r:ID!){linkProjectV2ToRepository(input:{projectId:$p,repositoryId:$r}){repository{id}}}",
-        p=project_id,
-        r=repo_id,
-    )
-
-
 def issue_ids(number):
     data = graphql(
         "query($o:String!,$n:String!,$i:Int!){repository(owner:$o,name:$n){issue(number:$i){id databaseId state}}}",
@@ -159,7 +146,6 @@ def main():
         sys.exit("priorities.json lists an issue twice")
     project = ensure_project()
     field_id = ensure_priority_field(project["id"])
-    link_repository(project["id"])
     ensure_label()
     for rank, number in enumerate(order, start=1):
         set_priority(project["id"], field_id, number, rank)
