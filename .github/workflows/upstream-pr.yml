@@ -1,30 +1,28 @@
 name: Upstream PR
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       fork_pr:
         description: Number of an already merged fork PR from a fix/* branch
         required: true
         type: string
+      verified_live:
+        description: Tick only after the change was confirmed working on the live deployment
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: upstream-pr-${{ github.event.pull_request.number || inputs.fork_pr }}
+  group: upstream-pr-${{ inputs.fork_pr }}
   cancel-in-progress: false
 
 jobs:
   open:
-    if: >-
-      github.event_name == 'workflow_dispatch'
-      || (github.event.pull_request.merged == true
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && startsWith(github.event.pull_request.head.ref, 'fix/'))
+    if: inputs.verified_live
     runs-on: ubuntu-24.04
     environment: upstream
     permissions:
@@ -32,7 +30,7 @@ jobs:
       issues: write
     env:
       UPSTREAM_REPO: BigBodyCobain/Shadowbroker
-      FORK_PR: ${{ github.event.pull_request.number || inputs.fork_pr }}
+      FORK_PR: ${{ inputs.fork_pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
