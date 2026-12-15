@@ -57,7 +57,7 @@
     {"title": "Hover quick-view with type and ID", "kind": "feature", "pr": 175, "fork_issues": [42]},
     {"title": "Helm chart takes credentials from optional Secrets by reference", "kind": "fix", "pr": 176, "fork_issues": [43], "upstream_branch": "fix/helm-secret-refs-upstream"},
     {"title": "Check live Mode B status before showing the SAR mode chooser", "kind": "fix", "pr": 179, "fork_issues": [177], "upstream_branch": "fix/sar-chooser-live-status-upstream"},
-    {"title": "Keep tracked aircraft labels visible over cluster bubbles", "kind": "fix", "pr": 181, "fork_issues": [178], "upstream_branch": "fix/label-declutter-cluster-priority-upstream"},
+    {"title": "Keep tracked aircraft labels visible over cluster bubbles", "kind": "fix", "pr": 181, "fork_issues": [178], "upstream_branch": "fix/label-declutter-cluster-priority-upstream", "upstream_pr": 818},
     {"title": "Airline name comes from the backend, not a frontend table", "kind": "fix", "pr": 182, "fork_issues": [180], "upstream_branch": "fix/airline-name-from-backend-upstream"}
   ]
 }
