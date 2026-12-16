@@ -54,6 +54,15 @@ class Client(unittest.TestCase):
         self.assertEqual(calls, [None, "abc"])
         self.assertEqual(client.limits["core"], {"remaining": 4990, "limit": 5000})
 
+    def test_review_state_comes_from_the_latest_reviews(self):
+        def node(states, decision=None):
+            return {"latestReviews": {"nodes": [{"state": s} for s in states]}, "reviewDecision": decision}
+
+        self.assertEqual(collect.review_state(node(["APPROVED"])), "approved")
+        self.assertEqual(collect.review_state(node(["APPROVED", "CHANGES_REQUESTED"])), "changes_requested")
+        self.assertEqual(collect.review_state(node([], "REVIEW_REQUIRED")), "review_required")
+        self.assertEqual(collect.review_state(node([])), "")
+
     def test_graphql_raises_on_errors(self):
         client = collect.GitHub("t", lambda request, timeout: Response({"errors": [{"message": "no"}]}))
         with self.assertRaises(RuntimeError):
