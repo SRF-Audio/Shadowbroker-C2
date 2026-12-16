@@ -51,21 +51,42 @@ def spec_image(pod, container):
     return ""
 
 
-def deploy_history(application, images_at):
+def deploy_history(replicasets):
     history = {}
-    for entry in application["status"].get("history", []):
-        for name, sha in images_at(entry["revision"]).items():
-            history.setdefault(name, []).append({"revision": sha, "deployed_at": entry["deployedAt"]})
+    for replicaset in replicasets["items"]:
+        for container in replicaset["spec"]["template"]["spec"]["containers"]:
+            pinned = parse_pinned(container["image"])
+            name = component(pinned[0]) if pinned else None
+            if name:
+                history.setdefault(name, []).append(
+                    {"revision": pinned[1], "deployed_at": replicaset["metadata"]["creationTimestamp"]}
+                )
+    for entries in history.values():
+        entries.sort(key=lambda e: e["deployed_at"])
     return history
 
 
-def deploy_facts(application, pods, images_at):
-    status = application["status"]
+def rollout_complete(deployments):
+    seen = False
+    for deployment in deployments["items"]:
+        containers = deployment["spec"]["template"]["spec"]["containers"]
+        if not any((parse_pinned(c["image"]) and component(parse_pinned(c["image"])[0])) for c in containers):
+            continue
+        seen = True
+        status = deployment["status"]
+        wanted = deployment["spec"]["replicas"]
+        if status.get("observedGeneration", 0) < deployment["metadata"]["generation"]:
+            return False
+        if not (status.get("updatedReplicas", 0) == status.get("availableReplicas", 0) == status.get("replicas", 0) == wanted):
+            return False
+    return seen
+
+
+def deploy_facts(pods, replicasets, deployments):
     return {
-        "sync": status["sync"]["status"],
-        "health": status["health"]["status"],
+        "rollout_complete": rollout_complete(deployments),
         "images": running_images(pods),
-        "history": deploy_history(application, images_at),
+        "history": deploy_history(replicasets),
     }
 
 
@@ -80,8 +101,11 @@ class Kubernetes:
         with urllib.request.urlopen(request, context=self.context, timeout=20) as response:
             return json.load(response)
 
-    def application(self, namespace, name):
-        return self.get(f"/apis/argoproj.io/v1alpha1/namespaces/{namespace}/applications/{name}")
-
     def pods(self, namespace):
         return self.get(f"/api/v1/namespaces/{namespace}/pods")
+
+    def replicasets(self, namespace):
+        return self.get(f"/apis/apps/v1/namespaces/{namespace}/replicasets")
+
+    def deployments(self, namespace):
+        return self.get(f"/apis/apps/v1/namespaces/{namespace}/deployments")

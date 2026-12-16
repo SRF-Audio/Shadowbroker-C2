@@ -20,13 +20,12 @@ class Service:
         self.cached_at = 0.0
 
     def deploy(self):
-        application = self.kubernetes.application(self.config["argo_namespace"], self.config["argo_app"])
-        pods = self.kubernetes.pods(self.config["app_namespace"])
-
-        def images_at(revision):
-            return snap.collect.pinned_images_at(self.client, self.config["gitops"], self.config["gitops_path"], revision)
-
-        return snap.load("cluster").deploy_facts(application, pods, images_at)
+        namespace = self.config["namespace"]
+        return snap.load("cluster").deploy_facts(
+            self.kubernetes.pods(namespace),
+            self.kubernetes.replicasets(namespace),
+            self.kubernetes.deployments(namespace),
+        )
 
     def compute(self):
         now = datetime.now(timezone.utc)
@@ -41,7 +40,7 @@ class Service:
         try:
             import base64
 
-            data = self.client.run([f"repos/{self.config['fork']}/contents/docs/fork-status.json"])
+            data = self.client.get(f"repos/{self.config['fork']}/contents/docs/fork-status.json")
             return json.loads(base64.b64decode(data["content"]))
         except RuntimeError:
             return None
