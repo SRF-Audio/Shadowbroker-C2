@@ -5,8 +5,9 @@ def docs_only(files):
     return bool(files) and all(path.startswith("docs/") or path.endswith(".md") for path in files)
 
 
-def kind_for(issues):
-    kinds = {KIND_BY_LABEL[label] for issue in issues for label in issue["labels"] if label in KIND_BY_LABEL}
+def kind_for(issues, labels=()):
+    names = [label for issue in issues for label in issue["labels"]] + list(labels)
+    kinds = {KIND_BY_LABEL[label] for label in names if label in KIND_BY_LABEL}
     for wanted in ("feature", "fix", "tooling"):
         if wanted in kinds:
             return wanted
@@ -31,13 +32,20 @@ def add_missing(manifest, missing_prs, data):
             continue
         entry = {
             "title": info["title"],
-            "kind": kind_for(info["issues"]),
+            "kind": kind_for(info["issues"], info.get("labels", ())),
             "pr": number,
             "fork_issues": sorted(i["number"] for i in info["issues"]),
         }
         manifest["changes"].append(entry)
         added.append(number)
     return added
+
+
+def reclassify(manifest, data):
+    for change in manifest["changes"]:
+        info = data["merged_prs"].get(str(change.get("pr")))
+        if info is not None and change["kind"] == "unclassified":
+            change["kind"] = kind_for(info["issues"], info.get("labels", ()))
 
 
 def link_upstream(manifest, data, resolves):
@@ -57,5 +65,6 @@ def link_upstream(manifest, data, resolves):
 
 def autofill(manifest, missing_prs, data, resolves):
     added = add_missing(manifest, missing_prs, data)
+    reclassify(manifest, data)
     link_upstream(manifest, data, resolves)
     return added
