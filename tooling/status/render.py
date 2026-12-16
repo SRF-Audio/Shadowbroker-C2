@@ -115,6 +115,42 @@ document.querySelectorAll('time[datetime]').forEach(function(t){
 """
 
 
+POLL = """
+(function(){
+  var every=60000,timer=null,note=document.getElementById('refresh');
+  var fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+  function stamp(text){note.textContent=text;}
+  function swap(doc){
+    ['top','banner'].forEach(function(id){document.getElementById(id).innerHTML=doc.getElementById(id).innerHTML;});
+    document.querySelector('.wrap').innerHTML=doc.querySelector('.wrap').innerHTML;
+    document.querySelectorAll('time[datetime]').forEach(format);
+  }
+  function format(t){
+    var d=new Date(t.getAttribute('datetime'));
+    if(!isNaN(d))t.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(d);
+  }
+  function refresh(){
+    fetch('/',{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error(r.status);
+      return r.text();
+    }).then(function(text){
+      swap(new DOMParser().parseFromString(text,'text/html'));
+      stamp('Page checked '+fmt.format(new Date())+', refreshes every 60 s while this tab is visible.');
+    }).catch(function(e){
+      stamp('Refresh failed at '+fmt.format(new Date())+' ('+e.message+'). Showing the last good data.');
+    });
+  }
+  function start(){if(!timer)timer=setInterval(refresh,every);}
+  function stop(){clearInterval(timer);timer=null;}
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){stop();}else{refresh();start();}
+  });
+  stamp('Refreshes every 60 s while this tab is visible.');
+  if(!document.hidden)start();
+})();
+"""
+
+
 def humanize(stamp):
     try:
         moment = datetime.fromisoformat(stamp)
@@ -156,6 +192,11 @@ def row_class(row):
     return ""
 
 
+def budget(meta):
+    parts = [f"{name} {v['remaining']}/{v['limit']}" for name, v in sorted(meta.get("limits", {}).items())]
+    return " &middot; GitHub budget left: " + ", ".join(parts) if parts else ""
+
+
 def page(rows, committed, meta):
     fork, upstream = meta["fork"], meta["upstream"]
     waiting = [r for r in rows if r["next_owner"] == "Owner"]
@@ -185,7 +226,8 @@ def page(rows, committed, meta):
         "<meta name='color-scheme' content='dark'>"
         f"<style>{STYLE}</style></head><body><h1>Shadow<span>Broker</span> C2 fork status</h1>"
         f"<p class='meta'>Live as of <time datetime='{html.escape(stamp)}'>{html.escape(humanize(stamp))}</time>. "
-        f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.</p>"
-        f"{banner}<div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
-        f"<script>{SCRIPT}</script></body></html>"
+        f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.{budget(meta)}</p>"
+        f"<div id='banner'>{banner}</div><div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
+        "<p class='meta' id='refresh'></p>"
+        f"<script>{SCRIPT}{POLL}</script></body></html>"
     )

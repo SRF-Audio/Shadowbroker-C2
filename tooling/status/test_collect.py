@@ -37,6 +37,23 @@ class Client(unittest.TestCase):
         self.assertEqual(calls[0], "https://api.github.com/repos/o/r/things?per_page=100")
         self.assertEqual(calls[1], "https://api.github.com/x?page=2")
 
+    def test_unchanged_responses_reuse_the_cached_body(self):
+        calls = []
+
+        def opener(request, timeout):
+            calls.append(request.get_header("If-none-match"))
+            if len(calls) == 1:
+                response = Response({"a": 1})
+                response.headers = {"ETag": "abc", "X-RateLimit-Resource": "core", "X-RateLimit-Remaining": "4990", "X-RateLimit-Limit": "5000"}
+                return response
+            raise collect.urllib.error.HTTPError(request.full_url, 304, "Not Modified", {}, None)
+
+        client = collect.GitHub("t", opener)
+        self.assertEqual(client.get("repos/o/r"), {"a": 1})
+        self.assertEqual(client.get("repos/o/r"), {"a": 1})
+        self.assertEqual(calls, [None, "abc"])
+        self.assertEqual(client.limits["core"], {"remaining": 4990, "limit": 5000})
+
     def test_graphql_raises_on_errors(self):
         client = collect.GitHub("t", lambda request, timeout: Response({"errors": [{"message": "no"}]}))
         with self.assertRaises(RuntimeError):

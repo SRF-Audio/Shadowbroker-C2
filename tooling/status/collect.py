@@ -21,6 +21,8 @@ class GitHub:
     def __init__(self, token, opener=None):
         self.token = token
         self.opener = opener or urllib.request.urlopen
+        self.cache = {}
+        self.limits = {}
 
     def request(self, url, body=None):
         headers = {
@@ -30,12 +32,28 @@ class GitHub:
             "User-Agent": "fork-status",
         }
         data = None if body is None else json.dumps(body).encode()
+        if data is None and url in self.cache:
+            headers["If-None-Match"] = self.cache[url][0]
         request = urllib.request.Request(url, data=data, headers=headers)
         try:
             with self.opener(request, timeout=30) as response:
-                return json.load(response), response.headers.get("Link", "")
+                self.note_limit(response.headers)
+                payload = json.load(response)
+                link = response.headers.get("Link", "")
+                etag = response.headers.get("ETag")
+                if data is None and etag:
+                    self.cache[url] = (etag, payload, link)
+                return payload, link
         except urllib.error.HTTPError as error:
+            if error.code == 304 and url in self.cache:
+                return self.cache[url][1], self.cache[url][2]
             raise RuntimeError(f"{error.code} {url}") from error
+
+    def note_limit(self, headers):
+        resource = headers.get("X-RateLimit-Resource")
+        remaining = headers.get("X-RateLimit-Remaining")
+        if resource and remaining is not None:
+            self.limits[resource] = {"remaining": int(remaining), "limit": int(headers.get("X-RateLimit-Limit", 0))}
 
     def get(self, path):
         return self.request(f"{API}/{path}")[0]
