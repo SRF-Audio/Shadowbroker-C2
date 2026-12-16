@@ -71,6 +71,16 @@ def build(client, kube, config):
         if pr and pr["merged"]:
             meta[pr_number] = pr_meta(client, config, pr_number, pr, upstream)
             events[number] = label_events(client, config["fork"], number)
+    for upstream_number, up in upstream.items():
+        if up["merged"] or up["state"] == "closed":
+            continue
+        pr_number = table.fork_pr_for_upstream(up, forks)
+        pr = forks.get(pr_number)
+        if pr and pr["merged"] and pr_number not in meta:
+            meta[pr_number] = pr_meta(client, config, pr_number, pr, upstream)
+        for linked in pr["issues"][:1] if pr else []:
+            if linked not in events and pr["merged"]:
+                events[linked] = label_events(client, config["fork"], linked)
     heartbeat = None
     return {
         "issues": issues,

@@ -222,6 +222,26 @@ class KubernetesClient(unittest.TestCase):
     def test_construct_outside_a_cluster(self):
         self.assertEqual(cluster.Kubernetes().host, "https://kubernetes.default.svc")
 
+    def test_open_upstream_pr_of_closed_issue_still_has_a_row(self):
+        up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/a-upstream", "head_sha": "m1", "review": "", "issues": []}
+        snap = snapshot(issues={1: issue(state="closed")}, fork_prs={10: fork_pr(issues=(2,))}, upstream_prs={816: up})
+        rows = table.build_rows(snap, is_ancestor, "owner", NOW)
+        row = [r for r in rows if r["upstream_pr"] == 816][0]
+        self.assertEqual(row["fork_pr"], 10)
+        self.assertEqual(row["issue"], 2)
+
+    def test_open_upstream_pr_without_fork_issue_is_flagged(self):
+        up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/a", "head_sha": "m1", "review": "", "issues": []}
+        snap = snapshot(issues={}, fork_prs={10: fork_pr(issues=())}, upstream_prs={816: up})
+        row = only(table.build_rows(snap, is_ancestor, "owner", NOW))
+        self.assertIsNone(row["issue"])
+        self.assertEqual(row["next_owner"], "Agent")
+
+    def test_merged_upstream_pr_gets_no_extra_row(self):
+        up = {"state": "closed", "draft": False, "merged": True, "head_ref": "fix/zz", "head_sha": "m1", "review": "", "issues": []}
+        snap = snapshot(upstream_prs={816: up})
+        self.assertEqual(len(table.build_rows(snap, is_ancestor, "owner", NOW)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

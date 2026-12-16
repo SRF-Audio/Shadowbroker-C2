@@ -1,5 +1,6 @@
 import html
 import json
+from datetime import datetime, timezone
 
 PUBLISHED_FIELDS = [
     "priority",
@@ -30,27 +31,35 @@ def published(row):
     return {key: row[key] for key in PUBLISHED_FIELDS} | {"fork_pr": row["fork_pr"]}
 
 
-def refs(numbers):
-    return ", ".join(f"#{n}" for n in numbers) if numbers else "none"
+def link(repo, number):
+    if repo is None:
+        return f"#{number}"
+    return f"[#{number}](https://github.com/{repo}/issues/{number})"
 
 
-def cells(row):
+def refs(numbers, repo=None):
+    return ", ".join(link(repo, n) for n in numbers) if numbers else "none"
+
+
+def cells(row, repos=None):
+    fork = repos["fork"] if repos else None
+    upstream = repos["upstream"] if repos else None
     return [
         "" if row["priority"] is None else str(row["priority"]),
-        f"#{row['issue']}",
+        link(fork, row["issue"]) if row["issue"] else "none",
         row["issue_state"],
-        (f"#{row['fork_pr']} " if row["fork_pr"] else "") + row["fork_pr_status"],
-        refs(row["upstream_issues"]),
-        f"#{row['upstream_pr']}" if row["upstream_pr"] else "none",
+        (f"{link(fork, row['fork_pr'])} " if row["fork_pr"] else "") + row["fork_pr_status"],
+        refs(row["upstream_issues"], upstream),
+        link(upstream, row["upstream_pr"]) if row["upstream_pr"] else "none",
         row["upstream_pr_status"],
-        refs(row["fork_blocked_by"]),
-        refs(row["upstream_blocked_by"]),
+        refs(row["fork_blocked_by"], fork),
+        refs(row["upstream_blocked_by"], upstream),
     ]
 
 
-def markdown(rows):
+def markdown(rows, repos=None):
     lines = ["| " + " | ".join(HEADERS) + " |", "|" + "---|" * len(HEADERS)]
-    lines += ["| " + " | ".join(cells(row)) + " |" for row in rows]
+    lines += ["| " + " | ".join(cells(row, repos)) + " |" for row in rows]
     return "\n".join(lines) + "\n"
 
 
@@ -60,27 +69,123 @@ def document(rows):
 
 def readme_status(row, committed):
     if committed is None:
-        return "unknown"
-    match = [entry for entry in committed if entry["issue"] == row["issue"]]
+        return "not generated"
+    match = [entry for entry in committed if entry["issue"] == row["issue"] and entry["fork_pr"] == row["fork_pr"]]
     if not match:
         return "missing"
     return "current" if match[0] == published(row) else "stale"
 
 
+STYLE = """
+:root{--bg:#040912;--panel:#050b16;--panel2:#08111f;--line:rgba(64,160,255,.2);--text:#dbe7f7;--muted:#8ea3bf;--cyan:#45d8ff;--amber:#ffb020;--red:#ff3b5c;--green:#2cf5a0;--blue:#1e9bff}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 24px;background:var(--bg);color:var(--text);font:13px/1.45 "Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+h1{margin:0 0 4px;font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:#e8f1ff}
+h1 span{color:var(--cyan)}
+.meta{color:var(--muted);margin:0 0 14px}
+.meta b{color:var(--amber)}
+.bad{color:var(--red);font-weight:600}
+.wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-height:calc(100vh - 110px)}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:var(--panel2);color:var(--cyan);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+td{padding:6px 10px;border-bottom:1px solid rgba(64,160,255,.08);white-space:nowrap}
+tr:hover td{background:rgba(30,155,255,.08)}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+tr.owner td{background:rgba(255,176,32,.1)}
+tr.owner td:first-child{box-shadow:inset 3px 0 var(--amber)}
+tr.problem td:first-child{box-shadow:inset 3px 0 var(--red)}
+tr.blocked td{color:var(--muted)}
+.next-owner{color:var(--amber);font-weight:700}
+.next-agent{color:var(--blue)}
+.next-problem{color:var(--red);font-weight:700}
+.next-blocked,.next-none{color:var(--muted)}
+.next-cluster,.next-opener,.next-maintainer{color:var(--green)}
+.ok{color:var(--green)}
+.warn{color:var(--amber)}
+.dim{color:var(--muted)}
+"""
+
+SCRIPT = """
+document.querySelectorAll('time[datetime]').forEach(function(t){
+  var d=new Date(t.getAttribute('datetime'));
+  if(isNaN(d))return;
+  t.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(d);
+});
+"""
+
+
+def humanize(stamp):
+    try:
+        moment = datetime.fromisoformat(stamp)
+    except ValueError:
+        return stamp
+    return moment.astimezone(timezone.utc).strftime("%-d %b %Y, %H:%M:%S UTC")
+
+
+def html_link(repo, number):
+    return f"<a href='https://github.com/{repo}/issues/{number}'>#{number}</a>"
+
+
+def html_refs(numbers, repo):
+    return ", ".join(html_link(repo, n) for n in numbers) if numbers else "<span class='dim'>none</span>"
+
+
+def tone(text):
+    if text.startswith(("merged", "current")) or "verified" in text or text.endswith("approved"):
+        return "ok"
+    if "not passing" in text or "changes requested" in text or text in ("stale", "missing", "closed"):
+        return "warn"
+    if text in ("none", "not opened", "not generated"):
+        return "dim"
+    return ""
+
+
+def span(text):
+    css = tone(text)
+    return f"<span class='{css}'>{html.escape(text)}</span>" if css else html.escape(text)
+
+
+def row_class(row):
+    if row["next_owner"] == "Owner":
+        return "owner"
+    if row["problem"]:
+        return "problem"
+    if row["next_owner"] == "Blocked":
+        return "blocked"
+    return ""
+
+
 def page(rows, committed, meta):
+    fork, upstream = meta["fork"], meta["upstream"]
     waiting = [r for r in rows if r["next_owner"] == "Owner"]
     head = "".join(f"<th>{html.escape(h)}</th>" for h in HEADERS + ["README", "Next"])
     body = []
     for row in rows:
-        values = cells(row) + [readme_status(row, committed), f"{row['next_owner']}: {row['next']}"]
-        body.append("<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in values) + "</tr>")
+        fork_pr = (html_link(fork, row["fork_pr"]) + " " if row["fork_pr"] else "") + span(row["fork_pr_status"])
+        values = [
+            "" if row["priority"] is None else str(row["priority"]),
+            html_link(fork, row["issue"]) if row["issue"] else "<span class='dim'>none</span>",
+            span(row["issue_state"]),
+            fork_pr,
+            html_refs(row["upstream_issues"], upstream),
+            html_link(upstream, row["upstream_pr"]) if row["upstream_pr"] else "<span class='dim'>none</span>",
+            span(row["upstream_pr_status"]),
+            html_refs(row["fork_blocked_by"], fork),
+            html_refs(row["upstream_blocked_by"], upstream),
+            span(readme_status(row, committed)),
+            f"<span class='next-{'problem' if row['problem'] else row['next_owner'].lower()}'>{html.escape(row['next_owner'])}</span>: {html.escape(row['next'])}",
+        ]
+        body.append(f"<tr class='{row_class(row)}'>" + "".join(f"<td>{v}</td>" for v in values) + "</tr>")
     banner = "".join(f"<p class='bad'>{html.escape(w)}</p>" for w in meta.get("warnings", []))
+    stamp = meta["generated_at"]
     return (
         "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Fork status</title>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<style>body{font:14px system-ui;margin:16px}table{border-collapse:collapse}"
-        "td,th{border:1px solid #8884;padding:4px 8px;text-align:left}.bad{color:#b3261e;font-weight:600}</style>"
-        "</head><body><h1>Fork status</h1>"
-        f"<p>Data as of {html.escape(meta['generated_at'])}. Waiting on the owner: {len(waiting)}.</p>"
-        f"{banner}<table><tr>{head}</tr>{''.join(body)}</table></body></html>"
+        "<meta name='color-scheme' content='dark'>"
+        f"<style>{STYLE}</style></head><body><h1>Shadow<span>Broker</span> C2 fork status</h1>"
+        f"<p class='meta'>Live as of <time datetime='{html.escape(stamp)}'>{html.escape(humanize(stamp))}</time>. "
+        f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.</p>"
+        f"{banner}<div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
+        f"<script>{SCRIPT}</script></body></html>"
     )
