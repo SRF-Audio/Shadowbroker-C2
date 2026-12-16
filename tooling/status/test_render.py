@@ -8,6 +8,9 @@ render = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(render)
 
 
+META = {"generated_at": "2026-12-16T09:03:13+00:00", "fork": "o/fork", "upstream": "o/up"}
+
+
 def row(**over):
     base = {
         "priority": 1,
@@ -22,6 +25,7 @@ def row(**over):
         "upstream_blocked_by": [],
         "next_owner": "Owner",
         "next": "merge",
+        "problem": None,
     }
     base.update(over)
     return base
@@ -37,7 +41,7 @@ class Render(unittest.TestCase):
         self.assertEqual(render.readme_status(row(), committed), "current")
         self.assertEqual(render.readme_status(row(upstream_pr=816), committed), "stale")
         self.assertEqual(render.readme_status(row(issue=6), committed), "missing")
-        self.assertEqual(render.readme_status(row(), None), "unknown")
+        self.assertEqual(render.readme_status(row(), None), "not generated")
 
     def test_markdown_has_all_columns(self):
         lines = render.markdown([row(upstream_blocked_by=[815])]).splitlines()
@@ -45,9 +49,21 @@ class Render(unittest.TestCase):
         self.assertIn("#815", lines[2])
 
     def test_page_escapes_and_counts_owner_work(self):
-        page = render.page([row(fork_pr_status="<b>")], None, {"generated_at": "now"})
+        page = render.page([row(fork_pr_status="<b>")], None, META)
         self.assertIn("&lt;b&gt;", page)
-        self.assertIn("Waiting on the owner: 1", page)
+        self.assertIn("Waiting on you: <b>1</b>", page)
+
+    def test_numbers_link_and_time_is_readable(self):
+        page = render.page([row(upstream_pr=7, upstream_blocked_by=[3])], None, META)
+        self.assertIn("href='https://github.com/o/fork/issues/5'", page)
+        self.assertIn("href='https://github.com/o/up/issues/7'", page)
+        self.assertIn("href='https://github.com/o/up/issues/3'", page)
+        self.assertIn("16 Dec 2026, 09:03:13 UTC", page)
+        self.assertIn("class='owner'", page)
+
+    def test_row_without_fork_issue(self):
+        page = render.page([row(issue=None, next_owner="Agent", next="x", problem="p")], None, META)
+        self.assertIn("class='problem'", page)
 
 
 if __name__ == "__main__":

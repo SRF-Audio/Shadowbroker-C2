@@ -69,27 +69,28 @@ def next_step(row):
     return "Maintainer", "review"
 
 
+def fork_pr_for_upstream(upstream_pr, prs):
+    ref = upstream_pr["head_ref"]
+    wanted = {ref, ref.removesuffix("-upstream")}
+    candidates = [n for n, pr in prs.items() if pr["head_ref"] in wanted]
+    return max(candidates) if candidates else None
+
+
 def build_rows(snapshot, is_ancestor, owner, now):
     issues = snapshot["issues"]
     problems = gates.priority_problems(issues)
-    upstream_for_issue = {}
-    rows = []
     prs = snapshot["fork_prs"]
+    upstream_for_issue = {}
     for number in issues:
         pr_number = fork_pr_for_issue(number, prs)
         pr = prs.get(pr_number)
-        up = upstream_pr_for_branch(pr["head_ref"], snapshot["upstream_prs"]) if pr else None
-        upstream_for_issue[number] = up
-    for number, issue in sorted(issues.items(), key=lambda kv: (kv[1]["priority"] is None, kv[1]["priority"] or 0, kv[0])):
-        if issue["state"] == "closed" and fork_pr_for_issue(number, prs) is None:
-            continue
-        pr_number = fork_pr_for_issue(number, prs)
+        upstream_for_issue[number] = upstream_pr_for_branch(pr["head_ref"], snapshot["upstream_prs"]) if pr else None
+
+    def make_row(number, issue, pr_number, upstream_number, problem):
         pr = prs.get(pr_number)
-        upstream_number = upstream_for_issue[number]
         upstream = snapshot["upstream_prs"].get(upstream_number)
         meta = snapshot["pr_meta"].get(pr_number, {}) if pr else {}
         deployed = verified = ready = gates.fail("no fork PR")
-        since = None
         if pr and pr["merged"]:
             full = {**pr, "images_touched": meta.get("images_touched", []), "upstream_head_sha": meta.get("upstream_head_sha", pr["head_sha"])}
             deployed = gates.deployed_gate(full, snapshot["deploy"], is_ancestor)
@@ -119,9 +120,9 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_pr": upstream_number,
             "upstream_pr_status": upstream_status(upstream),
             "fork_blocked_by": issue["blocked_by"],
-            "upstream_blocked_by": gates.upstream_dependencies(number, issues, upstream_for_issue),
+            "upstream_blocked_by": gates.upstream_dependencies(number, issues, upstream_for_issue) if number in issues else [],
             "blocking": open_blockers,
-            "problem": problems.get(number),
+            "problem": problem,
             "fork_merged": bool(pr and pr["merged"]),
             "fork_checks": bool(pr and pr["required_checks_passed"]),
             "deployed": bool(deployed),
@@ -131,7 +132,25 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_reason": ready.reason,
             "upstream_merged": bool(upstream and upstream["merged"]),
         }
-        owner_of, text = next_step(row)
-        row["next_owner"], row["next"] = owner_of, text
-        rows.append(row)
+        row["next_owner"], row["next"] = next_step(row)
+        return row
+
+    rows = []
+    shown = set()
+    ordered = sorted(issues.items(), key=lambda kv: (kv[1]["priority"] is None, kv[1]["priority"] or 0, kv[0]))
+    for number, issue in ordered:
+        pr_number = fork_pr_for_issue(number, prs)
+        if issue["state"] == "closed" and pr_number is None:
+            continue
+        shown.add(upstream_for_issue[number])
+        rows.append(make_row(number, issue, pr_number, upstream_for_issue[number], problems.get(number)))
+    for upstream_number, upstream in sorted(snapshot["upstream_prs"].items()):
+        if upstream_number in shown or upstream["merged"] or upstream["state"] == "closed":
+            continue
+        pr_number = fork_pr_for_upstream(upstream, prs)
+        linked = prs[pr_number]["issues"] if pr_number else []
+        number = linked[0] if linked else None
+        issue = issues.get(number) or {"state": "none" if number is None else "closed", "priority": None, "blocked_by": []}
+        problem = None if number is not None else "link a fork issue to this PR"
+        rows.append(make_row(number, issue, pr_number, upstream_number, problem))
     return rows
