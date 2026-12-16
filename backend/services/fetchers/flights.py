@@ -557,7 +557,6 @@ def _classify_and_publish(all_adsb_flights):
             flights.append(
                 {
                     "callsign": flight_str,
-                    "country": f.get("r", "N/A"),
                     "lng": float(lng),
                     "lat": float(lat),
                     "alt": alt_value,
