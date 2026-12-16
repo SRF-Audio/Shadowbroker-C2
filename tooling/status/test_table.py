@@ -218,5 +218,10 @@ class Cluster(unittest.TestCase):
         self.assertFalse(cluster.rollout_complete({"items": []}))
 
 
+class KubernetesClient(unittest.TestCase):
+    def test_construct_outside_a_cluster(self):
+        self.assertEqual(cluster.Kubernetes().host, "https://kubernetes.default.svc")
+
+
 if __name__ == "__main__":
     unittest.main()

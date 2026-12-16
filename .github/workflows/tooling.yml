@@ -89,6 +89,15 @@ jobs:
       - name: Spelling and formatting of changed Markdown
         run: bash tooling/ci/docs-check
 
+  status-image-smoke:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the status image, start it and answer /healthz
+        run: bash tooling/ci/status-image-smoke
+
   toolchain-image:
     needs: changes
     if: needs.changes.outputs.toolchain == 'true'

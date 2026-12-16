@@ -93,12 +93,12 @@ def deploy_facts(pods, replicasets, deployments):
 class Kubernetes:
     def __init__(self, host="https://kubernetes.default.svc"):
         self.host = host
-        self.context = ssl.create_default_context(cafile=str(CA_PATH))
-        self.token = TOKEN_PATH.read_text().strip()
 
     def get(self, path):
-        request = urllib.request.Request(self.host + path, headers={"Authorization": f"Bearer {self.token}"})
-        with urllib.request.urlopen(request, context=self.context, timeout=20) as response:
+        token = TOKEN_PATH.read_text().strip()
+        context = ssl.create_default_context(cafile=str(CA_PATH))
+        request = urllib.request.Request(self.host + path, headers={"Authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(request, context=context, timeout=20) as response:
             return json.load(response)
 
     def pods(self, namespace):
