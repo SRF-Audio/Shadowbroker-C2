@@ -71,7 +71,7 @@ def upstream_next(row):
         return "Owner", "mark the upstream PR ready"
     if state == "changes requested":
         if row["upstream_stale"]:
-            return "Owner", "re-request review on the upstream PR, fixes are already pushed"
+            return "Maintainer", "re-review, fixes are already pushed"
         return "Agent", "address the requested changes"
     if state == "approved":
         return "Maintainer", "merge"

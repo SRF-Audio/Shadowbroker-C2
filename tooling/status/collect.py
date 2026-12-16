@@ -182,6 +182,15 @@ def fork_prs(client, owner, name):
     return result
 
 
+def review_state(node):
+    states = [r["state"] for r in node["latestReviews"]["nodes"]]
+    if "CHANGES_REQUESTED" in states:
+        return "changes_requested"
+    if "APPROVED" in states:
+        return "approved"
+    return (node["reviewDecision"] or "").lower()
+
+
 def upstream_prs(client, upstream, fork_owner):
     owner, name = upstream.split("/")
     nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
@@ -197,7 +206,7 @@ def upstream_prs(client, upstream, fork_owner):
             "merged": node["merged"],
             "head_ref": node["headRefName"],
             "head_sha": node["headRefOid"],
-            "review": (node["reviewDecision"] or "").lower(),
+            "review": review_state(node),
             "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
             "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),

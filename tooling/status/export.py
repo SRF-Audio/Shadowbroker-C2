@@ -25,7 +25,9 @@ def main():
     config = json.loads(os.environ["STATUS_CONFIG"])
     client = snap.collect.GitHub(os.environ["GITHUB_TOKEN"])
     data = export(client, config, datetime.now(timezone.utc))
-    Path(sys.argv[1]).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+    target = Path(sys.argv[1])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     print(f"{len(data['rows'])} rows saved")
 
 
