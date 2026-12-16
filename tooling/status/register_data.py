@@ -11,6 +11,7 @@ query($owner:String!,$name:String!,$after:String){
     pageInfo{hasNextPage endCursor}
     nodes{
       number title headRefName
+      labels(first:20){nodes{name}}
       closingIssuesReferences(first:10){nodes{number labels(first:20){nodes{name}}}}
       files(first:100){nodes{path}}
     }}}}
@@ -35,6 +36,7 @@ def merged_fork_prs(client, fork_owner, fork_name):
         result[node["number"]] = {
             "title": node["title"],
             "head_ref": node["headRefName"],
+            "labels": [label["name"] for label in node["labels"]["nodes"]],
             "issues": [
                 {"number": i["number"], "labels": [label["name"] for label in i["labels"]["nodes"]]}
                 for i in node["closingIssuesReferences"]["nodes"]

@@ -31,6 +31,22 @@ class Autofill(unittest.TestCase):
         self.assertEqual(m["changes"][0]["fork_issues"], [5])
         self.assertEqual(m["changes"][0]["title"], "Fix the thing")
 
+    def test_pr_label_classifies_when_there_is_no_issue(self):
+        d = data()
+        d["merged_prs"]["12"]["labels"] = ["tooling"]
+        m = manifest()
+        autofill.autofill(m, [12], d, lambda sha: False)
+        self.assertEqual(m["changes"][0]["kind"], "tooling")
+
+    def test_unclassified_entries_are_reclassified_once_labelled(self):
+        d = data()
+        m = {"ignore": {"prs": [], "commits": []}, "changes": [{"title": "x", "kind": "unclassified", "pr": 12}]}
+        autofill.autofill(m, [], d, lambda sha: False)
+        self.assertEqual(m["changes"][0]["kind"], "unclassified")
+        d["merged_prs"]["12"]["labels"] = ["bug"]
+        autofill.autofill(m, [], d, lambda sha: False)
+        self.assertEqual(m["changes"][0]["kind"], "fix")
+
     def test_docs_only_prs_are_ignored_by_path(self):
         m = manifest()
         autofill.autofill(m, [11], data(), lambda sha: False)
