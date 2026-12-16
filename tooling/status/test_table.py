@@ -254,10 +254,10 @@ class KubernetesClient(unittest.TestCase):
     def test_changes_requested_is_agent_work(self):
         self.assertEqual(self.upstream_row(review="changes_requested"), ("Agent", "address the requested changes"))
 
-    def test_changes_requested_with_fixes_pushed_asks_owner_to_re_request(self):
+    def test_changes_requested_with_fixes_pushed_waits_on_maintainer(self):
         owner, text = self.upstream_row(review="changes_requested", review_stale=True)
-        self.assertEqual(owner, "Owner")
-        self.assertIn("re-request review", text)
+        self.assertEqual(owner, "Maintainer")
+        self.assertIn("re-review", text)
 
     def test_draft_upstream_pr_waits_for_live_check(self):
         self.assertEqual(self.upstream_row(draft=True), ("Owner", "verify live and apply verified-live"))
