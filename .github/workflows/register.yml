@@ -54,7 +54,7 @@ jobs:
           branch=docs/register-generated
           git config user.name "fork-register[bot]"
           git config user.email "fork-register@users.noreply.github.com"
-          git add .github/README.md docs/fork-status.json tooling/fork-changes/changes.json
+          git add -f .github/README.md docs/fork-status.json tooling/fork-changes/changes.json
           existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
           if git diff --cached --quiet; then
             if [ -n "$existing" ]; then
