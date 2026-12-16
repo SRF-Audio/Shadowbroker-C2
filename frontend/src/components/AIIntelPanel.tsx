@@ -29,6 +29,7 @@ import {
   Rss,
 } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
+import { useOperatorSession } from '@/hooks/useOperatorSession';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
 import { NEAR_ME_RADII, milesToUnit, unitToMiles, useDistanceUnit } from '@/lib/distanceUnit';
 import type { AIIntelPin, AIIntelLayer, NewsNearResult, SatelliteScene } from '@/types/aiIntel';
@@ -1275,11 +1276,13 @@ export default function AIIntelPanel({
     }
   }, []);
 
+  const operatorSession = useOperatorSession();
   useEffect(() => {
+    if (!operatorSession) return;
     void refreshData();
     const tid = setInterval(refreshData, 30_000);
     return () => clearInterval(tid);
-  }, [refreshData]);
+  }, [refreshData, operatorSession]);
 
   // ── Layer actions ───────────────────────────────────────────────
   const handleCreateLayer = async () => {
