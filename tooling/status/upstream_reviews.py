@@ -95,7 +95,9 @@ def main():
     collect = load_collect()
     client = collect.GitHub(os.environ["GITHUB_TOKEN"])
     data = build(client, os.environ["UPSTREAM"], os.environ["OWNER"], datetime.now(timezone.utc))
-    Path(sys.argv[1]).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+    target = Path(sys.argv[1])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     print(f"{len(data['pull_requests'])} open upstream PRs saved")
 
 
