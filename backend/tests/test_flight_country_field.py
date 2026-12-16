@@ -1,0 +1,31 @@
+from services.fetchers import flights as flights_module
+from services.fetchers._store import latest_data, _data_lock
+
+
+def _publish(monkeypatch, record):
+    monkeypatch.setattr(flights_module, "lookup_route", lambda _: None)
+    monkeypatch.setattr(flights_module, "lookup_aircraft_type", lambda _: "")
+    with _data_lock:
+        latest_data["flights"] = []
+    flights_module._classify_and_publish([record])
+    with _data_lock:
+        return list(latest_data.get("flights", []))
+
+
+def test_published_flight_does_not_use_registration_as_country(monkeypatch):
+    published = _publish(
+        monkeypatch,
+        {
+            "hex": "ad7701",
+            "flight": "JBU711",
+            "r": "N967JT",
+            "t": "A321",
+            "lat": 40.0,
+            "lon": -100.0,
+            "alt_baro": 36000,
+            "gs": 401.6,
+        },
+    )
+    assert len(published) == 1
+    assert published[0]["registration"] == "N967JT"
+    assert "country" not in published[0]
