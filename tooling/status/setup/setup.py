@@ -109,7 +109,7 @@ def set_priority(project_id, field_id, number, rank):
         p=project_id,
         i=item,
         f=field_id,
-        v=float(rank),
+        v=rank,
     )
     print(f"#{number} priority {rank}")
 

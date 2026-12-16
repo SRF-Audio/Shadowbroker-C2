@@ -43,6 +43,8 @@ jobs:
         run: python3 -I -m unittest discover -s tooling/fork-changes
       - name: Upstream flow tests
         run: python3 -I -m unittest discover -s tooling/upstream
+      - name: Status gate tests
+        run: python3 -I -m unittest discover -s tooling/status
       - name: Path-aware CI tests
         run: python3 -I -m unittest discover -s tooling/ci
       - name: Whole-file check on fork-owned paths
