@@ -1930,6 +1930,7 @@ const MaplibreViewer = ({
     uapSightingsGeoJSON && 'uap-sightings-clusters',
     uapSightingsGeoJSON && 'uap-sightings-dot',
     uapSightingsGeoJSON && 'uap-sightings-layer',
+    telegramOsintGeoJSONPlaced && 'telegram-osint-layer',
     wastewaterGeoJSON && 'wastewater-cluster-bg',
     wastewaterGeoJSON && 'wastewater-clusters',
     wastewaterGeoJSON && 'wastewater-dot',
@@ -6311,6 +6312,7 @@ const MaplibreViewer = ({
               posts={clusterPosts}
               lat={pinLat}
               lng={pinLng}
+              fetchedAt={data.telegram_osint.timestamp}
               onClose={() => onEntityClick?.(null)}
             />
           );
