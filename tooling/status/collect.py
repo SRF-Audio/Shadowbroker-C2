@@ -190,6 +190,7 @@ def upstream_prs(client, upstream, fork_owner):
             "head_ref": node["headRefName"],
             "head_sha": node["headRefOid"],
             "review": (node["reviewDecision"] or "").lower(),
+            "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
             "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
         }
