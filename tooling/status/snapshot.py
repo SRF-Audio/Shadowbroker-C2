@@ -16,21 +16,19 @@ table = load("table")
 
 
 def label_events(client, repo, number):
-    events = client.run(["--paginate", "--slurp", f"repos/{repo}/issues/{number}/events?per_page=100"])
     result = []
-    for page in events:
-        for event in page:
-            label = event.get("label") or {}
-            if event["event"] in ("labeled", "unlabeled") and label.get("name") == "verified-live":
-                actor = event.get("actor") or {}
-                result.append(
-                    {
-                        "label": label["name"],
-                        "actor": actor.get("login", ""),
-                        "created_at": event["created_at"],
-                        "action": event["event"],
-                    }
-                )
+    for event in client.pages(f"repos/{repo}/issues/{number}/events"):
+        label = event.get("label") or {}
+        if event["event"] in ("labeled", "unlabeled") and label.get("name") == "verified-live":
+            actor = event.get("actor") or {}
+            result.append(
+                {
+                    "label": label["name"],
+                    "actor": actor.get("login", ""),
+                    "created_at": event["created_at"],
+                    "action": event["event"],
+                }
+            )
     return result
 
 
@@ -39,7 +37,7 @@ def upstream_branch(client, repo, head_ref):
         return head_ref
     candidate = f"{head_ref}-upstream"
     try:
-        client.run([f"repos/{repo}/branches/{candidate}"])
+        client.get(f"repos/{repo}/branches/{candidate}")
         return candidate
     except RuntimeError:
         return head_ref
@@ -48,11 +46,11 @@ def upstream_branch(client, repo, head_ref):
 def pr_meta(client, config, pr_number, pr, upstream_prs):
     classify = collect.load_classify()
     branch = upstream_branch(client, config["fork"], pr["head_ref"])
-    head = client.run([f"repos/{config['fork']}/branches/{branch}"])["commit"]["sha"]
+    head = client.get(f"repos/{config['fork']}/branches/{branch}")["commit"]["sha"]
     existing = [u for u in upstream_prs.values() if u["head_ref"] == branch]
     if existing:
         head = existing[0]["head_sha"]
-    compare = client.run([f"repos/{config['upstream']}/compare/main...{config['owner']}:{branch}"])
+    compare = client.get(f"repos/{config['upstream']}/compare/main...{config['owner']}:{branch}")
     return {
         "images_touched": collect.images_touched(client, config["fork"], pr_number, classify),
         "upstream_head_sha": head,

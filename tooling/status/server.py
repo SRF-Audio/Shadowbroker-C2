@@ -41,7 +41,7 @@ class Service:
         try:
             import base64
 
-            data = self.client.run([f"repos/{self.config['fork']}/contents/docs/fork-status.json"])
+            data = self.client.get(f"repos/{self.config['fork']}/contents/docs/fork-status.json")
             return json.loads(base64.b64decode(data["content"]))
         except RuntimeError:
             return None

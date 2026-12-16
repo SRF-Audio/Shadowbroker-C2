@@ -1,7 +1,10 @@
 import importlib.util
 import json
-import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
+
+API = "https://api.github.com"
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -15,32 +18,50 @@ def load_classify():
 
 
 class GitHub:
-    def __init__(self, token):
+    def __init__(self, token, opener=None):
         self.token = token
+        self.opener = opener or urllib.request.urlopen
 
-    def run(self, args):
-        result = subprocess.run(
-            ["gh", "api", *args],
-            capture_output=True,
-            text=True,
-            check=False,
-            env={"GH_TOKEN": self.token, "PATH": "/usr/bin:/bin:/usr/local/bin"},
-        )
-        if result.returncode != 0:
-            raise RuntimeError(result.stderr.strip())
-        return json.loads(result.stdout) if result.stdout.strip() else None
+    def request(self, url, body=None):
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "fork-status",
+        }
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(url, data=data, headers=headers)
+        try:
+            with self.opener(request, timeout=30) as response:
+                return json.load(response), response.headers.get("Link", "")
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(f"{error.code} {url}") from error
 
-    def rest(self, path):
-        return self.run(["--paginate", "--slurp", path]) if "per_page" in path else self.run([path])
+    def get(self, path):
+        return self.request(f"{API}/{path}")[0]
+
+    def pages(self, path):
+        url = f"{API}/{path}{'&' if '?' in path else '?'}per_page=100"
+        items = []
+        while url:
+            data, link = self.request(url)
+            items.extend(data)
+            url = next_link(link)
+        return items
 
     def graphql(self, query, **variables):
-        args = ["graphql", "-f", f"query={query}"]
-        for key, value in variables.items():
-            args += ["-F" if isinstance(value, int) else "-f", f"{key}={value}"]
-        data = self.run(args)
+        data, _ = self.request(f"{API}/graphql", {"query": query, "variables": variables})
         if data.get("errors"):
             raise RuntimeError(json.dumps(data["errors"]))
         return data["data"]
+
+
+def next_link(header):
+    for part in header.split(","):
+        pieces = part.split(";")
+        if len(pieces) == 2 and pieces[1].strip() == 'rel="next"':
+            return pieces[0].strip().strip("<>")
+    return None
 
 
 PROJECT_QUERY = """
@@ -81,7 +102,7 @@ def pages(client, query, path, limit=400, **variables):
     nodes = []
     after = ""
     while True:
-        data = client.graphql(query, after=after, **variables) if after else client.graphql(query, **variables)
+        data = client.graphql(query, after=after or None, **variables)
         for key in path:
             data = data[key]
         nodes.extend(n for n in data["nodes"] if n)
@@ -108,8 +129,8 @@ def project_issues(client, login, number):
 
 
 def add_blockers(client, repo, issues):
-    for number, issue in issues.items():
-        found = client.run([f"repos/{repo}/issues/{number}/dependencies/blocked_by"]) or []
+    for number, issue in list(issues.items()):
+        found = client.get(f"repos/{repo}/issues/{number}/dependencies/blocked_by") or []
         issue["blocked_by"] = sorted(item["number"] for item in found)
         for item in found:
             issues.setdefault(item["number"], {"state": item["state"], "priority": None, "blocked_by": []})
@@ -155,8 +176,7 @@ def upstream_prs(client, upstream, fork_owner):
 
 
 def images_touched(client, repo, number, classify):
-    files = client.run(["--paginate", "--slurp", f"repos/{repo}/pulls/{number}/files?per_page=100"])
-    names = [f["filename"] for page in files for f in page]
+    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files")]
     groups = classify(names)
     return [name for name in ("frontend", "backend") if groups.get(name)]
 
@@ -167,7 +187,7 @@ def ancestry(client, repo):
     def is_ancestor(ancestor, descendant):
         key = (ancestor, descendant)
         if key not in cache:
-            result = client.run([f"repos/{repo}/compare/{ancestor}...{descendant}"])
+            result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}")
             cache[key] = result["status"] in ("ahead", "identical")
         return cache[key]
 
@@ -180,7 +200,7 @@ def pinned_images_at(client, repo, path, revision):
     import re
 
     pattern = re.compile(r"repository:\s*(?P<repo>\S+)\s+tag:\s*sha-(?P<sha>[0-9a-f]{7,40})@sha256:[0-9a-f]{64}")
-    data = client.run([f"repos/{repo}/contents/{path}?ref={revision}"])
+    data = client.get(f"repos/{repo}/contents/{path}?ref={revision}")
     text = base64.b64decode(data["content"]).decode()
     images = {}
     for match in pattern.finditer(text):
