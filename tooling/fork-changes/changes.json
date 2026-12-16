@@ -71,14 +71,16 @@
     {"title": "Let the Register workflow add the ignored status document", "kind": "tooling", "pr": 220, "fork_issues": [219]},
     {"title": "Generate the fork register and work status on main after merge", "kind": "tooling", "pr": 217, "fork_issues": [216]},
     {"title": "Create the output folder before saving upstream reviews", "kind": "fix", "pr": 210, "fork_issues": [209]},
-    {"title": "Publish upstream reviews and status snapshot to a fetchable branch", "kind": "unclassified", "pr": 207, "fork_issues": [206]},
-    {"title": "Save upstream reviews as a readable artifact and show the review commit", "kind": "unclassified", "pr": 205, "fork_issues": [204]},
-    {"title": "Make the status Next column follow upstream review state", "kind": "unclassified", "pr": 202, "fork_issues": [201]},
-    {"title": "Style the status page and show every open upstream PR", "kind": "unclassified", "pr": 200, "fork_issues": [199]},
-    {"title": "Fix the status image layout and smoke test it in CI", "kind": "unclassified", "pr": 198, "fork_issues": []},
-    {"title": "Run the status service without gh, add its image and build", "kind": "unclassified", "pr": 194, "fork_issues": []},
-    {"title": "Add the status snapshot builder, renderer and web server", "kind": "unclassified", "pr": 193, "fork_issues": []},
-    {"title": "Add status collectors and row assembly", "kind": "unclassified", "pr": 192, "fork_issues": []},
-    {"title": "Add the status gate engine with fixture tests", "kind": "unclassified", "pr": 190, "fork_issues": []}
+    {"title": "Publish upstream reviews and status snapshot to a fetchable branch", "kind": "tooling", "pr": 207, "fork_issues": [206]},
+    {"title": "Save upstream reviews as a readable artifact and show the review commit", "kind": "tooling", "pr": 205, "fork_issues": [204]},
+    {"title": "Make the status Next column follow upstream review state", "kind": "tooling", "pr": 202, "fork_issues": [201]},
+    {"title": "Style the status page and show every open upstream PR", "kind": "tooling", "pr": 200, "fork_issues": [199]},
+    {"title": "Fix the status image layout and smoke test it in CI", "kind": "tooling", "pr": 198, "fork_issues": []},
+    {"title": "Run the status service without gh, add its image and build", "kind": "tooling", "pr": 194, "fork_issues": []},
+    {"title": "Add the status snapshot builder, renderer and web server", "kind": "tooling", "pr": 193, "fork_issues": []},
+    {"title": "Add status collectors and row assembly", "kind": "tooling", "pr": 192, "fork_issues": []},
+    {"title": "Add the status gate engine with fixture tests", "kind": "tooling", "pr": 190, "fork_issues": []},
+    {"title": "Stop backend memory growth from flight trails", "kind": "fix", "pr": 221, "fork_issues": [218]},
+    {"title": "Classify register entries from PR labels and reclassify once labelled", "kind": "tooling", "pr": 224, "fork_issues": [223]}
   ]
 }
