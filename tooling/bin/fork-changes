@@ -22,6 +22,7 @@ KIND_TITLES = {
     "feature": "Features",
     "fix": "Fixes",
     "tooling": "Tooling and architecture",
+    "unclassified": "Unclassified: the closed fork issue has no kind label",
 }
 
 
@@ -254,8 +255,24 @@ def unaccounted(described, ignore):
             continue
         if match and int(match.group(1)) in prs:
             continue
-        missing.append(f"{short(sha)} {subject}")
+        missing.append((short(sha), subject, int(match.group(1)) if match else None))
     return missing
+
+
+def dump_manifest(manifest):
+    ignore = manifest["ignore"]
+    lines = [
+        "{",
+        '  "ignore": {',
+        f'    "prs": {json.dumps(ignore["prs"])},',
+        f'    "commits": {json.dumps(ignore["commits"])}',
+        "  },",
+        '  "changes": [',
+    ]
+    entries = [json.dumps(c, separators=(", ", ": ")) for c in manifest["changes"]]
+    lines += [f"    {e}," for e in entries[:-1]] + [f"    {entries[-1]}"]
+    lines += ["  ]", "}"]
+    return "\n".join(lines) + "\n"
 
 
 def splice(text, block):
@@ -272,12 +289,25 @@ def main():
         help="exit non-zero if the README is stale or a merged change is missing from the manifest",
     )
     parser.add_argument(
+        "--autofill",
+        metavar="DATA",
+        help="add entries for merged PRs and link upstream PRs from a register_data.py JSON file, then regenerate",
+    )
+    parser.add_argument(
         "--allow-unaccounted",
         action="store_true",
         help="regenerate the README even when other merged changes are missing from the manifest",
     )
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text())
+    if args.autofill:
+        sys.path.insert(0, str(ROOT / "tooling" / "fork-changes"))
+        import autofill
+
+        data = json.loads(Path(args.autofill).read_text())
+        pending = [n for _, _, n in unaccounted([describe(c) for c in manifest["changes"]], manifest["ignore"]) if n]
+        autofill.autofill(manifest, pending, data, lambda sha: git("cat-file", "-e", f"{sha}^{{commit}}", check=False).returncode == 0 and is_ancestor(sha, UPSTREAM_REF))
+        MANIFEST.write_text(dump_manifest(manifest))
     described = [describe(c) for c in manifest["changes"]]
     missing = unaccounted(described, manifest["ignore"])
     if missing and not args.allow_unaccounted:
@@ -285,8 +315,8 @@ def main():
             "merged on main but absent from tooling/fork-changes/changes.json:",
             file=sys.stderr,
         )
-        for item in missing:
-            print(f"  {item}", file=sys.stderr)
+        for sha, subject, _ in missing:
+            print(f"  {sha} {subject}", file=sys.stderr)
         return 1
     current = README.read_text()
     updated = splice(current, render(described))

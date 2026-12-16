@@ -18,6 +18,16 @@ def upstream_pr_for_branch(head_ref, upstream):
     return max(candidates) if candidates else None
 
 
+def fork_pr_state(pr):
+    if pr is None:
+        return "none"
+    if pr["merged"]:
+        return "merged"
+    if pr["state"] == "closed":
+        return "closed"
+    return "draft" if pr["draft"] else "open"
+
+
 def fork_pr_status(pr, deployed, verified):
     if pr is None:
         return "none"
@@ -149,9 +159,11 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "issue_state": issue["state"],
             "fork_pr": pr_number,
             "fork_pr_status": fork_pr_status(pr, bool(deployed), bool(verified)),
+            "fork_pr_state": fork_pr_state(pr),
             "upstream_issues": upstream["issues"] if upstream else [],
             "upstream_pr": upstream_number,
             "upstream_pr_status": upstream_status(upstream),
+            "upstream_pr_state": upstream_state(upstream) or "not opened",
             "fork_blocked_by": issue["blocked_by"],
             "upstream_blocked_by": gates.upstream_dependencies(number, issues, upstream_for_issue) if number in issues else [],
             "blocking": open_blockers,
