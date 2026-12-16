@@ -63,6 +63,7 @@
     {"title": "Add one-off status setup: project, priorities, dependencies", "kind": "tooling", "pr": 188},
     {"title": "Status setup drops the repository link step", "kind": "tooling", "pr": 189},
     {"title": "Fixed-wing types are no longer classified as helicopters", "kind": "fix", "pr": 203, "fork_issues": [153], "upstream_branch": "fix/military-heli-classifier-upstream"},
-    {"title": "Civil flights no longer publish the registration as country", "kind": "fix", "pr": 208, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-upstream"}
+    {"title": "Civil flights no longer publish the registration as country", "kind": "fix", "pr": 208, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-upstream"},
+    {"title": "Keep Hawk and Tu-22M3 matching and add A330 MRTT tanker codes", "kind": "fix", "pr": 213, "fork_issues": [150]}
   ]
 }
