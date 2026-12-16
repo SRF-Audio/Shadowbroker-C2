@@ -6,6 +6,7 @@ vi.mock('react-map-gl/maplibre', () => ({
   Marker: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
+vi.mock('@/hooks/useOperatorSession', () => ({ useOperatorSession: () => true }));
 import AIIntelPanel from '@/components/AIIntelPanel';
 import { AIIntelPinDetail } from '@/components/map/AIIntelPinDetail';
 
