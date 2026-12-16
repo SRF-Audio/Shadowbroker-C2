@@ -23,6 +23,10 @@ In practice that means two areas of work:
 
 It is a personal project. It is not affiliated with or endorsed by the upstream project.
 
+## Work status
+
+Generated from GitHub by the Register workflow.
+
 ## Features that differ from ShadowBroker
 
 This variant adds 58 changes, 7 of which are integrated upstream.

@@ -18,9 +18,11 @@ def row(**over):
         "issue_state": "open",
         "fork_pr": 10,
         "fork_pr_status": "open, checks passing",
+        "fork_pr_state": "open",
         "upstream_issues": [],
         "upstream_pr": None,
         "upstream_pr_status": "not opened",
+        "upstream_pr_state": "not opened",
         "fork_blocked_by": [],
         "upstream_blocked_by": [],
         "next_owner": "Owner",
@@ -35,6 +37,11 @@ class Render(unittest.TestCase):
     def test_document_excludes_volatile_fields(self):
         text = render.document([row()])
         self.assertNotIn("next", text)
+
+    def test_readme_text_has_no_cluster_dependent_words(self):
+        text = render.markdown([row(fork_pr_status="merged, deployed", fork_pr_state="merged")], {"fork": "o/f", "upstream": "u/r"}, readme=True)
+        self.assertIn("merged", text)
+        self.assertNotIn("deployed", text)
 
     def test_readme_status(self):
         committed = [render.published(row())]

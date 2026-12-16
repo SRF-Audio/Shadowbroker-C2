@@ -6,10 +6,10 @@ PUBLISHED_FIELDS = [
     "priority",
     "issue",
     "issue_state",
-    "fork_pr_status",
+    "fork_pr_state",
     "upstream_issues",
     "upstream_pr",
-    "upstream_pr_status",
+    "upstream_pr_state",
     "fork_blocked_by",
     "upstream_blocked_by",
 ]
@@ -41,25 +41,27 @@ def refs(numbers, repo=None):
     return ", ".join(link(repo, n) for n in numbers) if numbers else "none"
 
 
-def cells(row, repos=None):
+def cells(row, repos=None, readme=False):
+    fork_status = row["fork_pr_state"] if readme else row["fork_pr_status"]
+    upstream_status = row["upstream_pr_state"] if readme else row["upstream_pr_status"]
     fork = repos["fork"] if repos else None
     upstream = repos["upstream"] if repos else None
     return [
         "" if row["priority"] is None else str(row["priority"]),
         link(fork, row["issue"]) if row["issue"] else "none",
         row["issue_state"],
-        (f"{link(fork, row['fork_pr'])} " if row["fork_pr"] else "") + row["fork_pr_status"],
+        (f"{link(fork, row['fork_pr'])} " if row["fork_pr"] else "") + fork_status,
         refs(row["upstream_issues"], upstream),
         link(upstream, row["upstream_pr"]) if row["upstream_pr"] else "none",
-        row["upstream_pr_status"],
+        upstream_status,
         refs(row["fork_blocked_by"], fork),
         refs(row["upstream_blocked_by"], upstream),
     ]
 
 
-def markdown(rows, repos=None):
+def markdown(rows, repos=None, readme=False):
     lines = ["| " + " | ".join(HEADERS) + " |", "|" + "---|" * len(HEADERS)]
-    lines += ["| " + " | ".join(cells(row, repos)) + " |" for row in rows]
+    lines += ["| " + " | ".join(cells(row, repos, readme)) + " |" for row in rows]
     return "\n".join(lines) + "\n"
 
 
