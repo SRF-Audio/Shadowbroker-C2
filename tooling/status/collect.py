@@ -92,6 +92,7 @@ query($owner:String!,$name:String!,$after:String){
     pageInfo{hasNextPage endCursor}
     nodes{
       number state isDraft merged headRefName headRefOid reviewDecision
+      latestReviews(first:20){nodes{state commit{oid}}}
       headRepositoryOwner{login}
       closingIssuesReferences(first:10){nodes{number}}
     }}}}
@@ -163,6 +164,7 @@ def upstream_prs(client, upstream, fork_owner):
         head_owner = node["headRepositoryOwner"]
         if not head_owner or head_owner["login"].lower() != fork_owner.lower():
             continue
+        asking = [r for r in node["latestReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
         result[node["number"]] = {
             "state": node["state"].lower(),
             "draft": node["isDraft"],
@@ -170,6 +172,7 @@ def upstream_prs(client, upstream, fork_owner):
             "head_ref": node["headRefName"],
             "head_sha": node["headRefOid"],
             "review": (node["reviewDecision"] or "").lower(),
+            "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
         }
     return result
