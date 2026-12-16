@@ -43,7 +43,7 @@ def upstream_status(pr):
         return "closed"
     if pr["draft"]:
         return "draft"
-    review = {"approved": "approved", "changes_requested": "changes requested"}.get(pr["review"], "open")
+    review = {"approved": "approved", "changes_requested": "changes requested"}.get(pr["review"], "no review yet")
     return f"open, {review}"
 
 
