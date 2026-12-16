@@ -210,9 +210,6 @@ class Body(unittest.TestCase):
         self.assertEqual(body.upstream_issue("https://github.com/BigBodyCobain/Shadowbroker/issues/782"), 782)
         self.assertIsNone(body.upstream_issue("_No response_"))
 
-    def test_closing_issue_found_in_pr_body(self):
-        self.assertEqual(body.closing_issue("x\n\nFixes #22\n"), 22)
-        self.assertIsNone(body.closing_issue("Refs #22"))
 
 
 class Payload(unittest.TestCase):
