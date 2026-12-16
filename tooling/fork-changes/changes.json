@@ -65,6 +65,7 @@
     {"title": "Fixed-wing types are no longer classified as helicopters", "kind": "fix", "pr": 203, "fork_issues": [153], "upstream_branch": "fix/military-heli-classifier-upstream"},
     {"title": "Civil flights no longer publish the registration as country", "kind": "fix", "pr": 208, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-upstream"},
     {"title": "Civil flights show the real country from the ICAO address block", "kind": "fix", "pr": 211, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-blocks-upstream"},
+    {"title": "Telegram OSINT circle is clickable and its popup names the source", "kind": "fix", "pr": 215, "fork_issues": [82], "upstream_branch": "fix/telegram-osint-click-upstream"},
     {"title": "Keep Hawk and Tu-22M3 matching and add A330 MRTT tanker codes", "kind": "fix", "pr": 213, "fork_issues": [150]}
   ]
 }
