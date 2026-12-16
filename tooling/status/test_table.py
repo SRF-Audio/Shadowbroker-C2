@@ -42,8 +42,7 @@ def fork_pr(merged=True, checks=True, head="fix/a", sha="m1", issues=(1,)):
 
 def deploy(revision="m2"):
     return {
-        "sync": "Synced",
-        "health": "Healthy",
+        "rollout_complete": True,
         "images": {"frontend": {"revision": revision, "ready": True}},
         "history": {"frontend": [{"revision": revision, "deployed_at": "2026-12-15T09:00:00Z"}]},
     }
@@ -175,17 +174,48 @@ class Cluster(unittest.TestCase):
         pods = {"items": [self.pod(self.DIGEST), self.pod(self.DIGEST, tag="sha-111111111111")]}
         self.assertFalse(cluster.running_images(pods)["frontend"]["ready"])
 
-    def test_history_joins_deploys_with_pinned_revisions(self):
-        application = {"status": {"history": [
-            {"revision": "r1", "deployedAt": "2026-12-14T10:00:00Z"},
-            {"revision": "r2", "deployedAt": "2026-12-15T10:00:00Z"},
-        ]}}
-        pins = {"r1": {"frontend": "aaaaaaa"}, "r2": {"frontend": "bbbbbbb"}}
-        history = cluster.deploy_history(application, lambda revision: pins[revision])
+    def replicaset(self, tag, created, container="main"):
+        image = f"ghcr.io/srf-audio/shadowbroker-c2-frontend:sha-{tag}@sha256:{self.DIGEST}"
+        return {
+            "metadata": {"creationTimestamp": created},
+            "spec": {"template": {"spec": {"containers": [{"name": container, "image": image}]}}},
+        }
+
+    def test_history_comes_from_replicasets(self):
+        sets = {"items": [
+            self.replicaset("aaaaaaaaaaaa", "2026-12-14T10:00:00Z"),
+            self.replicaset("bbbbbbbbbbbb", "2026-12-15T10:00:00Z"),
+            {"metadata": {"creationTimestamp": "2026-12-15T11:00:00Z"}, "spec": {"template": {"spec": {"containers": [{"name": "x", "image": "nginx:1"}]}}}},
+        ]}
+        history = cluster.deploy_history(sets)
         self.assertEqual(history["frontend"], [
-            {"revision": "aaaaaaa", "deployed_at": "2026-12-14T10:00:00Z"},
-            {"revision": "bbbbbbb", "deployed_at": "2026-12-15T10:00:00Z"},
+            {"revision": "aaaaaaaaaaaa", "deployed_at": "2026-12-14T10:00:00Z"},
+            {"revision": "bbbbbbbbbbbb", "deployed_at": "2026-12-15T10:00:00Z"},
         ])
+
+    def deployment(self, replicas, available, updated, generation=2, observed=2, image=True):
+        container_image = f"ghcr.io/srf-audio/shadowbroker-c2-frontend:sha-aaaaaaaaaaaa@sha256:{self.DIGEST}" if image else "python:3"
+        return {
+            "metadata": {"generation": generation},
+            "spec": {"replicas": replicas, "template": {"spec": {"containers": [{"name": "main", "image": container_image}]}}},
+            "status": {"observedGeneration": observed, "replicas": replicas, "updatedReplicas": updated, "availableReplicas": available},
+        }
+
+    def test_rollout_complete_when_all_available_and_updated(self):
+        self.assertTrue(cluster.rollout_complete({"items": [self.deployment(2, 2, 2)]}))
+
+    def test_rollout_incomplete_during_update(self):
+        self.assertFalse(cluster.rollout_complete({"items": [self.deployment(2, 2, 1)]}))
+
+    def test_rollout_incomplete_when_generation_not_observed(self):
+        self.assertFalse(cluster.rollout_complete({"items": [self.deployment(1, 1, 1, generation=3, observed=2)]}))
+
+    def test_rollout_ignores_unrelated_deployments(self):
+        items = {"items": [self.deployment(1, 1, 1), self.deployment(1, 0, 1, image=False)]}
+        self.assertTrue(cluster.rollout_complete(items))
+
+    def test_rollout_false_without_shadowbroker_deployments(self):
+        self.assertFalse(cluster.rollout_complete({"items": []}))
 
 
 if __name__ == "__main__":

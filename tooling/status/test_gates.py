@@ -30,8 +30,7 @@ def pr(**over):
 
 def deploy(**over):
     base = {
-        "sync": "Synced",
-        "health": "Healthy",
+        "rollout_complete": True,
         "images": {"frontend": {"revision": "c", "ready": True}},
         "history": {"frontend": [{"revision": "c", "deployed_at": "2026-12-15T10:00:00Z"}]},
     }
@@ -78,8 +77,8 @@ class DeployedGate(unittest.TestCase):
         facts = deploy(images={"frontend": {"revision": "x", "ready": True}})
         self.assertFalse(gates.deployed_gate(pr(), facts, is_ancestor))
 
-    def test_fails_when_not_healthy(self):
-        self.assertFalse(gates.deployed_gate(pr(), deploy(health="Degraded"), is_ancestor))
+    def test_fails_when_rollout_incomplete(self):
+        self.assertFalse(gates.deployed_gate(pr(), deploy(rollout_complete=False), is_ancestor))
 
     def test_fails_when_pods_not_ready(self):
         facts = deploy(images={"frontend": {"revision": "c", "ready": False}})

@@ -48,8 +48,8 @@ def deployed_gate(pr, deploy, is_ancestor):
         return fail("fork PR not merged")
     if deploy is None:
         return fail("cluster facts unavailable")
-    if deploy["sync"] != "Synced" or deploy["health"] != "Healthy":
-        return fail(f"Argo app is {deploy['sync']} and {deploy['health']}")
+    if not deploy["rollout_complete"]:
+        return fail("rollout is not complete")
     for name in pr["images_touched"]:
         image = deploy["images"].get(name)
         if image is None:

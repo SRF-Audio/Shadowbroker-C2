@@ -192,19 +192,3 @@ def ancestry(client, repo):
         return cache[key]
 
     return is_ancestor
-
-
-
-def pinned_images_at(client, repo, path, revision):
-    import base64
-    import re
-
-    pattern = re.compile(r"repository:\s*(?P<repo>\S+)\s+tag:\s*sha-(?P<sha>[0-9a-f]{7,40})@sha256:[0-9a-f]{64}")
-    data = client.get(f"repos/{repo}/contents/{path}?ref={revision}")
-    text = base64.b64decode(data["content"]).decode()
-    images = {}
-    for match in pattern.finditer(text):
-        for name in ("frontend", "backend"):
-            if match.group("repo").endswith(f"-{name}"):
-                images[name] = match.group("sha")
-    return images
