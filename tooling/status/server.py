@@ -34,7 +34,7 @@ class Service:
         ancestor = snap.collect.ancestry(self.client, self.config["fork"])
         rows = snap.table.build_rows(snapshot, ancestor, self.config["owner"], now)
         committed = self.committed()
-        return rows, committed, {"generated_at": now.isoformat(), "warnings": [], "fork": self.config["fork"], "upstream": self.config["upstream"]}
+        return rows, committed, {"generated_at": now.isoformat(), "warnings": [], "fork": self.config["fork"], "upstream": self.config["upstream"], "limits": dict(self.client.limits)}
 
     def committed(self):
         try:

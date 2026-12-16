@@ -242,6 +242,32 @@ class KubernetesClient(unittest.TestCase):
         snap = snapshot(upstream_prs={816: up})
         self.assertEqual(len(table.build_rows(snap, is_ancestor, "owner", NOW)), 1)
 
+    def upstream_row(self, **over):
+        up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/a-upstream", "head_sha": "m1", "review": "", "issues": [], "review_stale": False}
+        up.update(over)
+        row = only(table.build_rows(snapshot(upstream_prs={816: up}), is_ancestor, "owner", NOW))
+        return row["next_owner"], row["next"]
+
+    def test_upstream_pr_without_review_waits_on_maintainer(self):
+        self.assertEqual(self.upstream_row(), ("Maintainer", "review"))
+
+    def test_changes_requested_is_agent_work(self):
+        self.assertEqual(self.upstream_row(review="changes_requested"), ("Agent", "address the requested changes"))
+
+    def test_changes_requested_with_fixes_pushed_asks_owner_to_re_request(self):
+        owner, text = self.upstream_row(review="changes_requested", review_stale=True)
+        self.assertEqual(owner, "Owner")
+        self.assertIn("re-request review", text)
+
+    def test_draft_upstream_pr_waits_for_live_check(self):
+        self.assertEqual(self.upstream_row(draft=True), ("Owner", "verify live and apply verified-live"))
+
+    def test_upstream_pr_without_fork_pr_still_follows_review(self):
+        up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/zz", "head_sha": "x", "review": "changes_requested", "issues": [], "review_stale": False}
+        snap = snapshot(issues={}, fork_prs={}, upstream_prs={798: up})
+        row = only(table.build_rows(snap, is_ancestor, "owner", NOW))
+        self.assertEqual((row["next_owner"], row["next"]), ("Agent", "address the requested changes"))
+
 
 if __name__ == "__main__":
     unittest.main()

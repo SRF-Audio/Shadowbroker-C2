@@ -34,6 +34,18 @@ def fork_pr_status(pr, deployed, verified):
     return "open, checks passing" if pr["required_checks_passed"] else "open, checks not passing"
 
 
+def upstream_state(pr):
+    if pr is None:
+        return None
+    if pr["merged"]:
+        return "merged"
+    if pr["state"] == "closed":
+        return "closed"
+    if pr["draft"]:
+        return "draft"
+    return {"approved": "approved", "changes_requested": "changes requested"}.get(pr["review"], "open")
+
+
 def upstream_status(pr):
     if pr is None:
         return "not opened"
@@ -47,11 +59,32 @@ def upstream_status(pr):
     return f"open, {review}"
 
 
+def upstream_next(row):
+    state = row["upstream_state"]
+    if state == "merged":
+        return "None", "merged upstream"
+    if state == "closed":
+        return "Agent", "upstream PR was closed without merging"
+    if state == "draft":
+        if not row["verified"]:
+            return "Owner", "verify live and apply verified-live"
+        return "Owner", "mark the upstream PR ready"
+    if state == "changes requested":
+        if row["upstream_stale"]:
+            return "Owner", "re-request review on the upstream PR, fixes are already pushed"
+        return "Agent", "address the requested changes"
+    if state == "approved":
+        return "Maintainer", "merge"
+    return "Maintainer", "review"
+
+
 def next_step(row):
     if row["problem"]:
         return "Agent", row["problem"]
     if row["issue_state"] == "closed" and row["upstream_pr"] is None and row["fork_pr"] is None:
         return "None", "done"
+    if row["upstream_pr"] is not None:
+        return upstream_next(row)
     if row["blocking"]:
         return "Blocked", "waiting on " + ", ".join(f"#{n}" for n in row["blocking"])
     if row["fork_pr"] is None:
@@ -131,6 +164,8 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_ready": bool(ready),
             "upstream_reason": ready.reason,
             "upstream_merged": bool(upstream and upstream["merged"]),
+            "upstream_state": upstream_state(upstream),
+            "upstream_stale": bool(upstream and upstream.get("review_stale")),
         }
         row["next_owner"], row["next"] = next_step(row)
         return row
@@ -151,6 +186,6 @@ def build_rows(snapshot, is_ancestor, owner, now):
         linked = prs[pr_number]["issues"] if pr_number else []
         number = linked[0] if linked else None
         issue = issues.get(number) or {"state": "none" if number is None else "closed", "priority": None, "blocked_by": []}
-        problem = None if number is not None else "link a fork issue to this PR"
+        problem = "link a fork issue to this PR" if number is None and pr_number is not None else None
         rows.append(make_row(number, issue, pr_number, upstream_number, problem))
     return rows
