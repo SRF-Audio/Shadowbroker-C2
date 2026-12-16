@@ -98,7 +98,7 @@ class TestClassifyMilitaryType:
         ("E55P", "default"),
         ("C510", "default"),
         ("C525", "default"),
-        ("A109", "default"),
+        ("A109", "heli"),
         ("P180", "default"),
     ])
     def test_classification(self, model: str, expected: str):
