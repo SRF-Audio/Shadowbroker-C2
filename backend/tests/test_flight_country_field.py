@@ -12,7 +12,8 @@ def _publish(monkeypatch, record):
         return list(latest_data.get("flights", []))
 
 
-def test_published_flight_does_not_use_registration_as_country(monkeypatch):
+def test_published_flight_country_comes_from_the_address_block(monkeypatch):
+    monkeypatch.setattr(flights_module, "lookup_country", lambda hex_: "United States" if hex_ == "ad7701" else "")
     published = _publish(
         monkeypatch,
         {
@@ -28,4 +29,13 @@ def test_published_flight_does_not_use_registration_as_country(monkeypatch):
     )
     assert len(published) == 1
     assert published[0]["registration"] == "N967JT"
-    assert "country" not in published[0]
+    assert published[0]["country"] == "United States"
+
+
+def test_published_flight_country_is_empty_for_unknown_address(monkeypatch):
+    monkeypatch.setattr(flights_module, "lookup_country", lambda _: "")
+    published = _publish(
+        monkeypatch,
+        {"hex": "500000", "flight": "XYZ1", "r": "ZZ-ABC", "t": "A321", "lat": 40.0, "lon": -100.0, "alt_baro": 36000, "gs": 400.0},
+    )
+    assert published[0]["country"] == ""
