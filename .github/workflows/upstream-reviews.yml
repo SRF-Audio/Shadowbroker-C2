@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: upstream-reviews
@@ -23,9 +23,21 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPSTREAM: BigBodyCobain/Shadowbroker
           OWNER: SRF-Audio
-        run: python3 -I tooling/status/upstream_reviews.py upstream-reviews.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: upstream-reviews
-          path: upstream-reviews.json
-          retention-days: 3
+        run: python3 -I tooling/status/upstream_reviews.py out/upstream-reviews.json
+      - name: Save the status snapshot when a project read token is configured
+        env:
+          GITHUB_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
+          STATUS_CONFIG: '{"owner":"SRF-Audio","fork":"SRF-Audio/ShadowBroker-C2","fork_name":"ShadowBroker-C2","upstream":"BigBodyCobain/Shadowbroker","project":7,"namespace":"apps-shadowbroker"}'
+        run: |
+          if [ -n "$GITHUB_TOKEN" ]; then
+            python3 tooling/status/export.py out/status-snapshot.json
+          fi
+      - name: Publish the files to the upstream-reviews-data branch
+        run: |
+          cd out
+          git init -q -b upstream-reviews-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Upstream reviews and status snapshot"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" upstream-reviews-data
