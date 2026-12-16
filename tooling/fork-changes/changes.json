@@ -67,7 +67,7 @@
     {"title": "Civil flights show the real country from the ICAO address block", "kind": "fix", "pr": 211, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-blocks-upstream"},
     {"title": "Telegram OSINT circle is clickable and its popup names the source", "kind": "fix", "pr": 215, "fork_issues": [82], "upstream_branch": "fix/telegram-osint-click-upstream"},
     {"title": "Keep Hawk and Tu-22M3 matching and add A330 MRTT tanker codes", "kind": "fix", "pr": 213, "fork_issues": [150]},
-    {"title": "Stop polling operator-only routes without an operator session", "kind": "fix", "pr": 214, "fork_issues": [83], "upstream_branch": "fix/operator-poll-gate-upstream"},
+    {"title": "Stop polling operator-only routes without an operator session", "kind": "fix", "pr": 214, "fork_issues": [83], "upstream_branch": "fix/operator-poll-gate-upstream", "upstream_pr": 822},
     {"title": "Let the Register workflow add the ignored status document", "kind": "tooling", "pr": 220, "fork_issues": [219]},
     {"title": "Generate the fork register and work status on main after merge", "kind": "tooling", "pr": 217, "fork_issues": [216]},
     {"title": "Create the output folder before saving upstream reviews", "kind": "fix", "pr": 210, "fork_issues": [209]},
