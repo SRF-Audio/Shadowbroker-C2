@@ -64,7 +64,7 @@
     {"title": "Status setup drops the repository link step", "kind": "tooling", "pr": 189},
     {"title": "Fixed-wing types are no longer classified as helicopters", "kind": "fix", "pr": 203, "fork_issues": [153], "upstream_branch": "fix/military-heli-classifier-upstream", "upstream_pr": 821},
     {"title": "Civil flights no longer publish the registration as country", "kind": "fix", "pr": 208, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-upstream"},
-    {"title": "Civil flights show the real country from the ICAO address block", "kind": "fix", "pr": 211, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-blocks-upstream"},
+    {"title": "Civil flights show the real country from the ICAO address block", "kind": "fix", "pr": 211, "fork_issues": [122], "upstream_branch": "fix/aircraft-country-blocks-upstream", "upstream_pr": 824},
     {"title": "Telegram OSINT circle is clickable and its popup names the source", "kind": "fix", "pr": 215, "fork_issues": [82], "upstream_branch": "fix/telegram-osint-click-upstream", "upstream_pr": 823},
     {"title": "Keep Hawk and Tu-22M3 matching and add A330 MRTT tanker codes", "kind": "fix", "pr": 213, "fork_issues": [150]},
     {"title": "Stop polling operator-only routes without an operator session", "kind": "fix", "pr": 214, "fork_issues": [83], "upstream_branch": "fix/operator-poll-gate-upstream", "upstream_pr": 822},
@@ -82,6 +82,7 @@
     {"title": "Add the status gate engine with fixture tests", "kind": "tooling", "pr": 190, "fork_issues": []},
     {"title": "Stop backend memory growth from flight trails", "kind": "fix", "pr": 221, "fork_issues": [218]},
     {"title": "Classify register entries from PR labels and reclassify once labelled", "kind": "tooling", "pr": 224, "fork_issues": [223]},
-    {"title": "Resolve the upstream PR's fork issue from closing references", "kind": "tooling", "pr": 230, "fork_issues": [229]}
+    {"title": "Resolve the upstream PR's fork issue from closing references", "kind": "tooling", "pr": 230, "fork_issues": [229]},
+    {"title": "Pin the status image base by digest", "kind": "tooling", "pr": 234, "fork_issues": [233]}
   ]
 }

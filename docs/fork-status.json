@@ -32,8 +32,8 @@
     "priority": 3,
     "upstream_blocked_by": [],
     "upstream_issues": [],
-    "upstream_pr": null,
-    "upstream_pr_state": "not opened"
+    "upstream_pr": 824,
+    "upstream_pr_state": "open"
   },
   {
     "fork_blocked_by": [],
