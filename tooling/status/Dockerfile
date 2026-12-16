@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm
+FROM public.ecr.aws/docker/library/python:3.12-slim-bookworm
 
 RUN useradd --uid 1001 --no-create-home --shell /usr/sbin/nologin status
 
