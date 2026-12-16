@@ -231,7 +231,7 @@ def page(rows, committed, meta):
     return (
         "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Fork status</title>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        "<meta name='color-scheme' content='dark'>"
+        "<meta name='color-scheme' content='dark'><link rel='icon' href='/favicon.ico'>"
         f"<style>{STYLE}</style></head><body><h1>Shadow<span>Broker</span> C2 fork status</h1>"
         f"<p class='meta'>Live as of <time datetime='{html.escape(stamp)}'>{html.escape(humanize(stamp))}</time>. "
         f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.{budget(meta)}</p>"

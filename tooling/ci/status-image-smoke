@@ -21,6 +21,6 @@ for _ in $(seq 1 30); do
 done
 test "$(curl -fsS http://127.0.0.1:18080/healthz)" = "ok"
 code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/)"
-test "$code" = "502"
+test "$code" = "503"
 test "$(docker inspect -f '{{.State.Running}}' "$name")" = "true"
-echo "status image answers /healthz and reports unavailable sources with 502"
+echo "status image answers /healthz and answers 503 until the first snapshot exists"
