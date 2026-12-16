@@ -37,11 +37,6 @@ def meaningful(value):
     return value.strip().lower() not in PLACEHOLDER
 
 
-def closing_issue(pr_body):
-    match = CLOSING.search(pr_body)
-    return int(match.group(1)) if match else None
-
-
 def upstream_issue(value):
     if not meaningful(value):
         return None
@@ -104,15 +99,8 @@ def main():
     parser.add_argument("--branch")
     parser.add_argument("--head-owner", default=FORK.split("/")[0])
     parser.add_argument("--out")
-    parser.add_argument("--print-issue", action="store_true")
     args = parser.parse_args()
     pr = json.loads(Path(args.pr_json).read_text())
-    if args.print_issue:
-        number = closing_issue(pr.get("body") or "")
-        if number is None:
-            raise SystemExit("fork PR body has no Fixes #n line")
-        print(number)
-        return 0
     if not (args.issue_json and args.branch and args.out):
         parser.error("--issue-json, --branch and --out are required to build a body")
     issue = json.loads(Path(args.issue_json).read_text())
