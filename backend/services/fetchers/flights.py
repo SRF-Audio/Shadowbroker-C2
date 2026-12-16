@@ -22,7 +22,13 @@ from services.fetchers.retry import with_retry
 from services.fetchers.route_database import lookup_airline_name, lookup_route
 from services.fetchers.icao_blocks import lookup_country
 from services.fetchers.aircraft_database import lookup_aircraft_type
-from services.constants import GPS_JAMMING_NACP_THRESHOLD, GPS_JAMMING_MIN_RATIO, GPS_JAMMING_MIN_AIRCRAFT
+from services.constants import (
+    FLIGHT_TRAIL_POINTS_PER_FLIGHT,
+    GPS_JAMMING_MIN_AIRCRAFT,
+    GPS_JAMMING_MIN_RATIO,
+    GPS_JAMMING_NACP_THRESHOLD,
+)
+from services.fetchers.flight_trail_store import FlightTrailStore
 
 logger = logging.getLogger("services.data_fetcher")
 
@@ -338,9 +344,8 @@ PRIVATE_JET_TYPES = {
 }
 
 # Flight trails state
-flight_trails = {}  # {icao_hex: {points: [[lat, lng, alt, ts], ...], last_seen: ts}}
+flight_trails = FlightTrailStore(FLIGHT_TRAIL_POINTS_PER_FLIGHT)
 _trails_lock = threading.Lock()
-_MAX_TRACKED_TRAILS = None  # do not LRU-evict flight trails
 
 
 def get_flight_trail(icao24: str) -> list:
@@ -349,8 +354,7 @@ def get_flight_trail(icao24: str) -> list:
     if not hex_id:
         return []
     with _trails_lock:
-        points = flight_trails.get(hex_id, {}).get("points", [])
-        return [list(point) for point in points]
+        return flight_trails.points(hex_id)
 
 # Route enrichment is now served from services.fetchers.route_database, which
 # bulk-loads vrs-standing-data.adsb.lol/routes.csv.gz once per day and looks up
@@ -736,48 +740,19 @@ def _classify_and_publish(all_adsb_flights):
     )
 
     # --- Trail Accumulation ---
-    _TRAIL_INTERVAL_S = 60  # selected trails need enough resolution to show where unknown-route traffic came from
+    _TRAIL_INTERVAL_S = 60
 
-    def _accumulate_trail(f, now_ts, attach_known_route_trail=False):
+    def _accumulate_trail(f, now_ts):
         hex_id = f.get("icao24", "").lower()
         if not hex_id:
             return 0, None
-
-        def _known_route_name(value):
-            normalized = str(value or "").strip().upper()
-            return bool(normalized and normalized != "UNKNOWN")
-
-        has_known_route = bool(
-            (f.get("origin_loc") and f.get("dest_loc"))
-            or (_known_route_name(f.get("origin_name")) and _known_route_name(f.get("dest_name")))
-        )
         lat, lng, alt = f.get("lat"), f.get("lng"), f.get("alt", 0)
         if lat is None or lng is None:
-            f["trail"] = [] if has_known_route and not attach_known_route_trail else flight_trails.get(hex_id, {}).get("points", [])
             return 0, hex_id
-        point = [round(lat, 5), round(lng, 5), round(alt, 1), round(now_ts)]
-        if hex_id not in flight_trails:
-            flight_trails[hex_id] = {"points": [], "last_seen": now_ts}
-        trail_data = flight_trails[hex_id]
-        # Only append a new point if enough time has passed since the last one
-        last_point_ts = trail_data["points"][-1][3] if trail_data["points"] else 0
-        if now_ts - last_point_ts < _TRAIL_INTERVAL_S:
-            trail_data["last_seen"] = now_ts
-        elif (
-            trail_data["points"]
-            and trail_data["points"][-1][0] == point[0]
-            and trail_data["points"][-1][1] == point[1]
-        ):
-            trail_data["last_seen"] = now_ts
-        else:
-            trail_data["points"].append(point)
-            trail_data["last_seen"] = now_ts
-        if len(trail_data["points"]) > 200:
-            trail_data["points"] = trail_data["points"][-200:]
-        # Keep known-route flights visually clean in the main payload; selected
-        # detail panels can still fetch this server-side trail to compute
-        # observed fuel/CO2 burn.
-        f["trail"] = [] if has_known_route and not attach_known_route_trail else trail_data["points"]
+        lat, lng = round(lat, 5), round(lng, 5)
+        flight_trails.touch(hex_id, now_ts)
+        if now_ts - flight_trails.last_point_ts(hex_id) >= _TRAIL_INTERVAL_S and flight_trails.last_position(hex_id) != (lat, lng):
+            flight_trails.append(hex_id, lat, lng, round(alt, 1), round(now_ts))
         return 1, hex_id
 
     now_ts = datetime.utcnow().timestamp()
@@ -789,9 +764,6 @@ def _classify_and_publish(all_adsb_flights):
         tracked_snapshot = copy.deepcopy(latest_data.get("tracked_flights", []))
         raw_flights_snapshot = list(latest_data.get("flights", []))
 
-    # Accumulate trails for every aircraft so selected details can estimate
-    # observed fuel/CO2 burn. Known-route flights keep an empty payload trail so
-    # the route line, not historical breadcrumbs, remains the visible map path.
     route_check_lists = [commercial_snapshot, private_jets_snapshot, private_ga_snapshot]
     always_trail_lists = [tracked_snapshot, military_snapshot]
     seen_hexes = set()
@@ -799,14 +771,14 @@ def _classify_and_publish(all_adsb_flights):
     with _trails_lock:
         for flist in route_check_lists:
             for f in flist:
-                count, hex_id = _accumulate_trail(f, now_ts, attach_known_route_trail=False)
+                count, hex_id = _accumulate_trail(f, now_ts)
                 trail_count += count
                 if hex_id:
                     seen_hexes.add(hex_id)
 
         for flist in always_trail_lists:
             for f in flist:
-                count, hex_id = _accumulate_trail(f, now_ts, attach_known_route_trail=False)
+                count, hex_id = _accumulate_trail(f, now_ts)
                 trail_count += count
                 if hex_id:
                     seen_hexes.add(hex_id)
@@ -814,19 +786,9 @@ def _classify_and_publish(all_adsb_flights):
         tracked_hexes = {t.get("icao24", "").lower() for t in tracked_snapshot}
         private_hexes = {t.get("icao24", "").lower() for t in private_jets_snapshot}
         priority_hexes = tracked_hexes | private_hexes
-        stale_keys = []
-        for k, v in flight_trails.items():
-            cutoff = now_ts - 14400 if k in priority_hexes else now_ts - 300
-            if v["last_seen"] < cutoff:
-                stale_keys.append(k)
-        for k in stale_keys:
-            del flight_trails[k]
-
-        if _MAX_TRACKED_TRAILS is not None and len(flight_trails) > _MAX_TRACKED_TRAILS:
-            sorted_keys = sorted(flight_trails.keys(), key=lambda k: flight_trails[k]["last_seen"])
-            evict_count = len(flight_trails) - _MAX_TRACKED_TRAILS
-            for k in sorted_keys[:evict_count]:
-                del flight_trails[k]
+        stale_keys = flight_trails.prune(
+            now_ts, lambda k: 14400 if k in priority_hexes else 300
+        )
 
     logger.info(
         f"Trail accumulation: {trail_count} active trails, {len(stale_keys)} pruned, {len(flight_trails)} total"
@@ -867,15 +829,22 @@ def _classify_and_publish(all_adsb_flights):
             military_snapshot,
         ]
         with _trails_lock:
-            trails_snapshot = {k: v.get("points", [])[:] for k, v in flight_trails.items()}
+            recent_trails = {
+                hex_id: flight_trails.points(hex_id, limit=8)
+                for hex_id in {
+                    f.get("icao24", "").lower()
+                    for flist in all_flight_lists
+                    for f in flist
+                }
+                if flight_trails.point_count(hex_id) >= 6
+            }
         for flist in all_flight_lists:
             for f in flist:
                 hex_id = f.get("icao24", "").lower()
-                trail = trails_snapshot.get(hex_id, [])
-                if len(trail) < 6:
+                pts = recent_trails.get(hex_id)
+                if not pts:
                     f["holding"] = False
                     continue
-                pts = trail[-8:]
                 total_turn = 0.0
                 prev_bearing = 0.0
                 for i in range(1, len(pts)):

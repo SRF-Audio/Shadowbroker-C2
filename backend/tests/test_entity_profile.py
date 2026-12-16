@@ -52,10 +52,7 @@ def test_get_entity_profile_aircraft(sample_store):
     from services.entity_profile import get_entity_profile
     from services.fetchers import flights
 
-    flights.flight_trails["a0f011"] = {
-        "points": [[39.0, -97.0, 35000, 1000.0], [39.24, -96.96, 37000, 1120.0]],
-        "last_seen": 1120.0,
-    }
+    flights.flight_trails.replace("a0f011", [[39.0, -97.0, 35000, 1000.0], [39.24, -96.96, 37000, 1120.0]], 1120.0)
 
     result = get_entity_profile(registration="N36NE", include_nearby_context=False)
     assert result["status"] in {"trail_available", "resolved_without_trail"}
@@ -85,10 +82,7 @@ def test_openclaw_get_entity_profile_command(sample_store):
     from services.openclaw_channel import _dispatch_command
     from services.fetchers import flights
 
-    flights.flight_trails["a0f011"] = {
-        "points": [[39.0, -97.0, 35000, 1000.0]],
-        "last_seen": 1000.0,
-    }
+    flights.flight_trails.replace("a0f011", [[39.0, -97.0, 35000, 1000.0]], 1000.0)
 
     result = _dispatch_command("get_entity_profile", {"registration": "N36NE", "compact": True})
     assert result["ok"] is True
