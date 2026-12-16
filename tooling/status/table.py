@@ -166,6 +166,8 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_merged": bool(upstream and upstream["merged"]),
             "upstream_state": upstream_state(upstream),
             "upstream_stale": bool(upstream and upstream.get("review_stale")),
+            "upstream_review_commit": upstream.get("review_commit") if upstream else None,
+            "upstream_head": upstream["head_sha"] if upstream else None,
         }
         row["next_owner"], row["next"] = next_step(row)
         return row

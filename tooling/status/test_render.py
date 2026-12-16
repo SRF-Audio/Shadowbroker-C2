@@ -61,6 +61,11 @@ class Render(unittest.TestCase):
         self.assertIn("16 Dec 2026, 09:03:13 UTC", page)
         self.assertIn("class='owner'", page)
 
+    def test_upstream_review_commit_is_linked(self):
+        page = render.page([row(upstream_pr=7, upstream_review_commit="a" * 40, upstream_head="b" * 40)], None, META)
+        self.assertIn("pull/7/commits/" + "a" * 40, page)
+        self.assertIn("review on", page)
+
     def test_row_without_fork_issue(self):
         page = render.page([row(issue=None, next_owner="Agent", next="x", problem="p")], None, META)
         self.assertIn("class='problem'", page)

@@ -59,28 +59,38 @@ def pr_meta(client, config, pr_number, pr, upstream_prs):
 
 
 def build(client, kube, config):
-    issues = collect.project_issues(client, config["owner"], config["project"])
-    collect.add_blockers(client, config["fork"], issues)
-    forks = collect.fork_prs(client, config["owner"], config["fork_name"])
-    upstream = collect.upstream_prs(client, config["upstream"], config["owner"])
-    meta = {}
-    events = {}
-    for number, issue in issues.items():
+    def project():
+        found = collect.project_issues(client, config["owner"], config["project"])
+        collect.add_blockers(client, config["fork"], found)
+        return found
+
+    issues, forks, upstream, deploy = collect.parallel(
+        lambda job: job(),
+        [
+            project,
+            lambda: collect.fork_prs(client, config["owner"], config["fork_name"]),
+            lambda: collect.upstream_prs(client, config["upstream"], config["owner"]),
+            kube,
+        ],
+        workers=4,
+    )
+    wanted = {}
+    for number in issues:
         pr_number = table.fork_pr_for_issue(number, forks)
         pr = forks.get(pr_number)
         if pr and pr["merged"]:
-            meta[pr_number] = pr_meta(client, config, pr_number, pr, upstream)
-            events[number] = label_events(client, config["fork"], number)
-    for upstream_number, up in upstream.items():
+            wanted[pr_number] = pr
+    for up in upstream.values():
         if up["merged"] or up["state"] == "closed":
             continue
         pr_number = table.fork_pr_for_upstream(up, forks)
         pr = forks.get(pr_number)
-        if pr and pr["merged"] and pr_number not in meta:
-            meta[pr_number] = pr_meta(client, config, pr_number, pr, upstream)
-        for linked in pr["issues"][:1] if pr else []:
-            if linked not in events and pr["merged"]:
-                events[linked] = label_events(client, config["fork"], linked)
+        if pr and pr["merged"]:
+            wanted[pr_number] = pr
+    numbers = list(wanted)
+    meta = dict(zip(numbers, collect.parallel(lambda n: pr_meta(client, config, n, wanted[n], upstream), numbers)))
+    labelled = sorted({n for pr in wanted.values() for n in pr["issues"][:1]} | {n for n in issues if table.fork_pr_for_issue(n, forks) in wanted})
+    events = dict(zip(labelled, collect.parallel(lambda n: label_events(client, config["fork"], n), labelled)))
     heartbeat = None
     return {
         "issues": issues,
@@ -88,6 +98,6 @@ def build(client, kube, config):
         "upstream_prs": upstream,
         "pr_meta": meta,
         "label_events": events,
-        "deploy": kube(),
+        "deploy": deploy,
         "heartbeat_at": heartbeat,
     }

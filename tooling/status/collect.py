@@ -2,6 +2,7 @@ import importlib.util
 import json
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 API = "https://api.github.com"
@@ -147,9 +148,16 @@ def project_issues(client, login, number):
     return issues
 
 
+def parallel(function, items, workers=8):
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(function, items))
+
+
 def add_blockers(client, repo, issues):
-    for number, issue in list(issues.items()):
-        found = client.get(f"repos/{repo}/issues/{number}/dependencies/blocked_by") or []
+    numbers = list(issues)
+    fetched = parallel(lambda n: client.get(f"repos/{repo}/issues/{n}/dependencies/blocked_by") or [], numbers)
+    for number, found in zip(numbers, fetched):
+        issue = issues[number]
         issue["blocked_by"] = sorted(item["number"] for item in found)
         for item in found:
             issues.setdefault(item["number"], {"state": item["state"], "priority": None, "blocked_by": []})
@@ -190,6 +198,7 @@ def upstream_prs(client, upstream, fork_owner):
             "head_ref": node["headRefName"],
             "head_sha": node["headRefOid"],
             "review": (node["reviewDecision"] or "").lower(),
+            "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
             "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
         }
