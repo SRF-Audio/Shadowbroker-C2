@@ -719,9 +719,16 @@ export default function Dashboard() {
               transition={{ duration: 1 }}
               className="absolute top-6 left-6 z-[200] pointer-events-none flex items-center gap-4 hud-zone"
             >
-              {/* Brand mark — same artwork as the website */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/sb-mark-72.webp" alt="" width={40} height={33} className="sb-brand-mark" />
+              <img
+                src="/brand-fork/emblem-64.webp"
+                srcSet="/brand-fork/emblem-48.webp 48w, /brand-fork/emblem-96.webp 96w, /brand-fork/emblem-128.webp 128w"
+                sizes="44px"
+                alt=""
+                width={44}
+                height={44}
+                className="sb-brand-mark"
+              />
               <div className="flex flex-col">
                 <h1 className="sb-wordmark" aria-label="ShadowBroker">
                   SHADOW<span className="sb-wordmark-accent">BROKER</span>
