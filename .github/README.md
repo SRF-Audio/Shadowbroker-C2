@@ -114,10 +114,11 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#180](https://github.com/SRF-Audio/ShadowBroker-C2/issues/180) | closed | [#182](https://github.com/SRF-Audio/ShadowBroker-C2/issues/182) merged | none | [#816](https://github.com/BigBodyCobain/Shadowbroker/issues/816) | draft | none | none |
 |  | [#43](https://github.com/SRF-Audio/ShadowBroker-C2/issues/43) | closed | [#176](https://github.com/SRF-Audio/ShadowBroker-C2/issues/176) merged | none | [#817](https://github.com/BigBodyCobain/Shadowbroker/issues/817) | approved | none | none |
 |  | [#178](https://github.com/SRF-Audio/ShadowBroker-C2/issues/178) | closed | [#181](https://github.com/SRF-Audio/ShadowBroker-C2/issues/181) merged | none | [#818](https://github.com/BigBodyCobain/Shadowbroker/issues/818) | approved | none | none |
+|  | [#248](https://github.com/SRF-Audio/ShadowBroker-C2/issues/248) | closed | [#249](https://github.com/SRF-Audio/ShadowBroker-C2/issues/249) merged | none | [#833](https://github.com/BigBodyCobain/Shadowbroker/issues/833) | open | none | none |
 
 ## Features that differ from ShadowBroker
 
-This variant adds 86 changes, 7 of which are integrated upstream.
+This variant adds 89 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -181,6 +182,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Add memory diagnostics to trace backend growth | [#247](https://github.com/SRF-Audio/ShadowBroker-C2/pull/247) | [#246](https://github.com/SRF-Audio/ShadowBroker-C2/issues/246) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/af02ac1905cae9f07c81bf4447a73a0f3511ecaa...b563edc4938db2ecdf3256f8ed7a38076459b479) | Fork only |
 | Read upstream conflict and comment facts from REST for open PRs | [#257](https://github.com/SRF-Audio/ShadowBroker-C2/pull/257) | [#256](https://github.com/SRF-Audio/ShadowBroker-C2/issues/256) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/66c3fad3da6c5468d307554aa9d795fe8ee2b4a2...1ad906426e012a4a47f4a0388a36135b64721e1c) | Fork only |
 | Show upstream merge conflicts and newer maintainer comments | [#253](https://github.com/SRF-Audio/ShadowBroker-C2/pull/253) | [#252](https://github.com/SRF-Audio/ShadowBroker-C2/issues/252) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c40a86908127c2f7a2c7cbddf66a3675634ea4fc...6151d471fce5df915d898c5ec6950b8fddc26ddc) | Fork only |
+| Keep Time Machine snapshots on disk instead of in memory | [#262](https://github.com/SRF-Audio/ShadowBroker-C2/pull/262) | [#261](https://github.com/SRF-Audio/ShadowBroker-C2/issues/261) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...702fcc88c679e56882d954d3200655f8ce3dbf40) | Fork only |
 
 ### Tooling and architecture
 
@@ -214,6 +216,13 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Resolve the upstream PR's fork issue from closing references | [#230](https://github.com/SRF-Audio/ShadowBroker-C2/pull/230) | [#229](https://github.com/SRF-Audio/ShadowBroker-C2/issues/229) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/f7894cf627fb36970491ec70fc4d6aa40015d05b...dd0bde4bdbf268ca501efe52e492178c560f89db) | Fork only |
 | Pin the status image base by digest | [#234](https://github.com/SRF-Audio/ShadowBroker-C2/pull/234) | [#233](https://github.com/SRF-Audio/ShadowBroker-C2/issues/233) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/3bdd3e4ad185dfe1222065893f173c9783323833...5e21905c9fd447cb187ba7960d07c77d8432aaec) | Fork only |
 | Skip the Prettier check for upstream README.md | [#251](https://github.com/SRF-Audio/ShadowBroker-C2/pull/251) | [#250](https://github.com/SRF-Audio/ShadowBroker-C2/issues/250) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c40a86908127c2f7a2c7cbddf66a3675634ea4fc...d66504dce77240dffef0d20d43485a10d78030e0) | Fork only |
+| Guard fork brand directory from upstream-bound branches | [#267](https://github.com/SRF-Audio/ShadowBroker-C2/pull/267) | [#266](https://github.com/SRF-Audio/ShadowBroker-C2/issues/266) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/353c8db8c480a7ce0050239f1fb8355b3ace73e0...b6ca8823453d662f12ac80155259c5e1e71d904d) | Fork only |
+
+### Unclassified: the closed fork issue has no kind label
+
+| Change | Fork | Issues | Based on upstream | Fork diff | Upstream status |
+|---|---|---|---|---|---|
+| Fix undercounted sizes in the memory report | [#263](https://github.com/SRF-Audio/ShadowBroker-C2/pull/263) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/353c8db8c480a7ce0050239f1fb8355b3ace73e0...8b2ce6cc0c55968da2b7fbcc1bb54801fe4c360d) | Fork only |
 
 ## Merged into upstream
 
