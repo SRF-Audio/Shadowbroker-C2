@@ -29,7 +29,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#274](https://github.com/SRF-Audio/ShadowBroker-C2/pull/274) Shrink the route and aircraft databases and stream the route download (ready for review)
 - [#277](https://github.com/SRF-Audio/ShadowBroker-C2/pull/277) Return freed heap memory to the OS every five minutes (ready for review)
 
 ### Epics
@@ -122,7 +121,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#195](https://github.com/SRF-Audio/ShadowBroker-C2/issues/195) Move Intel Data Filters into each layer as a sub-block of Data Layers
 - [#196](https://github.com/SRF-Audio/ShadowBroker-C2/issues/196) Show a visual cue on a layer when a restrictive filter is active
 - [#197](https://github.com/SRF-Audio/ShadowBroker-C2/issues/197) Add quick toggle and temporary solo filter that restores global filter state
-- [#273](https://github.com/SRF-Audio/ShadowBroker-C2/issues/273) [Fix]: Route and aircraft databases use about 900MB and spike on every refresh
 - [#276](https://github.com/SRF-Audio/ShadowBroker-C2/issues/276) Return freed heap memory to the OS periodically
 
 <details>
@@ -224,7 +222,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 93 changes, 7 of which are integrated upstream.
+This variant adds 94 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -291,6 +289,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Read upstream conflict and comment facts from REST for open PRs | [#257](https://github.com/SRF-Audio/ShadowBroker-C2/pull/257) | [#256](https://github.com/SRF-Audio/ShadowBroker-C2/issues/256) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/66c3fad3da6c5468d307554aa9d795fe8ee2b4a2...1ad906426e012a4a47f4a0388a36135b64721e1c) | Fork only |
 | Show upstream merge conflicts and newer maintainer comments | [#253](https://github.com/SRF-Audio/ShadowBroker-C2/pull/253) | [#252](https://github.com/SRF-Audio/ShadowBroker-C2/issues/252) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c40a86908127c2f7a2c7cbddf66a3675634ea4fc...6151d471fce5df915d898c5ec6950b8fddc26ddc) | Fork only |
 | Keep Time Machine snapshots on disk instead of in memory | [#262](https://github.com/SRF-Audio/ShadowBroker-C2/pull/262) | [#261](https://github.com/SRF-Audio/ShadowBroker-C2/issues/261) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...702fcc88c679e56882d954d3200655f8ce3dbf40) | Fork only |
+| Shrink the route and aircraft databases and stream the route download | [#274](https://github.com/SRF-Audio/ShadowBroker-C2/pull/274) | [#273](https://github.com/SRF-Audio/ShadowBroker-C2/issues/273) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a37848d6e173b3db447026fb1fea9dd6e7615da0...046caaeca6eeb164c49a96799efc3c408d92c252) | Fork only |
 
 ### Tooling and architecture
 
