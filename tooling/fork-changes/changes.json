@@ -89,6 +89,9 @@
     {"title": "Add memory diagnostics to trace backend growth", "kind": "fix", "pr": 247, "fork_issues": [246]},
     {"title": "Skip the Prettier check for upstream README.md", "kind": "tooling", "pr": 251, "fork_issues": [250]},
     {"title": "Read upstream conflict and comment facts from REST for open PRs", "kind": "fix", "pr": 257, "fork_issues": [256]},
-    {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]}
+    {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]},
+    {"title": "Guard fork brand directory from upstream-bound branches", "kind": "tooling", "pr": 267, "fork_issues": [266]},
+    {"title": "Fix undercounted sizes in the memory report", "kind": "unclassified", "pr": 263, "fork_issues": []},
+    {"title": "Keep Time Machine snapshots on disk instead of in memory", "kind": "fix", "pr": 262, "fork_issues": [261]}
   ]
 }

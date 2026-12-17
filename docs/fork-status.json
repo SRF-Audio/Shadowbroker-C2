@@ -1049,5 +1049,17 @@
     "upstream_issues": [],
     "upstream_pr": 818,
     "upstream_pr_state": "approved"
+  },
+  {
+    "fork_blocked_by": [],
+    "fork_pr": 249,
+    "fork_pr_state": "merged",
+    "issue": 248,
+    "issue_state": "closed",
+    "priority": null,
+    "upstream_blocked_by": [],
+    "upstream_issues": [],
+    "upstream_pr": 833,
+    "upstream_pr_state": "open"
   }
 ]
