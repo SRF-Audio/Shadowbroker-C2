@@ -56,5 +56,65 @@ class Refresh(unittest.TestCase):
         self.assertEqual(service.error["message"], "boom")
 
 
+class Logging(unittest.TestCase):
+    def capture(self, action):
+        import contextlib
+        import io
+        import json
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            action()
+        return [json.loads(line) for line in buffer.getvalue().splitlines()]
+
+    def test_failed_refresh_logs_the_error_in_structure(self):
+        service = Fake([RuntimeError("boom")])
+        records = self.capture(service.refresh)
+        self.assertEqual(records[0]["event"], "refresh_failed")
+        self.assertEqual(records[0]["level"], "error")
+        self.assertEqual(records[0]["error_type"], "RuntimeError")
+        self.assertEqual(records[0]["message"], "boom")
+        self.assertIn("traceback", records[0])
+
+    def test_successful_refresh_logs_duration_rows_and_budget(self):
+        service = Fake([snapshot("t1")])
+        records = self.capture(service.refresh)
+        self.assertEqual(records[0]["event"], "refresh_ok")
+        self.assertEqual(records[0]["rows"], 0)
+        self.assertEqual(records[0]["limits"]["core"]["remaining"], 4000)
+
+    def test_client_report_keeps_only_known_short_fields(self):
+        report = server.clean_client_report('{"event":"refresh_page_mismatch","missing":["top"],"evil":"x","message":"' + "a" * 1000 + '"}')
+        self.assertEqual(report["missing"], ["top"])
+        self.assertNotIn("evil", report)
+        self.assertEqual(len(report["message"]), 300)
+        self.assertIsNone(server.clean_client_report("not json"))
+        self.assertIsNone(server.clean_client_report("[1]"))
+
+    def test_client_report_endpoint_logs_a_warning(self):
+        import http.client
+        import threading
+        from http.server import ThreadingHTTPServer
+
+        service = Fake([])
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.handler(service))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        try:
+            def post():
+                connection = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+                connection.request("POST", "/api/client-log", body='{"event":"refresh_page_mismatch","missing":["top"],"page_version":"abc"}', headers={"Content-Type": "application/json"})
+                self.status = connection.getresponse().status
+
+            records = self.capture(post)
+        finally:
+            httpd.shutdown()
+        self.assertEqual(self.status, 204)
+        self.assertEqual(records[0]["event"], "client_report")
+        self.assertEqual(records[0]["client_event"], "refresh_page_mismatch")
+        self.assertEqual(records[0]["missing"], ["top"])
+        self.assertEqual(records[0]["page_version"], "abc")
+        self.assertIn("server_page_version", records[0])
+
+
 if __name__ == "__main__":
     unittest.main()

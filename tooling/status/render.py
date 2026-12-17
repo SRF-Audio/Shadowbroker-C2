@@ -1,3 +1,4 @@
+import hashlib
 import html
 import json
 from datetime import datetime, timezone
@@ -122,13 +123,25 @@ POLL = """
   var every=60000,timer=null,note=document.getElementById('refresh');
   var fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
   function stamp(text){note.textContent=text;}
+  function version(d){var m=d.querySelector('meta[name=page-version]');return m?m.getAttribute('content'):null;}
+  function report(event,detail){
+    var body=JSON.stringify(Object.assign({event:event,page_version:version(document),visible:!document.hidden,url:location.pathname},detail));
+    try{
+      if(navigator.sendBeacon){navigator.sendBeacon('/api/client-log',new Blob([body],{type:'application/json'}));}
+      else{fetch('/api/client-log',{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true});}
+    }catch(e){}
+  }
   function swap(doc){
     var parts=[['top','#top'],['banner','#banner'],['wrap','.wrap']].map(function(p){
       return [document.querySelector(p[1]),doc.querySelector(p[1])];
     });
-    if(parts.some(function(p){return !p[0]||!p[1];})){
+    var names=['top','banner','wrap'];
+    var missing=names.filter(function(n,i){return !parts[i][0]||!parts[i][1];});
+    if(missing.length){
       var last=Number(sessionStorage.getItem('reloaded')||0);
-      if(Date.now()-last>600000){sessionStorage.setItem('reloaded',String(Date.now()));location.reload();return false;}
+      var reload=Date.now()-last>600000;
+      report('refresh_page_mismatch',{missing:missing,in_tab:parts.map(function(p){return !!p[0];}),in_response:parts.map(function(p){return !!p[1];}),server_page_version:version(doc),reloading:reload});
+      if(reload){sessionStorage.setItem('reloaded',String(Date.now()));location.reload();return false;}
       throw new Error('the server runs a different page version');
     }
     parts.forEach(function(p){p[0].innerHTML=p[1].innerHTML;});
@@ -141,12 +154,13 @@ POLL = """
   }
   function refresh(){
     fetch('/',{cache:'no-store'}).then(function(r){
-      if(!r.ok)throw new Error(r.status);
+      if(!r.ok){report('refresh_http_error',{status:r.status});throw new Error(r.status);}
       return r.text();
     }).then(function(text){
       if(!swap(new DOMParser().parseFromString(text,'text/html')))return;
       stamp('Page checked '+fmt.format(new Date())+', refreshes every 60 s while this tab is visible.');
     }).catch(function(e){
+      report('refresh_failed',{message:String(e&&e.message||e)});
       stamp('Refresh failed at '+fmt.format(new Date())+' ('+e.message+'). Showing the last good data.');
     });
   }
@@ -159,6 +173,10 @@ POLL = """
   if(!document.hidden)start();
 })();
 """
+
+
+def page_version():
+    return hashlib.sha256((STYLE + SCRIPT + POLL).encode()).hexdigest()[:12]
 
 
 def humanize(stamp):
@@ -242,9 +260,10 @@ def page(rows, committed, meta):
         "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Fork status</title>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         "<meta name='color-scheme' content='dark'><link rel='icon' href='/favicon.ico'>"
-        f"<style>{STYLE}</style></head><body><h1>Shadow<span>Broker</span> C2 fork status</h1>"
+        f"<meta name='page-version' content='{page_version()}'>"
+        f"<style>{STYLE}</style></head><body><div id='top'><h1>Shadow<span>Broker</span> C2 fork status</h1>"
         f"<p class='meta'>Live as of <time datetime='{html.escape(stamp)}'>{html.escape(humanize(stamp))}</time>. "
-        f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.{budget(meta)}</p>"
+        f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.{budget(meta)}</p></div>"
         f"<div id='banner'>{banner}</div><div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
         "<p class='meta' id='refresh'></p>"
         f"<script>{SCRIPT}{POLL}</script></body></html>"
