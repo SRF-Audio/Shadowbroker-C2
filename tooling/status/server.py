@@ -1,7 +1,9 @@
 import json
 import os
+import sys
 import threading
 import time
+import traceback
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,6 +20,25 @@ FAVICON = (
 )
 
 REFRESH_SECONDS = 60
+CLIENT_LOG_LIMIT = 4096
+CLIENT_LOG_PER_MINUTE = 30
+CLIENT_FIELDS = {"event", "page_version", "server_page_version", "visible", "url", "missing", "in_tab", "in_response", "reloading", "status", "message"}
+
+
+def log(event, level="info", **fields):
+    record = {"ts": datetime.now(timezone.utc).isoformat(), "level": level, "event": event, **fields}
+    sys.stdout.write(json.dumps(record, default=str) + "\n")
+    sys.stdout.flush()
+
+
+def clean_client_report(raw):
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {key: (value[:300] if isinstance(value, str) else value) for key, value in data.items() if key in CLIENT_FIELDS}
 
 
 class Service:
@@ -29,6 +50,8 @@ class Service:
         self.lock = threading.Lock()
         self.latest = None
         self.error = None
+        self.client_log_minute = 0
+        self.client_log_count = 0
 
     def deploy(self):
         namespace = self.config["namespace"]
@@ -69,11 +92,28 @@ class Service:
         except Exception as error:
             with self.lock:
                 self.error = {"message": str(error), "at": datetime.now(timezone.utc).isoformat()}
+            log(
+                "refresh_failed",
+                level="error",
+                error_type=type(error).__name__,
+                message=str(error),
+                seconds=round(time.time() - started, 1),
+                limits=dict(getattr(self.client, "limits", {})),
+                traceback=traceback.format_exc(limit=8),
+            )
             return
         with self.lock:
             self.latest = result
             self.error = None
             self.took = round(time.time() - started, 1)
+        rows, _, meta = result
+        log(
+            "refresh_ok",
+            seconds=self.took,
+            rows=len(rows),
+            generated_at=meta["generated_at"],
+            limits=dict(getattr(self.client, "limits", {})),
+        )
 
     def run(self):
         while True:
@@ -124,8 +164,39 @@ def handler(service):
                 return self.send(200, "text/html", render.page(rows, committed, meta))
             self.send(404, "text/plain", "not found")
 
-        def log_message(self, *args):
-            return
+        def do_POST(self):
+            if self.path != "/api/client-log":
+                return self.send(404, "text/plain", "not found")
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > CLIENT_LOG_LIMIT:
+                return self.send(413, "text/plain", "too large")
+            minute = int(time.time() // 60)
+            with service.lock:
+                if service.client_log_minute != minute:
+                    service.client_log_minute = minute
+                    service.client_log_count = 0
+                service.client_log_count += 1
+                allowed = service.client_log_count <= CLIENT_LOG_PER_MINUTE
+            if not allowed:
+                return self.send(429, "text/plain", "slow down")
+            report = clean_client_report(self.rfile.read(length))
+            if report is None:
+                return self.send(400, "text/plain", "bad report")
+            log(
+                "client_report",
+                level="warning",
+                server_page_version=render.page_version(),
+                user_agent=(self.headers.get("User-Agent") or "")[:200],
+                client_event=report.get("event"),
+                client_seen_server_version=report.get("server_page_version"),
+                **{k: v for k, v in report.items() if k not in ("event", "server_page_version")},
+            )
+            self.send(204, "text/plain", "")
+
+        def log_message(self, fmt, *args):
+            status = args[1] if len(args) > 1 else ""
+            if str(status).startswith(("4", "5")):
+                log("http_error", level="warning", status=str(status), request=self.requestline)
 
     return Handler
 
@@ -137,6 +208,7 @@ def main():
     config = json.loads(os.environ["STATUS_CONFIG"])
     client = GitHub(os.environ["GITHUB_TOKEN"])
     service = Service(config, client, Kubernetes())
+    log("startup", page_version=snap.load("render").page_version(), fork=config["fork"], upstream=config["upstream"])
     service.start()
     ThreadingHTTPServer(("0.0.0.0", 8080), handler(service)).serve_forever()
 
