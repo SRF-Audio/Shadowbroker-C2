@@ -16,8 +16,9 @@ FORK_OWNER = "SRF-Audio"
 UPSTREAM = "https://github.com/BigBodyCobain/Shadowbroker"
 UPSTREAM_REF = "origin/upstream-main"
 FORK_REF = "origin/main"
-START = "## Features that differ from ShadowBroker"
-END = "## Roadmap"
+START = "<details>\n<summary><h2>Features that differ from ShadowBroker</h2></summary>"
+MERGED = "<details>\n<summary><h2>Merged into upstream</h2></summary>"
+END = "## For everything else, go upstream"
 KIND_TITLES = {
     "feature": "Features",
     "fix": "Fixes",
@@ -204,7 +205,7 @@ def render(described):
             "",
             "Nothing outstanding. Every change has been integrated upstream.",
         ]
-    sections += ["", "## Merged into upstream", ""]
+    sections += ["", "</details>", "", MERGED, ""]
     if merged:
         rows = [
             [
@@ -228,7 +229,7 @@ def render(described):
         )
     else:
         sections.append("Nothing has been merged upstream yet.")
-    return "\n".join(sections) + "\n\n"
+    return "\n".join(sections) + "\n\n</details>\n\n"
 
 
 BOOKKEEPING = re.compile(
