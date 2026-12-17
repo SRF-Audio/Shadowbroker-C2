@@ -108,6 +108,34 @@ class Parsing(unittest.TestCase):
         self.assertEqual(issues[5]["blocked_by"], [9])
         self.assertEqual(issues[9]["state"], "closed")
 
+    def test_upstream_prs_read_reviews_from_the_reviews_endpoint(self):
+        node = {
+            "number": 795, "state": "OPEN", "isDraft": False, "merged": False, "headRefName": "b",
+            "headRefOid": "new", "reviewDecision": "CHANGES_REQUESTED",
+            "headRepositoryOwner": {"login": "Fork"}, "closingIssuesReferences": {"nodes": []},
+        }
+        other = dict(node, number=1, headRepositoryOwner={"login": "someone"})
+        reviews = [
+            {"state": "CHANGES_REQUESTED", "commit_id": "old", "submitted_at": "2026-12-12T10:00:00Z", "user": {"login": "m"}},
+            {"state": "COMMENTED", "commit_id": "newer", "submitted_at": "2026-12-13T10:00:00Z", "user": {"login": "m"}},
+        ]
+
+        class Fake:
+            def graphql(self, query, **variables):
+                return {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": [node, other]}}}
+
+            def pages(self, path):
+                self.path = path
+                return reviews
+
+        client = Fake()
+        result = collect.upstream_prs(client, "up/stream", "fork")
+        self.assertEqual(list(result), [795])
+        self.assertEqual(client.path, "repos/up/stream/pulls/795/reviews")
+        self.assertEqual(result[795]["review"], "changes_requested")
+        self.assertEqual(result[795]["review_commit"], "old")
+        self.assertTrue(result[795]["review_stale"])
+
     def test_ancestry_uses_compare_status_and_caches(self):
         calls = []
 
