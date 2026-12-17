@@ -110,7 +110,9 @@ query($owner:String!,$name:String!,$after:String){
   repository(owner:$owner,name:$name){pullRequests(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){
     pageInfo{hasNextPage endCursor}
     nodes{
-      number state isDraft merged headRefName headRefOid reviewDecision
+      number state isDraft merged headRefName headRefOid reviewDecision mergeable mergeStateStatus
+      comments(last:10){nodes{createdAt authorAssociation author{login}}}
+      commits(last:1){nodes{commit{committedDate}}}
       headRepositoryOwner{login}
       closingIssuesReferences(first:10){nodes{number}}
     }}}}
@@ -203,6 +205,21 @@ def latest_reviews(reviews):
     ]
 
 
+MAINTAINER_ROLES = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def maintainer_comment_after_head(node, fork_owner):
+    commits = node["commits"]["nodes"]
+    if not commits:
+        return False
+    head_time = commits[-1]["commit"]["committedDate"]
+    for comment in node["comments"]["nodes"]:
+        author = (comment["author"] or {}).get("login", "")
+        if comment["authorAssociation"] in MAINTAINER_ROLES and author.lower() != fork_owner.lower() and comment["createdAt"] > head_time:
+            return True
+    return False
+
+
 def upstream_prs(client, upstream, fork_owner):
     owner, name = upstream.split("/")
     nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
@@ -225,6 +242,8 @@ def upstream_prs(client, upstream, fork_owner):
             "review": review_state(node),
             "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
             "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
+            "conflict": node["mergeable"] == "CONFLICTING" or node["mergeStateStatus"] == "DIRTY",
+            "maintainer_commented_after_head": maintainer_comment_after_head(node, fork_owner),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
         }
     return result

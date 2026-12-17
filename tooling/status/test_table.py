@@ -251,6 +251,15 @@ class KubernetesClient(unittest.TestCase):
     def test_upstream_pr_without_review_waits_on_maintainer(self):
         self.assertEqual(self.upstream_row(), ("Maintainer", "review"))
 
+    def test_merge_conflict_is_agent_work_even_when_approved(self):
+        self.assertEqual(self.upstream_row(review="approved", conflict=True), ("Agent", "resolve the merge conflict with upstream main"))
+
+    def test_maintainer_comment_after_head_is_agent_work(self):
+        self.assertEqual(self.upstream_row(maintainer_commented_after_head=True), ("Agent", "answer the maintainer's newer comment"))
+
+    def test_conflict_shows_in_the_status_text(self):
+        self.assertEqual(table.upstream_status({"state": "open", "draft": False, "merged": False, "review": "", "conflict": True}), "open, no review yet, merge conflict")
+
     def test_changes_requested_is_agent_work(self):
         self.assertEqual(self.upstream_row(review="changes_requested"), ("Agent", "address the requested changes"))
 
