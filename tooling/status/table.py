@@ -66,7 +66,7 @@ def upstream_status(pr):
     if pr["draft"]:
         return "draft"
     review = {"approved": "approved", "changes_requested": "changes requested"}.get(pr["review"], "no review yet")
-    return f"open, {review}"
+    return f"open, {review}" + (", merge conflict" if pr.get("conflict") else "")
 
 
 def upstream_next(row):
@@ -79,6 +79,10 @@ def upstream_next(row):
         if not row["verified"]:
             return "Owner", "verify live and apply verified-live"
         return "Owner", "mark the upstream PR ready"
+    if row.get("upstream_conflict"):
+        return "Agent", "resolve the merge conflict with upstream main"
+    if row.get("upstream_comment_waiting"):
+        return "Agent", "answer the maintainer's newer comment"
     if state == "changes requested":
         if row["upstream_stale"]:
             return "Maintainer", "re-review, fixes are already pushed"
@@ -178,6 +182,8 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_merged": bool(upstream and upstream["merged"]),
             "upstream_state": upstream_state(upstream),
             "upstream_stale": bool(upstream and upstream.get("review_stale")),
+            "upstream_conflict": bool(upstream and upstream.get("conflict")),
+            "upstream_comment_waiting": bool(upstream and upstream.get("maintainer_commented_after_head")),
             "upstream_review_commit": upstream.get("review_commit") if upstream else None,
             "upstream_head": upstream["head_sha"] if upstream else None,
         }

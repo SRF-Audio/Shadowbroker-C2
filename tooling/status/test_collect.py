@@ -108,8 +108,29 @@ class Parsing(unittest.TestCase):
         self.assertEqual(issues[5]["blocked_by"], [9])
         self.assertEqual(issues[9]["state"], "closed")
 
+    def test_conflict_and_newer_maintainer_comment_come_from_structured_fields(self):
+        def node(comments, mergeable="MERGEABLE", state="CLEAN"):
+            return {
+                "mergeable": mergeable, "mergeStateStatus": state,
+                "commits": {"nodes": [{"commit": {"committedDate": "2026-12-14T10:00:00Z"}}]},
+                "comments": {"nodes": comments},
+            }
+
+        def comment(when, role, login):
+            return {"createdAt": when, "authorAssociation": role, "author": {"login": login}}
+
+        after = "2026-12-15T10:00:00Z"
+        before = "2026-12-13T10:00:00Z"
+        self.assertTrue(collect.maintainer_comment_after_head(node([comment(after, "OWNER", "maint")]), "fork"))
+        self.assertFalse(collect.maintainer_comment_after_head(node([comment(before, "OWNER", "maint")]), "fork"))
+        self.assertFalse(collect.maintainer_comment_after_head(node([comment(after, "CONTRIBUTOR", "other")]), "fork"))
+        self.assertFalse(collect.maintainer_comment_after_head(node([comment(after, "OWNER", "Fork")]), "fork"))
+        self.assertFalse(collect.maintainer_comment_after_head(dict(node([]), commits={"nodes": []}), "fork"))
+
     def test_upstream_prs_read_reviews_from_the_reviews_endpoint(self):
         node = {
+            "mergeable": "CONFLICTING", "mergeStateStatus": "DIRTY",
+            "commits": {"nodes": []}, "comments": {"nodes": []},
             "number": 795, "state": "OPEN", "isDraft": False, "merged": False, "headRefName": "b",
             "headRefOid": "new", "reviewDecision": "CHANGES_REQUESTED",
             "headRepositoryOwner": {"login": "Fork"}, "closingIssuesReferences": {"nodes": []},
@@ -135,6 +156,7 @@ class Parsing(unittest.TestCase):
         self.assertEqual(result[795]["review"], "changes_requested")
         self.assertEqual(result[795]["review_commit"], "old")
         self.assertTrue(result[795]["review_stale"])
+        self.assertTrue(result[795]["conflict"])
 
     def test_ancestry_uses_compare_status_and_caches(self):
         calls = []
