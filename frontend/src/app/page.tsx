@@ -723,8 +723,8 @@ export default function Dashboard() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/sb-mark-72.webp" alt="" width={40} height={33} className="sb-brand-mark" />
               <div className="flex flex-col">
-                <h1 className="sb-wordmark" aria-label="ShadowBroker">
-                  SHADOW<span className="sb-wordmark-accent">BROKER</span>
+                <h1 className="sb-wordmark" aria-label="ShadowBroker C2">
+                  SHADOW<span className="sb-wordmark-accent">BROKER C2</span>
                 </h1>
                 <span className="sb-wordmark-sub">
                   {t('brand.subtitle')}
