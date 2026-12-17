@@ -134,6 +134,20 @@ class Cleanliness(GitFixture):
         self.assertEqual(len(found), 1)
         self.assertIn("AGENTS.md", found[0])
 
+    def test_fork_brand_directory_is_fork_owned(self):
+        patterns = clean.load_fork_paths()
+        self.assertTrue(clean.is_fork_path("frontend/public/brand-fork/emblem-512.webp", patterns))
+        self.assertFalse(clean.is_fork_path("frontend/public/brand/sb-mark.webp", patterns))
+
+    def test_touching_fork_brand_asset_fails(self):
+        self.run_git("checkout", "-q", "-b", "fix/h-upstream", "upstream-main")
+        self.commit("frontend/public/brand-fork/emblem-64.webp", "logo")
+        found = clean.problems(
+            "fix/h-upstream", "HEAD", "upstream-main", "main", clean.load_fork_paths(), ""
+        )
+        self.assertEqual(len(found), 1)
+        self.assertIn("frontend/public/brand-fork/emblem-64.webp", found[0])
+
     def test_non_upstream_branch_is_not_checked(self):
         self.run_git("checkout", "-q", "main")
         self.commit("fork.txt", "fork only")

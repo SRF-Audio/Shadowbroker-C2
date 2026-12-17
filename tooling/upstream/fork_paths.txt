@@ -7,3 +7,4 @@ AGENTS.md
 .github/workflows/upstream-pr.yml
 .github/workflows/fork-release.yml
 renovate.json
+frontend/public/brand-fork/
