@@ -79,3 +79,10 @@ The workflow authenticates with a classic personal access token with only the `p
 ## Roadmap register
 
 - The Roadmap section of `.github/README.md` links every roadmap issue. When an issue is filed, merged or closed, update its line in the same PR or the next one. Any new roadmap issue is added to the matching group.
+
+## Memory diagnostics
+
+- When the backend grows toward its container limit, measure before changing code. `GET /api/debug/memory` (operator key) returns the container's memory split into anonymous and file pages, every process in the container with its resident size, the live data layers by estimated size, and the largest module-level and singleton containers by estimated size. `include_gc=true` adds object counts by type. `trim=true` calls `malloc_trim` and shows resident size before and after, which separates fragmentation from live objects.
+- `POST /api/debug/memory/tracemalloc` with `{"action": "start"}` begins allocation tracing and `GET /api/debug/memory/tracemalloc` lists the source lines that grew since the start. Tracing roughly doubles Python memory use, so start it only on a pod with headroom and stop it afterwards.
+- The scheduler logs one `memory_profile` line every 5 minutes with the container split, the top processes and the top containers. Plot those lines in Loki to read growth rate per structure.
+- Sizes are sampled estimates (200 items per container, scaled by length), good for ranking, not for accounting.
