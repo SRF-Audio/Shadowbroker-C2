@@ -140,3 +140,14 @@ def test_estimate_is_not_truncated_for_containers_of_large_items():
     count, estimate = memory_profile.estimate_size(items)
     assert count == 210
     assert 0.95 < estimate / expected < 1.05
+
+
+_SHORT_BUT_HEAVY = {gen: [{"id": i, "v": [float(i)] * 8} for i in range(1500)] for gen in range(4)}
+
+
+def test_short_container_with_heavy_values_is_still_reported():
+    rows = memory_profile.module_containers(min_len=500, top=500)
+    match = [row for row in rows if row["name"].endswith("test_memory_profile._SHORT_BUT_HEAVY")]
+    assert match
+    assert match[0]["len"] == 4
+    assert match[0]["est_mb"] > 1

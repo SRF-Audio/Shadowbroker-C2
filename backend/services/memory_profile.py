@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 _BYTES_PER_MB = 1024 * 1024
 _SAMPLE = 200
 _SAMPLE_OBJECT_BUDGET = 500_000
+_MIN_REPORTED_BYTES = _BYTES_PER_MB
 _APP_ROOT = str(Path(__file__).resolve().parents[1])
 _CGROUP_V2 = Path("/sys/fs/cgroup")
 _CGROUP_V1 = Path("/sys/fs/cgroup/memory")
@@ -126,7 +127,7 @@ def _scan_namespace(
                 count, size = estimate_size(value)
             except Exception:
                 continue
-            if count >= min_len:
+            if count >= min_len or size >= _MIN_REPORTED_BYTES:
                 rows.append({"name": f"{prefix}.{name}", "type": type(value).__name__, "len": count, "est_mb": _mb(size)})
         elif not nested and _first_party_instance(value):
             _scan_namespace(f"{prefix}.{name}", vars(value), min_len, rows, nested=True)
