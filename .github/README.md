@@ -25,53 +25,106 @@ It is a personal project. It is not affiliated with or endorsed by the upstream 
 
 ## Roadmap
 
-These are plans, not features. None of them exist yet. Each is tracked as an issue, and every item is built small and upstream-clean so a PR to upstream can be attempted, even where it is expected to stay in the fork.
+This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Tracks and interaction
+### Open pull requests
 
-- Fix vessel and satellite flicker: [#40](https://github.com/SRF-Audio/ShadowBroker-C2/issues/40)
-- Reliable first-click selection with a hover highlight: [#41](https://github.com/SRF-Audio/ShadowBroker-C2/issues/41)
-- Hover quick-view showing type and ID, with a stacked list in clusters: [#42](https://github.com/SRF-Audio/ShadowBroker-C2/issues/42), [#45](https://github.com/SRF-Audio/ShadowBroker-C2/issues/45)
-- Primary and secondary track selection: [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48)
-- Measurement line with bearing and range, nautical miles and knots by default, selectable units: [#46](https://github.com/SRF-Audio/ShadowBroker-C2/issues/46), [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49)
-- BRAA fields and magnetic bearing: [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51), [#52](https://github.com/SRF-Audio/ShadowBroker-C2/issues/52)
-- Velocity vectors: [#50](https://github.com/SRF-Audio/ShadowBroker-C2/issues/50), [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47)
-- Bullseye reference point and relative readouts: [#53](https://github.com/SRF-Audio/ShadowBroker-C2/issues/53)
-- Better responsiveness on a crowded map and smoother satellite motion: [#44](https://github.com/SRF-Audio/ShadowBroker-C2/issues/44), [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54)
+- [#268](https://github.com/SRF-Audio/ShadowBroker-C2/pull/268) Use the new emblem as the fork logo (ready for review)
+- [#270](https://github.com/SRF-Audio/ShadowBroker-C2/pull/270) Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header (ready for review)
+- [#271](https://github.com/SRF-Audio/ShadowBroker-C2/pull/271) Restructure the README: roadmap first, collapsible tables, new emblem (ready for review)
 
-### Deployment
+### Epics
 
-- Helm secrets by reference: [#43](https://github.com/SRF-Audio/ShadowBroker-C2/issues/43)
-- Production-ready published Helm chart and Argo CD example: [#65](https://github.com/SRF-Audio/ShadowBroker-C2/issues/65)
+- [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
+- [#62](https://github.com/SRF-Audio/ShadowBroker-C2/issues/62) Umbrella: public government geospatial overlays
+- [#66](https://github.com/SRF-Audio/ShadowBroker-C2/issues/66) Epic: deep cleanup and architecture optimization
+- [#103](https://github.com/SRF-Audio/ShadowBroker-C2/issues/103) Epic: query, track and saved overlays
+
+### Bugs
+
+- [#19](https://github.com/SRF-Audio/ShadowBroker-C2/issues/19) Meshtastic input freezes with the draft stuck after a failed send
+- [#40](https://github.com/SRF-Audio/ShadowBroker-C2/issues/40) Vessel and satellite tracks flicker and disappear between updates
+
+### Research spikes
+
+- [#45](https://github.com/SRF-Audio/ShadowBroker-C2/issues/45) Spike: hover versus pin-edit modal conflicts and tooltip placement
+- [#63](https://github.com/SRF-Audio/ShadowBroker-C2/issues/63) Spike: NOTAM sources
+- [#64](https://github.com/SRF-Audio/ShadowBroker-C2/issues/64) Spike: air routes source
+- [#67](https://github.com/SRF-Audio/ShadowBroker-C2/issues/67) Spike: vector ENC soundings and depth
+- [#78](https://github.com/SRF-Audio/ShadowBroker-C2/issues/78) Spike: radar coverage with terrain line-of-sight
+- [#79](https://github.com/SRF-Audio/ShadowBroker-C2/issues/79) Spike: drone restriction zones and Remote ID
+- [#104](https://github.com/SRF-Audio/ShadowBroker-C2/issues/104) Verify free-source history limits for aircraft and vessels
+- [#167](https://github.com/SRF-Audio/ShadowBroker-C2/issues/167) Intel Tags on tracked aircraft are unexplained, unclickable and not filterable
 
 ### Data layers
 
-- ICAO codes, airports, navaids, operator codes: [#55](https://github.com/SRF-Audio/ShadowBroker-C2/issues/55), [#57](https://github.com/SRF-Audio/ShadowBroker-C2/issues/57), [#58](https://github.com/SRF-Audio/ShadowBroker-C2/issues/58), [#59](https://github.com/SRF-Audio/ShadowBroker-C2/issues/59)
-- Airspace and MOAs: [#60](https://github.com/SRF-Audio/ShadowBroker-C2/issues/60)
-- Ports and maritime charts: [#61](https://github.com/SRF-Audio/ShadowBroker-C2/issues/61), [#56](https://github.com/SRF-Audio/ShadowBroker-C2/issues/56), [#67](https://github.com/SRF-Audio/ShadowBroker-C2/issues/67)
-- Government geospatial sources: [#62](https://github.com/SRF-Audio/ShadowBroker-C2/issues/62)
-- Environment and electromagnetic overlays: [#68](https://github.com/SRF-Audio/ShadowBroker-C2/issues/68), [#69](https://github.com/SRF-Audio/ShadowBroker-C2/issues/69), [#70](https://github.com/SRF-Audio/ShadowBroker-C2/issues/70), [#71](https://github.com/SRF-Audio/ShadowBroker-C2/issues/71), [#72](https://github.com/SRF-Audio/ShadowBroker-C2/issues/72), [#73](https://github.com/SRF-Audio/ShadowBroker-C2/issues/73), [#74](https://github.com/SRF-Audio/ShadowBroker-C2/issues/74), [#75](https://github.com/SRF-Audio/ShadowBroker-C2/issues/75), [#76](https://github.com/SRF-Audio/ShadowBroker-C2/issues/76), [#77](https://github.com/SRF-Audio/ShadowBroker-C2/issues/77)
-- Research spikes: [#63](https://github.com/SRF-Audio/ShadowBroker-C2/issues/63), [#64](https://github.com/SRF-Audio/ShadowBroker-C2/issues/64), [#78](https://github.com/SRF-Audio/ShadowBroker-C2/issues/78), [#79](https://github.com/SRF-Audio/ShadowBroker-C2/issues/79)
+- [#55](https://github.com/SRF-Audio/ShadowBroker-C2/issues/55) Static dataset loader for pinned open datasets
+- [#56](https://github.com/SRF-Audio/ShadowBroker-C2/issues/56) Add an OpenSeaMap seamark overlay
+- [#57](https://github.com/SRF-Audio/ShadowBroker-C2/issues/57) Add airports, runways, frequencies and ICAO codes
+- [#58](https://github.com/SRF-Audio/ShadowBroker-C2/issues/58) Add air navaids
+- [#59](https://github.com/SRF-Audio/ShadowBroker-C2/issues/59) Add operator codes and registration lookup
+- [#60](https://github.com/SRF-Audio/ShadowBroker-C2/issues/60) Add airspace and MOAs
+- [#61](https://github.com/SRF-Audio/ShadowBroker-C2/issues/61) Add ports with port data
+- [#68](https://github.com/SRF-Audio/ShadowBroker-C2/issues/68) Add GNSS interference map derived from ADS-B
+- [#69](https://github.com/SRF-Audio/ShadowBroker-C2/issues/69) Add weather radar overlay
+- [#70](https://github.com/SRF-Audio/ShadowBroker-C2/issues/70) Add offshore wind farms overlay
+- [#71](https://github.com/SRF-Audio/ShadowBroker-C2/issues/71) Add subsea cables overlay
+- [#72](https://github.com/SRF-Audio/ShadowBroker-C2/issues/72) Add cell tower and radio site overlay
+- [#73](https://github.com/SRF-Audio/ShadowBroker-C2/issues/73) Add public SDR receiver locations overlay
+- [#74](https://github.com/SRF-Audio/ShadowBroker-C2/issues/74) Add earthquake overlay
+- [#75](https://github.com/SRF-Audio/ShadowBroker-C2/issues/75) Add wildfire overlay
+- [#76](https://github.com/SRF-Audio/ShadowBroker-C2/issues/76) Add lightning overlay
+- [#77](https://github.com/SRF-Audio/ShadowBroker-C2/issues/77) Add radar site range rings
+- [#119](https://github.com/SRF-Audio/ShadowBroker-C2/issues/119) Backfill from adsb.lol globe_history archives
+- [#120](https://github.com/SRF-Audio/ShadowBroker-C2/issues/120) Global Fishing Watch port visits as an optional history source
+- [#159](https://github.com/SRF-Audio/ShadowBroker-C2/issues/159) Resolve aircraft type, name and photo in the backend from an airframe database
 
-### Later
+### Deployment and tooling
 
-- Deep cleanup and architecture optimization: [#66](https://github.com/SRF-Audio/ShadowBroker-C2/issues/66)
+- [#65](https://github.com/SRF-Audio/ShadowBroker-C2/issues/65) Production-ready published Helm chart and Argo CD example app
+- [#113](https://github.com/SRF-Audio/ShadowBroker-C2/issues/113) Storage interface and optional PostgreSQL and PostGIS backend
+- [#231](https://github.com/SRF-Audio/ShadowBroker-C2/issues/231) Epic: supply chain hardening for all images
 
-### Query, history and saved overlays
+### Features and improvements
 
-Starts after the cleanup above settles the data store and module boundaries. The verification spike and the first two query steps ([#104](https://github.com/SRF-Audio/ShadowBroker-C2/issues/104), [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105), [#106](https://github.com/SRF-Audio/ShadowBroker-C2/issues/106)) can start earlier.
-
-- Epic: search, filter and aggregate any ingested property, view results as an overlay, table or chart, and keep saved overlays: [#103](https://github.com/SRF-Audio/ShadowBroker-C2/issues/103)
-- Verify free-source history limits first: [#104](https://github.com/SRF-Audio/ShadowBroker-C2/issues/104)
-- Field schema, query model and API: [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105), [#106](https://github.com/SRF-Audio/ShadowBroker-C2/issues/106), [#107](https://github.com/SRF-Audio/ShadowBroker-C2/issues/107)
-- Filter builder, typed query bar, results and live charts: [#108](https://github.com/SRF-Audio/ShadowBroker-C2/issues/108), [#109](https://github.com/SRF-Audio/ShadowBroker-C2/issues/109), [#110](https://github.com/SRF-Audio/ShadowBroker-C2/issues/110), [#111](https://github.com/SRF-Audio/ShadowBroker-C2/issues/111)
-- Saved overlays: [#112](https://github.com/SRF-Audio/ShadowBroker-C2/issues/112)
-- Optional history on PostgreSQL with PostGIS, watch rules and retention: [#113](https://github.com/SRF-Audio/ShadowBroker-C2/issues/113), [#114](https://github.com/SRF-Audio/ShadowBroker-C2/issues/114), [#118](https://github.com/SRF-Audio/ShadowBroker-C2/issues/118)
-- Flights, port and airport counts, time charts, route overlays: [#115](https://github.com/SRF-Audio/ShadowBroker-C2/issues/115), [#116](https://github.com/SRF-Audio/ShadowBroker-C2/issues/116), [#117](https://github.com/SRF-Audio/ShadowBroker-C2/issues/117), [#121](https://github.com/SRF-Audio/ShadowBroker-C2/issues/121)
-- Archive backfill and optional Global Fishing Watch: [#119](https://github.com/SRF-Audio/ShadowBroker-C2/issues/119), [#120](https://github.com/SRF-Audio/ShadowBroker-C2/issues/120)
-- Fix aircraft country showing the registration: [#122](https://github.com/SRF-Audio/ShadowBroker-C2/issues/122)
-
-Where it makes sense, bug fixes will be offered back to upstream first.
+- [#9](https://github.com/SRF-Audio/ShadowBroker-C2/issues/9) Near Me: ignores the global distance unit, results are not clickable, and it is unclear what it searches
+- [#11](https://github.com/SRF-Audio/ShadowBroker-C2/issues/11) Meshtastic chat views are out of time order, shuffle on refresh, and do not behave like a chat
+- [#36](https://github.com/SRF-Audio/ShadowBroker-C2/issues/36) Spike: filter low-quality sources out of Near Me and GDELT results
+- [#44](https://github.com/SRF-Audio/ShadowBroker-C2/issues/44) Profile and reduce frame drops with many tracks on screen
+- [#46](https://github.com/SRF-Audio/ShadowBroker-C2/issues/46) Global unit system: nautical, metric and imperial
+- [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47) Add a shared track-kinematics module
+- [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48) Primary and secondary track selection
+- [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) Measurement line between primary and secondary: bearing and range
+- [#50](https://github.com/SRF-Audio/ShadowBroker-C2/issues/50) Velocity vectors
+- [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) BRAA fields on the measurement line
+- [#52](https://github.com/SRF-Audio/ShadowBroker-C2/issues/52) Magnetic bearing toggle
+- [#53](https://github.com/SRF-Audio/ShadowBroker-C2/issues/53) Bullseye reference point and relative readouts
+- [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54) Smooth satellite motion
+- [#90](https://github.com/SRF-Audio/ShadowBroker-C2/issues/90) Track upstream 783: custom pin categories and drag and drop
+- [#91](https://github.com/SRF-Audio/ShadowBroker-C2/issues/91) Track upstream 786: persist Meshtastic message history
+- [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105) Field schema registry for aircraft and vessel layers
+- [#106](https://github.com/SRF-Audio/ShadowBroker-C2/issues/106) Query AST, validation and evaluator over live layers
+- [#107](https://github.com/SRF-Audio/ShadowBroker-C2/issues/107) Query API endpoints
+- [#108](https://github.com/SRF-Audio/ShadowBroker-C2/issues/108) Basic filter builder panel with field discovery
+- [#109](https://github.com/SRF-Audio/ShadowBroker-C2/issues/109) Typed query bar for advanced queries
+- [#110](https://github.com/SRF-Audio/ShadowBroker-C2/issues/110) Query results as map overlay and ranked table
+- [#111](https://github.com/SRF-Audio/ShadowBroker-C2/issues/111) Live-data charts: ranked bars and group-by distributions
+- [#112](https://github.com/SRF-Audio/ShadowBroker-C2/issues/112) Saved queries and overlays with enable, disable, rename, delete
+- [#114](https://github.com/SRF-Audio/ShadowBroker-C2/issues/114) Watch rules that log matching sightings
+- [#115](https://github.com/SRF-Audio/ShadowBroker-C2/issues/115) Derive flights and legs from stored tracks
+- [#116](https://github.com/SRF-Audio/ShadowBroker-C2/issues/116) Airport and port activity counts
+- [#117](https://github.com/SRF-Audio/ShadowBroker-C2/issues/117) Time-series aggregation and chart views
+- [#118](https://github.com/SRF-Audio/ShadowBroker-C2/issues/118) Retention and downsampling policy
+- [#121](https://github.com/SRF-Audio/ShadowBroker-C2/issues/121) Route history overlay by date range
+- [#158](https://github.com/SRF-Audio/ShadowBroker-C2/issues/158) Audit and move frontend data and magic values to the backend
+- [#162](https://github.com/SRF-Audio/ShadowBroker-C2/issues/162) Build the privacy core wasm in CI and Docker instead of committing it
+- [#168](https://github.com/SRF-Audio/ShadowBroker-C2/issues/168) Zoom to and highlight tracks that match Intel Overlay data filters
+- [#172](https://github.com/SRF-Audio/ShadowBroker-C2/issues/172) Clear the 21 NewsFeed eslint warnings upstream
+- [#195](https://github.com/SRF-Audio/ShadowBroker-C2/issues/195) Move Intel Data Filters into each layer as a sub-block of Data Layers
+- [#196](https://github.com/SRF-Audio/ShadowBroker-C2/issues/196) Show a visual cue on a layer when a restrictive filter is active
+- [#197](https://github.com/SRF-Audio/ShadowBroker-C2/issues/197) Add quick toggle and temporary solo filter that restores global filter state
+- [#264](https://github.com/SRF-Audio/ShadowBroker-C2/issues/264) Change fork header text to SHADOWBROKER C2, AIR CONTROL OSINT FORK
+- [#265](https://github.com/SRF-Audio/ShadowBroker-C2/issues/265) Use the new emblem as the fork logo, in several webp sizes
 
 <details>
 <summary><h2>Work status</h2></summary>
