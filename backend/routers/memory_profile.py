@@ -18,10 +18,11 @@ class TracemallocControl(BaseModel):
 async def api_memory_report(
     include_gc: bool = Query(False),
     trim: bool = Query(False),
+    heap: bool = Query(False),
     top: int = Query(30, ge=1, le=200),
 ):
     return await asyncio.to_thread(
-        memory_profile.memory_report, include_gc=include_gc, trim=trim, top=top
+        memory_profile.memory_report, include_gc=include_gc, trim=trim, heap=heap, top=top
     )
 
 

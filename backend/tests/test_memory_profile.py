@@ -151,3 +151,64 @@ def test_short_container_with_heavy_values_is_still_reported():
     assert match
     assert match[0]["len"] == 4
     assert match[0]["est_mb"] > 1
+
+
+def test_small_budget_bounds_the_objects_measured(monkeypatch):
+    visited_total = []
+    real = memory_profile._measure
+
+    def counting(root, limit):
+        size, visited = real(root, limit)
+        visited_total.append(visited)
+        return size, visited
+
+    monkeypatch.setattr(memory_profile, "_measure", counting)
+    items = [[[float(j), float(j)] for j in range(100)] for _ in range(500)]
+    memory_profile.estimate_size(items, budget=1000)
+    assert sum(visited_total) < 1000 + 400
+    visited_total.clear()
+    memory_profile.estimate_size(items)
+    assert sum(visited_total) > 50_000
+
+
+def test_periodic_summary_does_no_gc_walk_on_the_calling_thread(monkeypatch, caplog):
+    import logging
+    import threading
+
+    callers = []
+
+    def fake_gc_types(top=25):
+        callers.append(threading.current_thread().name)
+        return []
+
+    monkeypatch.setattr(memory_profile, "gc_type_counts", fake_gc_types)
+    monkeypatch.setattr(memory_profile, "_log_calls", 0)
+    with caplog.at_level(logging.INFO, logger=memory_profile.logger.name):
+        memory_profile.log_memory_summary()
+        for thread in threading.enumerate():
+            if thread.name == "memory-profile-gc":
+                thread.join(5)
+    assert any(record.getMessage().startswith("memory_profile {") for record in caplog.records)
+    assert callers == ["memory-profile-gc"]
+
+
+def test_pymalloc_stats_reports_arena_and_block_bytes():
+    stats = memory_profile.pymalloc_stats()
+    assert stats["bytes in allocated blocks"] > 0
+    assert stats["arenas allocated current"] >= 1
+    assert stats["allocated_blocks"] > 0
+
+
+def test_heap_option_adds_python_heap_to_the_report(operator):
+    body = operator.request("GET", "/api/debug/memory", params={"heap": "true", "top": 3}).json()
+    assert body["python_heap"]["bytes in allocated blocks"] > 0
+
+
+_ALIASED = {i: [float(i)] * 40 for i in range(2000)}
+_ALIASED_AGAIN = _ALIASED
+
+
+def test_one_container_imported_under_two_names_is_reported_once():
+    rows = memory_profile.module_containers(min_len=1000, top=500)
+    names = [row["name"] for row in rows if row["len"] == 2000 and row["est_mb"] > 0.5]
+    assert len([n for n in names if "_ALIASED" in n]) == 1
