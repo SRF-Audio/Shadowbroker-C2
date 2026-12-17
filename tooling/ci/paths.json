@@ -68,5 +68,5 @@
     ]
   },
   "unmatched_triggers": ["frontend", "backend", "windows", "code"],
-  "docs_format_exclude": [".github/README.md"]
+  "docs_format_exclude": [".github/README.md", "README.md"]
 }
