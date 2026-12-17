@@ -730,8 +730,8 @@ export default function Dashboard() {
                 className="sb-brand-mark"
               />
               <div className="flex flex-col">
-                <h1 className="sb-wordmark" aria-label="ShadowBroker">
-                  SHADOW<span className="sb-wordmark-accent">BROKER</span>
+                <h1 className="sb-wordmark" aria-label="ShadowBroker C2">
+                  SHADOW<span className="sb-wordmark-accent">BROKER C2</span>
                 </h1>
                 <span className="sb-wordmark-sub">
                   {t('brand.subtitle')}
