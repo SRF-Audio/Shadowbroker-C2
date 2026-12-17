@@ -123,9 +123,17 @@ POLL = """
   var fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
   function stamp(text){note.textContent=text;}
   function swap(doc){
-    ['top','banner'].forEach(function(id){document.getElementById(id).innerHTML=doc.getElementById(id).innerHTML;});
-    document.querySelector('.wrap').innerHTML=doc.querySelector('.wrap').innerHTML;
+    var parts=[['top','#top'],['banner','#banner'],['wrap','.wrap']].map(function(p){
+      return [document.querySelector(p[1]),doc.querySelector(p[1])];
+    });
+    if(parts.some(function(p){return !p[0]||!p[1];})){
+      var last=Number(sessionStorage.getItem('reloaded')||0);
+      if(Date.now()-last>600000){sessionStorage.setItem('reloaded',String(Date.now()));location.reload();return false;}
+      throw new Error('the server runs a different page version');
+    }
+    parts.forEach(function(p){p[0].innerHTML=p[1].innerHTML;});
     document.querySelectorAll('time[datetime]').forEach(format);
+    return true;
   }
   function format(t){
     var d=new Date(t.getAttribute('datetime'));
@@ -136,7 +144,7 @@ POLL = """
       if(!r.ok)throw new Error(r.status);
       return r.text();
     }).then(function(text){
-      swap(new DOMParser().parseFromString(text,'text/html'));
+      if(!swap(new DOMParser().parseFromString(text,'text/html')))return;
       stamp('Page checked '+fmt.format(new Date())+', refreshes every 60 s while this tab is visible.');
     }).catch(function(e){
       stamp('Refresh failed at '+fmt.format(new Date())+' ('+e.message+'). Showing the last good data.');

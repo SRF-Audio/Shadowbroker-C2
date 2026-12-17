@@ -1,4 +1,6 @@
 import importlib.util
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -54,6 +56,27 @@ class Render(unittest.TestCase):
     def test_readme_status_tells_rows_without_an_issue_apart(self):
         committed = [render.published(row(issue=None, fork_pr=None, upstream_pr=798)), render.published(row(issue=None, fork_pr=None, upstream_pr=799))]
         self.assertEqual(render.readme_status(row(issue=None, fork_pr=None, upstream_pr=799), committed), "current")
+
+    def test_poll_reloads_once_when_the_server_page_lacks_an_element(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        harness = (
+            "const store={};global.sessionStorage={getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v}};"
+            "let reloads=0;global.location={reload:()=>{reloads++}};"
+            "const live={innerHTML:'x'};"
+            "const current={querySelector:s=>live,querySelectorAll:()=>[],getElementById:()=>({}),addEventListener(){},hidden:false};"
+            "const missing={querySelector:s=>s==='#banner'?null:live};"
+            "global.document=current;global.Intl=Intl;global.DOMParser=function(){this.parseFromString=()=>missing};"
+            "let outcome=[];global.fetch=()=>Promise.resolve({ok:true,text:()=>Promise.resolve('')});"
+            "let tick;global.setInterval=f=>{tick=f;return 1};global.clearInterval=()=>{};"
+            "const el={textContent:''};current.getElementById=()=>el;"
+            "const run=new Function(process.argv[1]);run();tick();tick();"
+            "setTimeout(()=>{console.log(JSON.stringify({reloads,note:el.textContent}))},50);"
+        )
+        result = subprocess.run([node, "-e", harness, render.POLL], capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"reloads":1', result.stdout)
 
     def test_markdown_has_all_columns(self):
         lines = render.markdown([row(upstream_blocked_by=[815])]).splitlines()
