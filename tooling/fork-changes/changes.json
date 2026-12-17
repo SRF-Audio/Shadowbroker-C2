@@ -86,6 +86,7 @@
     {"title": "Pin the status image base by digest", "kind": "tooling", "pr": 234, "fork_issues": [233]},
     {"title": "Detect stale upstream change requests from the reviews endpoint", "kind": "fix", "pr": 239, "fork_issues": [238]},
     {"title": "Match README status entries on the upstream PR too", "kind": "fix", "pr": 242, "fork_issues": [241, 243, 244]},
-    {"title": "Add memory diagnostics to trace backend growth", "kind": "fix", "pr": 247, "fork_issues": [246]}
+    {"title": "Add memory diagnostics to trace backend growth", "kind": "fix", "pr": 247, "fork_issues": [246]},
+    {"title": "Skip the Prettier check for upstream README.md", "kind": "tooling", "pr": 251, "fork_issues": [250]}
   ]
 }
