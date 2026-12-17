@@ -46,9 +46,14 @@ class Render(unittest.TestCase):
     def test_readme_status(self):
         committed = [render.published(row())]
         self.assertEqual(render.readme_status(row(), committed), "current")
-        self.assertEqual(render.readme_status(row(upstream_pr=816), committed), "stale")
+        self.assertEqual(render.readme_status(row(upstream_pr=816), committed), "missing")
+        self.assertEqual(render.readme_status(row(issue_state="closed"), committed), "stale")
         self.assertEqual(render.readme_status(row(issue=6), committed), "missing")
         self.assertEqual(render.readme_status(row(), None), "not generated")
+
+    def test_readme_status_tells_rows_without_an_issue_apart(self):
+        committed = [render.published(row(issue=None, fork_pr=None, upstream_pr=798)), render.published(row(issue=None, fork_pr=None, upstream_pr=799))]
+        self.assertEqual(render.readme_status(row(issue=None, fork_pr=None, upstream_pr=799), committed), "current")
 
     def test_markdown_has_all_columns(self):
         lines = render.markdown([row(upstream_blocked_by=[815])]).splitlines()

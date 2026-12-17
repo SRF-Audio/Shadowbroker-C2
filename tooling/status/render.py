@@ -72,7 +72,7 @@ def document(rows):
 def readme_status(row, committed):
     if committed is None:
         return "not generated"
-    match = [entry for entry in committed if entry["issue"] == row["issue"] and entry["fork_pr"] == row["fork_pr"]]
+    match = [entry for entry in committed if (entry["issue"], entry["fork_pr"], entry["upstream_pr"]) == (row["issue"], row["fork_pr"], row["upstream_pr"])]
     if not match:
         return "missing"
     return "current" if match[0] == published(row) else "stale"
