@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 _BYTES_PER_MB = 1024 * 1024
 _SAMPLE = 200
+_SAMPLE_OBJECT_BUDGET = 500_000
 _APP_ROOT = str(Path(__file__).resolve().parents[1])
 _CGROUP_V2 = Path("/sys/fs/cgroup")
 _CGROUP_V1 = Path("/sys/fs/cgroup/memory")
@@ -35,7 +36,11 @@ def _mb(value: float) -> float:
     return round(value / _BYTES_PER_MB, 1)
 
 
-def deep_size(root: Any, limit: int = 2_000_000) -> int:
+def deep_size(root: Any, limit: int = 20_000_000) -> int:
+    return _measure(root, limit)[0]
+
+
+def _measure(root: Any, limit: int) -> tuple[int, int]:
     seen: set[int] = set()
     stack = [root]
     total = 0
@@ -56,7 +61,7 @@ def deep_size(root: Any, limit: int = 2_000_000) -> int:
             stack.extend(list(obj))
         elif hasattr(obj, "__dict__") and not isinstance(obj, type):
             stack.append(obj.__dict__)
-    return total
+    return total, visited
 
 
 def _is_container(value: Any) -> bool:
@@ -91,8 +96,17 @@ def estimate_size(value: Any) -> tuple[int, int]:
         return count, shallow
     if not sample:
         return count, shallow
-    per_item = deep_size(sample) / len(sample)
-    return count, int(shallow + per_item * count)
+    measured = 0
+    total = 0
+    spent = 0
+    for item in sample:
+        size, visited = _measure(item, 20_000_000)
+        total += size
+        spent += visited
+        measured += 1
+        if spent >= _SAMPLE_OBJECT_BUDGET:
+            break
+    return count, int(shallow + (total / measured) * count)
 
 
 def _first_party_instance(value: Any) -> bool:
