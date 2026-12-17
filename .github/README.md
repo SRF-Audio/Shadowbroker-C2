@@ -117,7 +117,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 
 ## Features that differ from ShadowBroker
 
-This variant adds 82 changes, 7 of which are integrated upstream.
+This variant adds 83 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -178,6 +178,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Stop backend memory growth from flight trails | [#221](https://github.com/SRF-Audio/ShadowBroker-C2/pull/221) | [#218](https://github.com/SRF-Audio/ShadowBroker-C2/issues/218) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...0c45d9554e857c00bcac662b0211b0c042f72b39) | Fork only |
 | Detect stale upstream change requests from the reviews endpoint | [#239](https://github.com/SRF-Audio/ShadowBroker-C2/pull/239) | [#238](https://github.com/SRF-Audio/ShadowBroker-C2/issues/238) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/adf2336310e643cfa3ba7ae0efde8eaec5823da5...9c1e522e1a58d1bc90feb0d0bb6df9fcdf91d277) | Fork only |
 | Match README status entries on the upstream PR too | [#242](https://github.com/SRF-Audio/ShadowBroker-C2/pull/242) | [#241](https://github.com/SRF-Audio/ShadowBroker-C2/issues/241), [#243](https://github.com/SRF-Audio/ShadowBroker-C2/issues/243), [#244](https://github.com/SRF-Audio/ShadowBroker-C2/issues/244) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/9c1e522e1a58d1bc90feb0d0bb6df9fcdf91d277...ca0234480ae9ba509c84bc23eda1ff44d886029e) | Fork only |
+| Add memory diagnostics to trace backend growth | [#247](https://github.com/SRF-Audio/ShadowBroker-C2/pull/247) | [#246](https://github.com/SRF-Audio/ShadowBroker-C2/issues/246) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/af02ac1905cae9f07c81bf4447a73a0f3511ecaa...b563edc4938db2ecdf3256f8ed7a38076459b479) | Fork only |
 
 ### Tooling and architecture
 
