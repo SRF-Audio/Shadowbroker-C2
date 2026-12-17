@@ -7,8 +7,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 README = ROOT / ".github" / "README.md"
 DOCUMENT = ROOT / "docs" / "fork-status.json"
-START = "## Work status"
-END = "## Features that differ from ShadowBroker"
+START = "<details>\n<summary><h2>Work status</h2></summary>"
+END = "<details>\n<summary><h2>Features that differ from ShadowBroker</h2></summary>"
 
 
 def load(name):
@@ -23,6 +23,7 @@ def section(rows, repos, render):
         f"{START}\n\n"
         "Generated from GitHub by the Register workflow. The live version, with deployment and review detail, is the status page.\n\n"
         f"{render.markdown(rows, repos, readme=True)}\n"
+        "</details>\n\n"
     )
 
 

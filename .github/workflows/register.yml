@@ -39,6 +39,12 @@ jobs:
         run: python3 tooling/status/register_data.py out/register-data.json
       - name: Add and link register entries
         run: python3 -I tooling/bin/fork-changes --allow-unaccounted --autofill out/register-data.json
+      - name: Render the roadmap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tooling/status/roadmap_data.py out/roadmap-data.json
+          python3 tooling/status/roadmap.py out/roadmap-data.json
       - name: Render the work status table
         env:
           GITHUB_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
