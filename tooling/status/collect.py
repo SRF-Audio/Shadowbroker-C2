@@ -111,7 +111,6 @@ query($owner:String!,$name:String!,$after:String){
     pageInfo{hasNextPage endCursor}
     nodes{
       number state isDraft merged headRefName headRefOid reviewDecision
-      latestReviews(first:20){nodes{state commit{oid}}}
       headRepositoryOwner{login}
       closingIssuesReferences(first:10){nodes{number}}
     }}}}
@@ -191,14 +190,31 @@ def review_state(node):
     return (node["reviewDecision"] or "").lower()
 
 
+def latest_reviews(reviews):
+    latest = {}
+    for review in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
+        login = (review.get("user") or {}).get("login")
+        if review["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED") and login:
+            latest[login] = review
+    return [
+        {"state": r["state"], "commit": {"oid": r["commit_id"]} if r.get("commit_id") else None}
+        for r in latest.values()
+        if r["state"] != "DISMISSED"
+    ]
+
+
 def upstream_prs(client, upstream, fork_owner):
     owner, name = upstream.split("/")
     nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    nodes = [
+        n for n in nodes
+        if n["headRepositoryOwner"] and n["headRepositoryOwner"]["login"].lower() == fork_owner.lower()
+    ]
+    reviews = parallel(lambda n: client.pages(f"repos/{upstream}/pulls/{n['number']}/reviews"), nodes)
+    for node, fetched in zip(nodes, reviews):
+        node["latestReviews"] = {"nodes": latest_reviews(fetched)}
     result = {}
     for node in nodes:
-        head_owner = node["headRepositoryOwner"]
-        if not head_owner or head_owner["login"].lower() != fork_owner.lower():
-            continue
         asking = [r for r in node["latestReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
         result[node["number"]] = {
             "state": node["state"].lower(),
