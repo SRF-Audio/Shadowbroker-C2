@@ -27,12 +27,6 @@ It is a personal project. It is not affiliated with or endorsed by the upstream 
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#268](https://github.com/SRF-Audio/ShadowBroker-C2/pull/268) Use the new emblem as the fork logo (ready for review)
-- [#270](https://github.com/SRF-Audio/ShadowBroker-C2/pull/270) Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header (ready for review)
-- [#271](https://github.com/SRF-Audio/ShadowBroker-C2/pull/271) Restructure the README: roadmap first, collapsible tables, new emblem (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -123,8 +117,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#195](https://github.com/SRF-Audio/ShadowBroker-C2/issues/195) Move Intel Data Filters into each layer as a sub-block of Data Layers
 - [#196](https://github.com/SRF-Audio/ShadowBroker-C2/issues/196) Show a visual cue on a layer when a restrictive filter is active
 - [#197](https://github.com/SRF-Audio/ShadowBroker-C2/issues/197) Add quick toggle and temporary solo filter that restores global filter state
-- [#264](https://github.com/SRF-Audio/ShadowBroker-C2/issues/264) Change fork header text to SHADOWBROKER C2, AIR CONTROL OSINT FORK
-- [#265](https://github.com/SRF-Audio/ShadowBroker-C2/issues/265) Use the new emblem as the fork logo, in several webp sizes
 
 <details>
 <summary><h2>Work status</h2></summary>
@@ -225,7 +217,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 89 changes, 7 of which are integrated upstream.
+This variant adds 92 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -242,6 +234,8 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Open a popup for internet outage markers | [#142](https://github.com/SRF-Audio/ShadowBroker-C2/pull/142) | [#141](https://github.com/SRF-Audio/ShadowBroker-C2/issues/141) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/26ee3064ddfaa77352594d1a98cbd1f0d61dc492...36657af47062582084ac372bff06541f93ae74fe) | Fork only |
 | Open popups for thermal hotspot and malware C2 markers | [#145](https://github.com/SRF-Audio/ShadowBroker-C2/pull/145) | [#141](https://github.com/SRF-Audio/ShadowBroker-C2/issues/141) | `0.9.86` at [`2a3c13a`](https://github.com/BigBodyCobain/Shadowbroker/commit/2a3c13a80e2a42344c01e83bc6a5a3703fa26ee3) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/07db4be00d2067173de8e279b2e7abffdccf44ae...7252a7c485279c3c68923e99da9d8746cd2bae13) | Fork only |
 | Hover quick-view with type and ID | [#175](https://github.com/SRF-Audio/ShadowBroker-C2/pull/175) | [#42](https://github.com/SRF-Audio/ShadowBroker-C2/issues/42) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/72b21a7c8ab7e07770e30617e41f8a054ad4c99c...9c6641c0b5fabe111d74c9694703c3382ecaaeec) | Fork only |
+| Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header | [#270](https://github.com/SRF-Audio/ShadowBroker-C2/pull/270) | [#264](https://github.com/SRF-Audio/ShadowBroker-C2/issues/264) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/dae9c2ffa9afd8cdf7f1c659e70373e0bf49a8b7...0086c8f9b5f8e3bd54044d8ed83d947743890f05) | Fork only |
+| Use the new emblem as the fork logo | [#268](https://github.com/SRF-Audio/ShadowBroker-C2/pull/268) | [#265](https://github.com/SRF-Audio/ShadowBroker-C2/issues/265) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/353c8db8c480a7ce0050239f1fb8355b3ace73e0...95308396a6e0496911e4c988e9083a993a58cf0c) | Fork only |
 
 ### Fixes
 
@@ -330,6 +324,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Change | Fork | Issues | Based on upstream | Fork diff | Upstream status |
 |---|---|---|---|---|---|
 | Fix undercounted sizes in the memory report | [#263](https://github.com/SRF-Audio/ShadowBroker-C2/pull/263) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/353c8db8c480a7ce0050239f1fb8355b3ace73e0...8b2ce6cc0c55968da2b7fbcc1bb54801fe4c360d) | Fork only |
+| Restructure the README: roadmap first, collapsible tables, new emblem | [#271](https://github.com/SRF-Audio/ShadowBroker-C2/pull/271) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/dae9c2ffa9afd8cdf7f1c659e70373e0bf49a8b7...3177fff17844b386071d37da765462e8ae0af3c0) | Fork only |
 
 </details>
 
