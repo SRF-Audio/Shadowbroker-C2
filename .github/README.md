@@ -109,7 +109,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#92](https://github.com/SRF-Audio/ShadowBroker-C2/issues/92) | closed | [#133](https://github.com/SRF-Audio/ShadowBroker-C2/issues/133) merged | none | [#808](https://github.com/BigBodyCobain/Shadowbroker/issues/808) | open | none | none |
 |  | [#128](https://github.com/SRF-Audio/ShadowBroker-C2/issues/128) | closed | [#130](https://github.com/SRF-Audio/ShadowBroker-C2/issues/130) merged | none | [#809](https://github.com/BigBodyCobain/Shadowbroker/issues/809) | changes requested | none | none |
 |  | [#143](https://github.com/SRF-Audio/ShadowBroker-C2/issues/143) | closed | [#146](https://github.com/SRF-Audio/ShadowBroker-C2/issues/146) merged | none | [#810](https://github.com/BigBodyCobain/Shadowbroker/issues/810) | open | none | none |
-|  | none | none | [#212](https://github.com/SRF-Audio/ShadowBroker-C2/issues/212) closed | none | [#813](https://github.com/BigBodyCobain/Shadowbroker/issues/813) | approved | none | none |
+|  | [#150](https://github.com/SRF-Audio/ShadowBroker-C2/issues/150) | closed | [#212](https://github.com/SRF-Audio/ShadowBroker-C2/issues/212) closed | none | [#813](https://github.com/BigBodyCobain/Shadowbroker/issues/813) | approved | none | none |
 |  | [#177](https://github.com/SRF-Audio/ShadowBroker-C2/issues/177) | closed | [#179](https://github.com/SRF-Audio/ShadowBroker-C2/issues/179) merged | none | [#815](https://github.com/BigBodyCobain/Shadowbroker/issues/815) | approved | none | none |
 |  | [#180](https://github.com/SRF-Audio/ShadowBroker-C2/issues/180) | closed | [#182](https://github.com/SRF-Audio/ShadowBroker-C2/issues/182) merged | none | [#816](https://github.com/BigBodyCobain/Shadowbroker/issues/816) | draft | none | none |
 |  | [#43](https://github.com/SRF-Audio/ShadowBroker-C2/issues/43) | closed | [#176](https://github.com/SRF-Audio/ShadowBroker-C2/issues/176) merged | none | [#817](https://github.com/BigBodyCobain/Shadowbroker/issues/817) | approved | none | none |
@@ -117,7 +117,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 
 ## Features that differ from ShadowBroker
 
-This variant adds 80 changes, 7 of which are integrated upstream.
+This variant adds 81 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -176,6 +176,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Stop polling operator-only routes without an operator session | [#214](https://github.com/SRF-Audio/ShadowBroker-C2/pull/214) | [#83](https://github.com/SRF-Audio/ShadowBroker-C2/issues/83) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/0d2832c7514b512df0c2237c7f0b310dec992486...81f0e1df99531bf0d3d7a1cc32dcbf479416e7bf) | [Upstream PR #822](https://github.com/BigBodyCobain/Shadowbroker/pull/822) open |
 | Create the output folder before saving upstream reviews | [#210](https://github.com/SRF-Audio/ShadowBroker-C2/pull/210) | [#209](https://github.com/SRF-Audio/ShadowBroker-C2/issues/209) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/64411744638430f22cdd04b13233bcec38ab84ba...9fa432aca9559a7e0df3444ea20c0a334b617747) | Fork only |
 | Stop backend memory growth from flight trails | [#221](https://github.com/SRF-Audio/ShadowBroker-C2/pull/221) | [#218](https://github.com/SRF-Audio/ShadowBroker-C2/issues/218) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...0c45d9554e857c00bcac662b0211b0c042f72b39) | Fork only |
+| Detect stale upstream change requests from the reviews endpoint | [#239](https://github.com/SRF-Audio/ShadowBroker-C2/pull/239) | [#238](https://github.com/SRF-Audio/ShadowBroker-C2/issues/238) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/adf2336310e643cfa3ba7ae0efde8eaec5823da5...9c1e522e1a58d1bc90feb0d0bb6df9fcdf91d277) | Fork only |
 
 ### Tooling and architecture
 
