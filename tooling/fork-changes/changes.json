@@ -89,6 +89,7 @@
     {"title": "Add memory diagnostics to trace backend growth", "kind": "fix", "pr": 247, "fork_issues": [246]},
     {"title": "Skip the Prettier check for upstream README.md", "kind": "tooling", "pr": 251, "fork_issues": [250]},
     {"title": "Read upstream conflict and comment facts from REST for open PRs", "kind": "fix", "pr": 257, "fork_issues": [256]},
-    {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]}
+    {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]},
+    {"title": "Add SRF-Audio to the README contributors table", "kind": "fix", "pr": 249, "fork_issues": [248], "upstream_branch": "fix/contributors-table-upstream", "upstream_pr": 833}
   ]
 }

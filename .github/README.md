@@ -117,7 +117,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 
 ## Features that differ from ShadowBroker
 
-This variant adds 86 changes, 7 of which are integrated upstream.
+This variant adds 87 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -181,6 +181,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Add memory diagnostics to trace backend growth | [#247](https://github.com/SRF-Audio/ShadowBroker-C2/pull/247) | [#246](https://github.com/SRF-Audio/ShadowBroker-C2/issues/246) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/af02ac1905cae9f07c81bf4447a73a0f3511ecaa...b563edc4938db2ecdf3256f8ed7a38076459b479) | Fork only |
 | Read upstream conflict and comment facts from REST for open PRs | [#257](https://github.com/SRF-Audio/ShadowBroker-C2/pull/257) | [#256](https://github.com/SRF-Audio/ShadowBroker-C2/issues/256) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/66c3fad3da6c5468d307554aa9d795fe8ee2b4a2...1ad906426e012a4a47f4a0388a36135b64721e1c) | Fork only |
 | Show upstream merge conflicts and newer maintainer comments | [#253](https://github.com/SRF-Audio/ShadowBroker-C2/pull/253) | [#252](https://github.com/SRF-Audio/ShadowBroker-C2/issues/252) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c40a86908127c2f7a2c7cbddf66a3675634ea4fc...6151d471fce5df915d898c5ec6950b8fddc26ddc) | Fork only |
+| Add SRF-Audio to the README contributors table | [#249](https://github.com/SRF-Audio/ShadowBroker-C2/pull/249) | [#248](https://github.com/SRF-Audio/ShadowBroker-C2/issues/248) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...42bdfbea84db7b4027193298b275255473249efa) | [Upstream PR #833](https://github.com/BigBodyCobain/Shadowbroker/pull/833) open |
 
 ### Tooling and architecture
 
