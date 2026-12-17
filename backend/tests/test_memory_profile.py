@@ -129,3 +129,14 @@ _INSTANCE = _Holder()
 def test_unbounded_state_inside_a_singleton_is_named():
     rows = memory_profile.module_containers(min_len=1000, top=200)
     assert any(row["name"].endswith("test_memory_profile._INSTANCE.items") for row in rows)
+
+
+def test_estimate_is_not_truncated_for_containers_of_large_items():
+    import sys
+
+    items = [[[i + j * 0.5, i - j * 0.25] for j in range(4000)] for i in range(210)]
+    row = sys.getsizeof([0.5, 0.25]) + 2 * sys.getsizeof(0.5)
+    expected = sys.getsizeof(items) + 210 * (sys.getsizeof(items[0]) + 4000 * row)
+    count, estimate = memory_profile.estimate_size(items)
+    assert count == 210
+    assert 0.95 < estimate / expected < 1.05
