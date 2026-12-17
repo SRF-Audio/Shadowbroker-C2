@@ -95,6 +95,7 @@
     {"title": "Keep Time Machine snapshots on disk instead of in memory", "kind": "fix", "pr": 262, "fork_issues": [261]},
     {"title": "Restructure the README: roadmap first, collapsible tables, new emblem", "kind": "unclassified", "pr": 271, "fork_issues": []},
     {"title": "Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header", "kind": "feature", "pr": 270, "fork_issues": [264]},
-    {"title": "Use the new emblem as the fork logo", "kind": "feature", "pr": 268, "fork_issues": [265]}
+    {"title": "Use the new emblem as the fork logo", "kind": "feature", "pr": 268, "fork_issues": [265]},
+    {"title": "Report short containers that hold a lot of data", "kind": "unclassified", "pr": 275, "fork_issues": []}
   ]
 }

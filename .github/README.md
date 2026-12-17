@@ -27,6 +27,11 @@ It is a personal project. It is not affiliated with or endorsed by the upstream 
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
+### Open pull requests
+
+- [#274](https://github.com/SRF-Audio/ShadowBroker-C2/pull/274) Shrink the route and aircraft databases and stream the route download (ready for review)
+- [#277](https://github.com/SRF-Audio/ShadowBroker-C2/pull/277) Return freed heap memory to the OS every five minutes (ready for review)
+
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -117,6 +122,8 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#195](https://github.com/SRF-Audio/ShadowBroker-C2/issues/195) Move Intel Data Filters into each layer as a sub-block of Data Layers
 - [#196](https://github.com/SRF-Audio/ShadowBroker-C2/issues/196) Show a visual cue on a layer when a restrictive filter is active
 - [#197](https://github.com/SRF-Audio/ShadowBroker-C2/issues/197) Add quick toggle and temporary solo filter that restores global filter state
+- [#273](https://github.com/SRF-Audio/ShadowBroker-C2/issues/273) [Fix]: Route and aircraft databases use about 900MB and spike on every refresh
+- [#276](https://github.com/SRF-Audio/ShadowBroker-C2/issues/276) Return freed heap memory to the OS periodically
 
 <details>
 <summary><h2>Work status</h2></summary>
@@ -217,7 +224,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 92 changes, 7 of which are integrated upstream.
+This variant adds 93 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -325,6 +332,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 |---|---|---|---|---|---|
 | Fix undercounted sizes in the memory report | [#263](https://github.com/SRF-Audio/ShadowBroker-C2/pull/263) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/353c8db8c480a7ce0050239f1fb8355b3ace73e0...8b2ce6cc0c55968da2b7fbcc1bb54801fe4c360d) | Fork only |
 | Restructure the README: roadmap first, collapsible tables, new emblem | [#271](https://github.com/SRF-Audio/ShadowBroker-C2/pull/271) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/dae9c2ffa9afd8cdf7f1c659e70373e0bf49a8b7...3177fff17844b386071d37da765462e8ae0af3c0) | Fork only |
+| Report short containers that hold a lot of data | [#275](https://github.com/SRF-Audio/ShadowBroker-C2/pull/275) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a37848d6e173b3db447026fb1fea9dd6e7615da0...71aeae4ea5a3d74042a37cec17c938480fc03fe0) | Fork only |
 
 </details>
 
