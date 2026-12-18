@@ -4,24 +4,23 @@
 
 <h1 align="center">ShadowBroker-C2</h1>
 
-<p align="center"><strong>A fork of ShadowBroker with air command and control (C2) ergonomics, and a Kubernetes-first deployment story.</strong></p>
+<p align="center"><strong>A fork of ShadowBroker with air command and control (C2) ergonomics, features, and a Kubernetes-first deployment story.</strong></p>
 
 ---
 
-## Thank you, BigBodyCobain
+## Upstream Credit
 
-ShadowBroker is the work of [BigBodyCobain](https://github.com/BigBodyCobain) and its contributors. The map, the data feeds, the mesh and radio tooling, and the agent channel all come from [BigBodyCobain/Shadowbroker](https://github.com/BigBodyCobain/Shadowbroker). This fork exists because that project is good enough to be worth building on. Thank you for publishing it in the open under AGPL-3.0.
+ShadowBroker is the work of [BigBodyCobain](https://github.com/BigBodyCobain) and its contributors. This fork exists because that project is good enough to be worth building on. Thank you for publishing it in the open under AGPL-3.0.
 
-## Why this fork exists
+## Overview of ShadowBroker C2
 
-This fork focuses on quality of life improvements to ShadowBroker from the perspective of real world tactical and operational-level command, control, communications, computers, intelligence, surveillance, and reconnaissance (C4ISR) platforms. The repo maintainer is a former [weapons director](https://en.wikipedia.org/wiki/Weapons_Director_Badge) who has used a variety of geospatial tool features that enhance what ShadowBroker already does. He is also a contributor to the upstream project: fixes that start here are offered back to [BigBodyCobain/Shadowbroker](https://github.com/BigBodyCobain/Shadowbroker) as pull requests.
+This fork focuses on quality of life, UX and architecture improvements to ShadowBroker from the perspective of features that real world tactical and operational-level command, control, communications, computers, intelligence, surveillance, and reconnaissance (C4ISR) platforms have. The repo maintainer is a former [weapons director](https://en.wikipedia.org/wiki/Weapons_Director_Badge) who has used a variety of geospatial tools, and is bringing that flavor to enhance what ShadowBroker already does. He is also a contributor to the upstream project: fixes that start here are offered back to [BigBodyCobain/Shadowbroker](https://github.com/BigBodyCobain/Shadowbroker) as pull requests.
 
-In practice that means two areas of work:
+In practice these are some of the major areas of focus:
 
-1. **Quality-of-life improvements drawn from real C2 platforms.** Small, practical interaction and display changes that make the picture faster to read and act on.
-2. **Architectural improvements.** Kubernetes and Helm as the primary deployment path, plus the tooling to build, lint and verify changes consistently.
-
-It is a personal project. It is not affiliated with or endorsed by the upstream project.
+1. **Quality-of-life improvements and features inspired by real C2 platforms.** Track selection, sorting, highlighting, focusing, saving, measurement, and more
+2. **Architectural improvements.** Performance tuning, memory efficiency, bug fixes, and optimizations
+3. **Production deployment** Kubernetes and Helm as the primary deployment path, plus the tooling to build, lint and verify changes consistently, observability features, and eventually scaling for multiple users
 
 ## Roadmap
 
