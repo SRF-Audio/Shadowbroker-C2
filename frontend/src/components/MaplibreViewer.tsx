@@ -177,6 +177,8 @@ import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSv
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { selectionOpacity } from '@/components/map/selectionDim';
+import SecondaryTrackMarker from '@/components/map/SecondaryTrackMarker';
+import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
   hitRadiusFor,
   isBlankMapClick,
@@ -427,6 +429,9 @@ const MaplibreViewer = ({
   pinSelectRequest,
   pinsVersion,
   selectedEntity,
+  secondaryEntity,
+  onSecondaryEntityClick,
+  onSwapSelection,
   onMouseCoords,
   onRightClick,
   regionDossier,
@@ -2083,6 +2088,27 @@ const MaplibreViewer = ({
     return pickNearestFeature(features, point, (lngLat) => map.project(lngLat))?.feature ?? null;
   }, []);
 
+  const secondaryPosition = useMemo<[number, number] | null>(() => {
+    void interpTick;
+    const entity = findSelectedEntity(secondaryEntity ?? null, data);
+    return entity && entity.lat != null && entity.lng != null ? [entity.lng, entity.lat] : null;
+  }, [secondaryEntity, data, interpTick]);
+
+  const secondaryLabel = secondaryEntity ? String(secondaryEntity.name || secondaryEntity.id) : '';
+
+  const pickSecondary = (e: {
+    point: { x: number; y: number };
+    features?: Array<{ layer?: { id?: string }; properties?: Record<string, unknown> | null }>;
+    originalEvent: MouseEvent;
+  }) => {
+    if (measureMode || sarAoiDropMode || pinPlacementMode) return;
+    const picked = pickTrackAt(e.point);
+    const candidates = picked ? [picked, ...(e.features ?? [])] : (e.features ?? []);
+    const feature = candidates.find((f) => f.layer?.id !== 'sar-aois-fill');
+    const entity = entityFromFeature(feature);
+    if (entity) onSecondaryEntityClick?.(entity);
+  };
+
   const pickAllAt = useCallback((point: { x: number; y: number }) => {
     const map = mapRef.current?.getMap();
     if (!map) return [];
@@ -2211,7 +2237,15 @@ const MaplibreViewer = ({
           updateBounds();
         }}
         interactiveLayerIds={activeInteractiveLayerIds}
+        onMouseDown={(e) => {
+          if (e.originalEvent.button === 1) e.originalEvent.preventDefault();
+        }}
+        onMouseUp={(e) => {
+          if (e.originalEvent.button !== 1) return;
+          pickSecondary(e);
+        }}
         onClick={(e) => {
+          if (e.originalEvent.button !== 0) return;
           // Measurement mode: place waypoints instead of selecting entities
           if (measureMode && onMeasureClick) {
             onMeasureClick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -2236,6 +2270,10 @@ const MaplibreViewer = ({
                 entity_label: String(clickedProps.name || clickedProps.callsign || clickedProps.label || ''),
               } : null,
             });
+            return;
+          }
+          if (e.originalEvent.shiftKey) {
+            pickSecondary(e);
             return;
           }
           // AI Intel pin click → open detail popup (takes precedence over entity selection)
@@ -2273,13 +2311,14 @@ const MaplibreViewer = ({
               });
               return;
             }
-            onEntityClick?.({
+            const clicked = entityFromFeature(feature) ?? {
               id: props.id,
               type: props.type,
               name: props.name,
               media_url: props.media_url,
               extra: props,
-            });
+            };
+            onEntityClick?.(sameTrack(selectedEntity, clicked) ? null : clicked);
           } else {
             onEntityClick?.(null);
           }
@@ -4767,6 +4806,12 @@ const MaplibreViewer = ({
         </Source>
 
         <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <SecondaryTrackMarker
+          position={secondaryPosition}
+          label={secondaryLabel}
+          canSwap={Boolean(selectedEntity && secondaryEntity)}
+          onSwap={onSwapSelection}
+        />
 
         {/* GDELT & LiveUA — ground-level incidents, rendered below flights */}
         <Source id="gdelt" type="geojson" data={EMPTY_FC}>

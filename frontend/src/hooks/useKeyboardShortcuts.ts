@@ -14,6 +14,7 @@ interface ShortcutActions {
   openLegend: () => void;
   openShortcuts: () => void;
   deselectEntity: () => void;
+  swapSelection: () => void;
   focusSearch: () => void;
   /** Optional voice push-to-talk channel — hold V (§5.4). Undefined = legacy
    *  behavior byte-identical to pre-voice builds (V is unbound). */
@@ -80,6 +81,11 @@ export function useKeyboardShortcuts(actions: ShortcutActions) {
         case 'escape':
           e.preventDefault();
           actions.deselectEntity();
+          break;
+
+        case 'x':
+          e.preventDefault();
+          actions.swapSelection();
           break;
 
         case 'f':

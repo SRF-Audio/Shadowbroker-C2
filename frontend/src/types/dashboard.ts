@@ -1354,6 +1354,9 @@ export interface MaplibreViewerProps {
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;
   selectedEntity: SelectedEntity | null;
+  secondaryEntity?: SelectedEntity | null;
+  onSecondaryEntityClick?: (entity: SelectedEntity) => void;
+  onSwapSelection?: () => void;
   pinSelectRequest?: { id: string; ts: number } | null;
   pinsVersion?: number;
   onMouseCoords: (coords: { lat: number; lng: number }) => void;
