@@ -2,9 +2,12 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as mapControlBus from '@/lib/mapControlBus';
 import AIIntelPanel from '@/components/AIIntelPanel';
 import { UNIT_SYSTEM_STORAGE_KEY } from '@/lib/unitSystem';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
+
+vi.mock('@/hooks/useOperatorSession', () => ({ useOperatorSession: () => true }));
 
 const nearMe = {
   ok: true,
@@ -96,5 +99,45 @@ describe('AIIntelPanel Near Me', () => {
     const link = screen.getByRole('link', { name: /Open article: Harbour fire/ });
     expect(link.getAttribute('href')).toBe('https://example.invalid/fire');
     expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('searches around the map centre instead of the device', async () => {
+    const unsub = mapControlBus.onRequest(() => ({
+      ok: true,
+      action: 'get_view_state',
+      view: { center: { lat: 10.5, lng: 20.25 }, zoom: 5 },
+    }));
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} />);
+    fireEvent.click(screen.getByText('MAP CENTRE'));
+    fireEvent.click(screen.getByText(/SCAN NEARBY/));
+    await waitFor(() => screen.getByText(/the map centre/));
+    const url = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes('news-near'))!;
+    const params = new URL(url, 'http://x').searchParams;
+    expect(params.get('lat')).toBe('10.5');
+    expect(params.get('lng')).toBe('20.25');
+    unsub();
+  });
+
+  it('searches around a chosen pin', async () => {
+    fetchMock.mockImplementation(async (url: string) => ({
+      ok: true,
+      json: async () => {
+        if (url.includes('/api/ai/news-near')) return nearMe;
+        if (url.includes('/api/ai/layers')) return { layers: [] };
+        if (url.includes('/api/ai/pins'))
+          return { pins: [{ id: 'p1', layer_id: '', lat: 1.5, lng: 2.5, label: 'Harbour', metadata: {} }] };
+        return {};
+      },
+    }));
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} />);
+    fireEvent.click(screen.getByText('PIN'));
+    await screen.findByRole('option', { name: 'Harbour' });
+    fireEvent.change(screen.getByLabelText('Near Me pin'), { target: { value: 'p1' } });
+    fireEvent.click(screen.getByText(/SCAN NEARBY/));
+    await waitFor(() => screen.getByText(/the chosen pin/));
+    const url = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes('news-near'))!;
+    const params = new URL(url, 'http://x').searchParams;
+    expect(params.get('lat')).toBe('1.5');
+    expect(params.get('lng')).toBe('2.5');
   });
 });
