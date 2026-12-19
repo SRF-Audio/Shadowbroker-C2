@@ -49,6 +49,7 @@ These sources have their own terms; consult each link before redistributing.
 | DrishX / Fisser et al. 2022 | https://github.com/sparkyniner/DRISH-X-Satellite-powered-freight-intelligence- | MIT (engine); research methodology attribution | Sentinel-2 motion-smear truck detection on major roads (opt-in) |
 | Shodan | https://www.shodan.io | Operator-supplied API key, Shodan ToS | Internet device search |
 | Smithsonian GVP | https://volcano.si.edu | Attribution required | Volcanoes |
+| OurAirports | https://ourairports.com | Public domain | Large airports, bundled as a pinned dataset (`backend/data/datasets/manifest.json`) |
 | OpenAQ | https://openaq.org | CC BY 4.0 | Air quality stations |
 | NOAA NWS | https://www.weather.gov | Public domain (US Federal) | Severe weather alerts |
 | WRI Global Power Plant DB | https://datasets.wri.org | CC BY 4.0 | Power plants |

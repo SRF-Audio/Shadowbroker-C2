@@ -95,6 +95,7 @@ backend/data/*
 !backend/data/power_plants.json
 !backend/data/tracked_names.json
 !backend/data/yacht_alert_db.json
+!backend/data/datasets
 # Issue #206: bundled KiwiSDR receiver directory used as last-resort
 # fallback when rx.linkfanel.net (HTTP-only upstream) is unreachable
 # or returns content that fails our integrity validation.
