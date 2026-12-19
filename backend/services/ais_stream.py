@@ -545,6 +545,7 @@ def get_ais_vessels() -> list[dict]:
                     "callsign": v.get("callsign", ""),
                     "destination": v.get("destination", "") or "UNKNOWN",
                     "imo": v.get("imo", 0),
+                    "ais_type_code": v.get("ais_type_code", 0),
                     "country": get_country_from_mmsi(mmsi),
                 }
             )

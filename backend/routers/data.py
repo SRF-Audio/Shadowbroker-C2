@@ -405,6 +405,14 @@ async def ais_feed(request: Request):
     return {"status": "ok", "ingested": count}
 
 
+@router.get("/api/field-schema")
+@limiter.limit("60/minute")
+async def get_field_schema(request: Request):  # noqa: ARG001
+    from services.field_schema import field_schema
+
+    return field_schema()
+
+
 @router.get("/api/trail/flight/{icao24}")
 @limiter.limit("120/minute")
 async def get_selected_flight_trail(icao24: str, request: Request):  # noqa: ARG001
