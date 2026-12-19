@@ -86,3 +86,9 @@ The workflow authenticates with a classic personal access token with only the `p
 - `POST /api/debug/memory/tracemalloc` with `{"action": "start"}` begins allocation tracing and `GET /api/debug/memory/tracemalloc` lists the source lines that grew since the start. Tracing roughly doubles Python memory use, so start it only on a pod with headroom and stop it afterwards.
 - The scheduler logs one `memory_profile` line every 5 minutes with the container split, the top processes and the top containers. Plot those lines in Loki to read growth rate per structure.
 - Sizes are sampled estimates (200 items per container, scaled by length), good for ranking, not for accounting.
+
+## Track kinematics
+
+- `frontend/src/lib/trackKinematics.ts` is the one place for track geometry: projection by time, distance, bearing, closure rate and relative geometry. Velocity vectors, the measurement line, BRAA fields, bullseye readouts and hover call it; none of them reimplement the math.
+- Internals are SI: metres, metres per second, seconds. Latitude, longitude and bearings are degrees, bearings true. Nautical miles, knots and any other display unit are converted only at the edge with the helpers in that file.
+- A track with no finite positive speed or no finite heading has zero velocity.
