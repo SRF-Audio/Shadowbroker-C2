@@ -16,7 +16,6 @@ import type { DesktopControlAuditReport } from '@/lib/desktopControlContract';
 import { fetchPrivacyProfileSnapshot, setInfonetNodeEnabled } from '@/mesh/controlPlaneStatusClient';
 import {
   getNodeIdentity,
-  getStoredNodeDescriptor,
   getWormholeIdentityDescriptor,
   hasSovereignty,
   getDHAlgo,
@@ -31,7 +30,6 @@ import {
   getDMNotify,
   nextSequence,
   verifyEventSignature,
-  verifyRawSignature,
   purgeBrowserContactGraph,
   purgeBrowserSigningMaterial,
   setSecureModeCached,
@@ -86,7 +84,6 @@ import {
   fetchWormholeIdentity,
   fetchWormholeStatus,
   hasGateCompatFallbackApproval,
-  isWormholeReady,
   isWormholeSecureRequired,
   issueWormholePairwiseAlias,
   rotateWormholePairwiseAlias,
@@ -116,7 +113,6 @@ import {
   sharedMailboxToken,
 } from '@/mesh/meshDmClient';
 import {
-  allDmPeerIds,
   buildAliasRotateMessage,
   buildContactAcceptMessage,
   buildContactDenyMessage,
@@ -133,15 +129,11 @@ import {
   buildDmTrustHint,
   buildPrivateLaneHint,
   dmTrustPrimaryActionLabel,
-  isFirstContactTrustOnly,
-  requiresVerifiedFirstContact,
-  shortTrustFingerprint,
   shouldAutoRevealSasForTrust,
 } from '@/mesh/meshPrivacyHints';
 import {
   getSenderRecoveryState,
   requiresSenderRecovery,
-  shouldAllowRequestActions,
   shouldKeepUnresolvedRequestVisible,
   shouldPromoteRecoveredSenderForBootstrap,
   shouldPromoteRecoveredSenderForKnownContact,
@@ -181,6 +173,7 @@ import {
 
 import {
   sortMeshRoots,
+  mergeMeshMessages,
   sortMeshMessages,
   normalizeInfoNetMessage,
   gateDecryptCacheKey,
@@ -1270,6 +1263,7 @@ export function useMeshChatController({
   const publicMeshPrivacyEnforcedRef = useRef(false);
 
   const stickToBottomRef = useRef(true);
+  const [hasNewMeshMessages, setHasNewMeshMessages] = useState(false);
 
   const findMessagesScroller = useCallback(() => {
     let container = messagesEndRef.current?.parentElement ?? null;
@@ -1287,6 +1281,7 @@ export function useMeshChatController({
     const onScroll = () => {
       stickToBottomRef.current =
         container.scrollHeight - container.scrollTop - container.clientHeight < 40;
+      if (stickToBottomRef.current) setHasNewMeshMessages(false);
     };
     container.addEventListener('scroll', onScroll);
     return () => container.removeEventListener('scroll', onScroll);
@@ -1301,6 +1296,20 @@ export function useMeshChatController({
     const container = findMessagesScroller();
     if (container) container.scrollTop = container.scrollHeight;
   }, [findMessagesScroller, infoMessages, meshMessages, dmMessages, activeTab, meshView]);
+
+  const seenMeshCountRef = useRef(0);
+  useEffect(() => {
+    const grew = meshMessages.length > seenMeshCountRef.current;
+    seenMeshCountRef.current = meshMessages.length;
+    if (grew && !stickToBottomRef.current) setHasNewMeshMessages(true);
+  }, [meshMessages]);
+
+  const jumpToLatestMessage = useCallback(() => {
+    stickToBottomRef.current = true;
+    setHasNewMeshMessages(false);
+    const container = findMessagesScroller();
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [findMessagesScroller]);
 
   useEffect(() => {
     if (expanded) setTimeout(() => inputRef.current?.focus(), 100);
@@ -2102,6 +2111,7 @@ export function useMeshChatController({
   useEffect(() => {
     if (!expanded || activeTab !== 'meshtastic' || !canUsePublicMeshInput) return;
     let cancelled = false;
+    let seeded = false;
     const poll = async () => {
       try {
         const params = new URLSearchParams({
@@ -2114,7 +2124,10 @@ export function useMeshChatController({
         const res = await fetch(`${API_BASE}/api/mesh/messages?${params}`);
         if (res.ok && !cancelled) {
           const data = await res.json();
-          setMeshMessages(Array.isArray(data) ? sortMeshMessages(data) : []);
+          const incoming: MeshtasticMessage[] = Array.isArray(data) ? data : [];
+          if (seeded) setMeshMessages((prev) => mergeMeshMessages(prev, incoming));
+          else setMeshMessages(sortMeshMessages(incoming));
+          seeded = true;
         }
       } catch {
         /* ignore */
@@ -2810,7 +2823,8 @@ export function useMeshChatController({
         const mRes = await fetch(`${API_BASE}/api/mesh/messages?${params}`);
         if (mRes.ok) {
           const data = await mRes.json();
-          setMeshMessages(Array.isArray(data) ? sortMeshMessages(data) : []);
+          const incoming: MeshtasticMessage[] = Array.isArray(data) ? data : [];
+          setMeshMessages((prev) => mergeMeshMessages(prev, incoming));
         }
         } else if (activeTab === 'dms' && selectedContact && dmView === 'chat') {
           if (anonymousDmBlocked) {
@@ -4847,6 +4861,8 @@ export function useMeshChatController({
     wormholeDescriptor,
     // Refs
     messagesEndRef,
+    hasNewMeshMessages,
+    jumpToLatestMessage,
     inputRef,
     popupRef,
     cursorMirrorRef,
