@@ -713,6 +713,7 @@ export default function Dashboard() {
             selectedEntity={selectedEntity}
             secondaryEntity={secondaryEntity}
             onSecondaryEntityClick={trackSelectionActions.toggleSecondary}
+            onSecondaryClear={() => trackSelectionActions.setSecondary(null)}
             onSwapSelection={trackSelectionActions.swap}
             flyToLocation={flyToLocation}
             pinSelectRequest={pinSelectRequest}
