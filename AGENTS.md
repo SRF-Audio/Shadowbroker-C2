@@ -92,3 +92,9 @@ The workflow authenticates with a classic personal access token with only the `p
 - Reference data that changes rarely (airports, navaids, operator codes, ports) is bundled in the backend image under `backend/data/datasets`, one JSON file per dataset, and described by `manifest.json`: source, pinned upstream commit, license, attribution, sha256 and record count. The backend loads them with `services/static_datasets.py`, which refuses a file whose hash or record count differs from the manifest. There is no runtime download and no fallback to an unpinned copy.
 - To refresh or add a dataset, add a builder to `backend/scripts/refresh_static_dataset.py`, run it with `--ref <upstream commit>`, review the diff and commit the data file with the manifest. Running it without `--ref` must reproduce the committed file. Record the license in `DATA-ATTRIBUTION.md`.
 - Data that must be live (positions, status) is not a static dataset and stays with the fetchers.
+
+## Track kinematics
+
+- `frontend/src/lib/trackKinematics.ts` is the one place for track geometry: projection by time, distance, bearing, closure rate and relative geometry. Velocity vectors, the measurement line, BRAA fields, bullseye readouts and hover call it; none of them reimplement the math.
+- Internals are SI: metres, metres per second, seconds. Latitude, longitude and bearings are degrees, bearings true. Nautical miles, knots and any other display unit are converted only at the edge with the helpers in that file.
+- A track with no finite positive speed or no finite heading has zero velocity.

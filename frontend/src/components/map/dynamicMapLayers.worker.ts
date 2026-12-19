@@ -6,6 +6,11 @@ import type { Flight, Ship, SigintSignal } from '@/types/dashboard';
 import type { FlightLayerConfig } from '@/components/map/geoJSONBuilders';
 import { filterShipsByActiveFilters } from '@/components/map/shipFilters';
 import { shipFeatureId, trackedFlightFeatureId } from '@/components/map/featureIds';
+import {
+  computeFilterMatches,
+  EMPTY_FILTER_MATCHES,
+  type FilterMatches,
+} from '@/components/map/filterMatches';
 
 type BoundsTuple = [number, number, number, number];
 type FC = GeoJSON.FeatureCollection | null;
@@ -47,6 +52,7 @@ export type DynamicMapLayersBuildPayload = {
     sigint_aprs: boolean;
   };
   activeFilters?: Record<string, string[]>;
+  filterRevision?: number;
 };
 
 export type DynamicMapLayersResult = {
@@ -58,6 +64,7 @@ export type DynamicMapLayersResult = {
   shipsGeoJSON: FC;
   meshtasticGeoJSON: FC;
   aprsGeoJSON: FC;
+  filterMatches: FilterMatches;
 };
 
 type SyncRequest = {
@@ -99,6 +106,7 @@ const EMPTY_RESULT: DynamicMapLayersResult = {
   shipsGeoJSON: null,
   meshtasticGeoJSON: null,
   aprsGeoJSON: null,
+  filterMatches: EMPTY_FILTER_MATCHES,
 };
 
 const TRACKED_GROUNDED_ICON_MAP: Record<string, string> = {
@@ -446,6 +454,8 @@ function buildSigintGeoJSONWorker(
   return features.length ? { type: 'FeatureCollection', features } : null;
 }
 
+type MatchedGroup = 'commercial' | 'private' | 'jets' | 'military' | 'tracked' | 'ships';
+
 /** Apply user-selected filters to flight/ship arrays before building GeoJSON. */
 function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   const f = activeFilters;
@@ -457,11 +467,13 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
       military: dynamicData.militaryFlights,
       tracked: dynamicData.trackedFlights,
       ships: dynamicData.ships,
+      matched: new Set<MatchedGroup>(),
     };
   }
 
   const has = (key: string) => f[key] && f[key].length > 0;
   const set = (key: string) => new Set<string | undefined>(f[key]);
+  const matched = new Set<MatchedGroup>();
   const stringProp = (item: object, key: string): string | undefined => {
     const value = (item as Record<string, unknown>)[key];
     return typeof value === 'string' ? value : undefined;
@@ -470,6 +482,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   // ── Commercial flights ──
   let commercial = dynamicData.commercialFlights;
   if (commercial && (has('commercial_departure') || has('commercial_arrival') || has('commercial_airline'))) {
+    matched.add('commercial');
     const depSet = has('commercial_departure') ? set('commercial_departure') : null;
     const arrSet = has('commercial_arrival') ? set('commercial_arrival') : null;
     const airSet = has('commercial_airline') ? set('commercial_airline') : null;
@@ -484,6 +497,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   // ── Private flights ──
   let private_ = dynamicData.privateFlights;
   if (private_ && (has('private_callsign') || has('private_aircraft_type'))) {
+    matched.add('private');
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
     private_ = private_.filter((fl) => {
@@ -496,6 +510,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   // ── Private jets ──
   let jets = dynamicData.privateJets;
   if (jets && (has('private_callsign') || has('private_aircraft_type'))) {
+    matched.add('jets');
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
     jets = jets.filter((fl) => {
@@ -508,6 +523,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   // ── Military flights ──
   let military = dynamicData.militaryFlights;
   if (military && (has('military_country') || has('military_aircraft_type'))) {
+    matched.add('military');
     const countrySet = has('military_country') ? set('military_country') : null;
     const typeSet = has('military_aircraft_type') ? set('military_aircraft_type') : null;
     military = military.filter((fl) => {
@@ -520,6 +536,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   // ── Tracked flights ──
   let tracked = dynamicData.trackedFlights;
   if (tracked && (has('tracked_category') || has('tracked_owner'))) {
+    matched.add('tracked');
     const catSet = has('tracked_category') ? set('tracked_category') : null;
     const ownSet = has('tracked_owner') ? set('tracked_owner') : null;
     tracked = tracked.filter((fl) => {
@@ -531,15 +548,16 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
 
   // ── Ships ──
   const ships = dynamicData.ships ? filterShipsByActiveFilters(dynamicData.ships, f) : dynamicData.ships;
+  if (has('ship_name') || has('ship_type')) matched.add('ships');
 
-  return { commercial, private_, jets, military, tracked, ships };
+  return { commercial, private_, jets, military, tracked, ships, matched };
 }
 
 function buildDynamicLayers(payload: DynamicMapLayersBuildPayload): DynamicMapLayersResult {
   const trackedIcaos = new Set(payload.trackedIcaos);
   const filtered = applyFilters(payload.activeFilters);
   const serverBboxScoped = Boolean(payload.serverBboxScoped);
-  return {
+  const layers = {
     commercialFlightsGeoJSON: payload.activeLayers.flights
       ? buildFlightLayerGeoJSONWorker(
           filtered.commercial,
@@ -602,6 +620,30 @@ function buildDynamicLayers(payload: DynamicMapLayersBuildPayload): DynamicMapLa
       ? buildSigintGeoJSONWorker(dynamicData.sigint, 'aprs', payload.bounds, serverBboxScoped)
       : null,
   };
+  return { ...layers, filterMatches: buildFilterMatches(payload, filtered, layers) };
+}
+
+function buildFilterMatches(
+  payload: DynamicMapLayersBuildPayload,
+  filtered: ReturnType<typeof applyFilters>,
+  layers: Omit<DynamicMapLayersResult, 'filterMatches'>,
+): FilterMatches {
+  const { activeLayers } = payload;
+  const anyShips =
+    activeLayers.ships_military ||
+    activeLayers.ships_cargo ||
+    activeLayers.ships_civilian ||
+    activeLayers.ships_passenger ||
+    activeLayers.ships_tracked_yachts;
+  const matched = (group: MatchedGroup) => filtered.matched.has(group);
+  return computeFilterMatches(payload.filterRevision ?? 0, [
+    { filtered: matched('commercial'), layerOn: activeLayers.flights, items: filtered.commercial, collection: layers.commercialFlightsGeoJSON },
+    { filtered: matched('private'), layerOn: activeLayers.private, items: filtered.private_, collection: layers.privateFlightsGeoJSON },
+    { filtered: matched('jets'), layerOn: activeLayers.jets, items: filtered.jets, collection: layers.privateJetsGeoJSON },
+    { filtered: matched('military'), layerOn: activeLayers.military, items: filtered.military, collection: layers.militaryFlightsGeoJSON },
+    { filtered: matched('tracked'), layerOn: activeLayers.tracked, items: filtered.tracked, collection: layers.trackedFlightsGeoJSON },
+    { filtered: matched('ships'), layerOn: anyShips, items: filtered.ships, collection: layers.shipsGeoJSON },
+  ]);
 }
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
