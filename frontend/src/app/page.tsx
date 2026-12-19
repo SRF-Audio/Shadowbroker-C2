@@ -31,7 +31,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import OnboardingModal, { useOnboarding } from '@/components/OnboardingModal';
 import ChangelogModal, { markChangelogSeen, useChangelog } from '@/components/ChangelogModal';
 import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/StartupWarmupModal';
-import type { ActiveLayers, KiwiSDR, Scanner } from '@/types/dashboard';
+import type { ActiveLayers, DashboardData, KiwiSDR, Scanner } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
   getDefaultMapStyle,
@@ -58,7 +58,7 @@ import VoiceMicButton from '@/components/VoiceMicButton';
 import VoiceHudPanel from '@/components/VoiceHudPanel';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
-import { trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
+import { restoreTrackSelection, trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
@@ -99,6 +99,22 @@ export default function Dashboard() {
   useDataPolling();
   const { mouseCoords, locationLabel, handleMouseCoords } = useReverseGeocode();
   const { primary: selectedEntity, secondary: secondaryEntity } = useTrackSelection();
+  const restorableTracks = useDataKeys([
+    'bootstrap_ready',
+    'commercial_flights',
+    'private_flights',
+    'military_flights',
+    'private_jets',
+    'tracked_flights',
+    'ships',
+    'uavs',
+  ] as const);
+  useEffect(() => {
+    restoreTrackSelection(
+      restorableTracks as unknown as DashboardData,
+      Boolean(restorableTracks.bootstrap_ready),
+    );
+  }, [restorableTracks]);
   const [showEntityGraph, setShowEntityGraph] = useState(false);
   useEffect(() => {
     setShowEntityGraph(false);

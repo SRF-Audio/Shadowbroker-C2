@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { SelectedEntity } from '@/types/dashboard';
+import type { DashboardData, SelectedEntity } from '@/types/dashboard';
 import {
   EMPTY_SELECTION,
+  TRACK_SELECTION_STORAGE_KEY,
   clearSelection,
   entityFromFeature,
   getTrackSelection,
   resetTrackSelection,
+  restoreTrackSelection,
   sameTrack,
   setPrimary,
   setSecondary,
@@ -108,5 +110,59 @@ describe('track selection store', () => {
     trackSelectionActions.clear();
     trackSelectionActions.clear();
     expect(getTrackSelection()).toEqual(EMPTY_SELECTION);
+  });
+});
+
+describe('track selection persistence', () => {
+  const data = {
+    commercial_flights: [{ icao24: 'a1', lat: 1, lng: 2 }],
+    ships: [{ mmsi: 'b2', lat: 3, lng: 4 }],
+  } as unknown as DashboardData;
+  const stored = (value: unknown) =>
+    window.localStorage.setItem(TRACK_SELECTION_STORAGE_KEY, JSON.stringify(value));
+  const readStored = () =>
+    JSON.parse(window.localStorage.getItem(TRACK_SELECTION_STORAGE_KEY) as string);
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetTrackSelection();
+  });
+
+  it('saves only the track ids', () => {
+    trackSelectionActions.setPrimary({ ...a, name: 'x', extra: { big: 1 } });
+    trackSelectionActions.setSecondary(b);
+    expect(readStored()).toEqual({
+      primary: { id: 'a1', type: 'flight' },
+      secondary: { id: 'b2', type: 'ship' },
+    });
+  });
+
+  it('restores saved tracks the backend still reports', () => {
+    stored({ primary: { id: 'a1', type: 'flight' }, secondary: { id: 'b2', type: 'ship' } });
+    restoreTrackSelection(data, true);
+    expect(getTrackSelection()).toEqual({ primary: a, secondary: b });
+  });
+
+  it('drops a saved track the backend no longer reports', () => {
+    stored({ primary: { id: 'gone', type: 'flight' }, secondary: { id: 'b2', type: 'ship' } });
+    restoreTrackSelection(data, true);
+    expect(getTrackSelection()).toEqual({ primary: null, secondary: b });
+    expect(readStored().primary).toBeNull();
+  });
+
+  it('waits for late data before dropping a saved track', () => {
+    stored({ primary: { id: 'a1', type: 'flight' }, secondary: { id: 'b2', type: 'ship' } });
+    restoreTrackSelection({ commercial_flights: data.commercial_flights } as DashboardData, false);
+    expect(getTrackSelection()).toEqual({ primary: a, secondary: null });
+    expect(readStored().secondary).toEqual({ id: 'b2', type: 'ship' });
+    restoreTrackSelection(data, false);
+    expect(getTrackSelection()).toEqual({ primary: a, secondary: b });
+  });
+
+  it('keeps a selection the user made before the data arrived', () => {
+    stored({ primary: { id: 'a1', type: 'flight' }, secondary: null });
+    trackSelectionActions.setPrimary(b);
+    restoreTrackSelection(data, true);
+    expect(getTrackSelection()).toEqual({ primary: b, secondary: null });
   });
 });

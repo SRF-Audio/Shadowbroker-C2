@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import type { SelectedEntity } from '@/types/dashboard';
+import { findSelectedEntity } from '@/components/map/geoJSONBuilders';
+import type { DashboardData, SelectedEntity } from '@/types/dashboard';
+
+export const TRACK_SELECTION_STORAGE_KEY = 'sb.trackSelection';
+
+type StoredRef = { id: string | number; type: string };
+type StoredSelection = { primary: StoredRef | null; secondary: StoredRef | null };
 
 export type TrackSelection = {
   primary: SelectedEntity | null;
@@ -69,10 +75,38 @@ export function entityFromFeature(feature: ClickedFeature | null | undefined): S
 let current: TrackSelection = EMPTY_SELECTION;
 const listeners = new Set<() => void>();
 
-function commit(next: TrackSelection): void {
+function toRef(entity: SelectedEntity | null): StoredRef | null {
+  return entity ? { id: entity.id, type: entity.type } : null;
+}
+
+function readStored(): StoredSelection | null {
+  try {
+    const raw = window.localStorage.getItem(TRACK_SELECTION_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredSelection) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(state: TrackSelection): void {
+  try {
+    window.localStorage.setItem(
+      TRACK_SELECTION_STORAGE_KEY,
+      JSON.stringify({ primary: toRef(state.primary), secondary: toRef(state.secondary) }),
+    );
+  } catch {
+    return;
+  }
+}
+
+let pending: StoredSelection | null | undefined;
+
+function commit(next: TrackSelection, restoring = false): void {
   if (next === current) return;
   if (next.primary === current.primary && next.secondary === current.secondary) return;
   current = next;
+  if (!restoring) pending = null;
+  if (!restoring) writeStored(next);
   listeners.forEach((listener) => listener());
 }
 
@@ -81,7 +115,25 @@ export function getTrackSelection(): TrackSelection {
 }
 
 export function resetTrackSelection(): void {
+  pending = undefined;
   commit(EMPTY_SELECTION);
+  pending = undefined;
+}
+
+export function restoreTrackSelection(data: DashboardData | null, loaded: boolean): void {
+  if (pending === undefined) pending = readStored();
+  if (!pending) return;
+  const refs = pending;
+  const resolve = (ref: StoredRef | null): SelectedEntity | null =>
+    ref && findSelectedEntity(ref, data) ? { id: ref.id, type: ref.type } : null;
+  const primary = current.primary ?? resolve(refs.primary);
+  const secondary = current.secondary ?? resolve(refs.secondary);
+  const done = loaded || ((!refs.primary || primary) && (!refs.secondary || secondary));
+  commit({ primary, secondary }, true);
+  if (done) {
+    pending = null;
+    writeStored(current);
+  }
 }
 
 export const trackSelectionActions = {
