@@ -109,6 +109,10 @@
     {"title": "Take POTUS fleet identity from the backend, not frontend copies", "kind": "unclassified", "pr": 294, "fork_issues": []},
     {"title": "Build the privacy core wasm in CI and Docker instead of committing it", "kind": "feature", "pr": 289, "fork_issues": [162]},
     {"title": "Zoom to and highlight tracks that match Intel Overlay data filters", "kind": "feature", "pr": 287, "fork_issues": [168]},
-    {"title": "Add shared track-kinematics module", "kind": "feature", "pr": 290, "fork_issues": [47]}
+    {"title": "Add shared track-kinematics module", "kind": "feature", "pr": 290, "fork_issues": [47]},
+    {"title": "Serve intel tags as a list from the live plane-alert-db source", "kind": "unclassified", "pr": 284, "fork_issues": []},
+    {"title": "Add pinned static dataset loader with airports as reference", "kind": "feature", "pr": 282, "fork_issues": [55]},
+    {"title": "Add nautical, metric and imperial unit systems", "kind": "feature", "pr": 286, "fork_issues": [46]},
+    {"title": "Group repeated Meshtastic messages and add chat scroll controls", "kind": "unclassified", "pr": 295, "fork_issues": []}
   ]
 }
