@@ -31,8 +31,14 @@ import {
 import { API_BASE } from '@/lib/api';
 import { useOperatorSession } from '@/hooks/useOperatorSession';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
+import {
+  NEAR_ME_RADII,
+  milesToUnit,
+  rangeUnit,
+  unitToMiles,
+  useUnitSystem,
+} from '@/lib/unitSystem';
 import { send as sendMapCommand } from '@/lib/mapControlBus';
-import { NEAR_ME_RADII, milesToUnit, unitToMiles, useDistanceUnit } from '@/lib/distanceUnit';
 import type { AIIntelPin, AIIntelLayer, NewsNearResult, SatelliteScene } from '@/types/aiIntel';
 import { useTranslation } from '@/i18n';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -1229,8 +1235,9 @@ export default function AIIntelPanel({
 
   // Near Me
   const [nearMeRadiusIndex, setNearMeRadiusIndex] = useState(1);
-  const [distanceUnit] = useDistanceUnit();
-  const nearMeRadius = NEAR_ME_RADII[distanceUnit][nearMeRadiusIndex];
+  const [unitSystem] = useUnitSystem();
+  const distanceUnit = rangeUnit(unitSystem);
+  const nearMeRadius = NEAR_ME_RADII[unitSystem][nearMeRadiusIndex];
   const [nearMeExpanded, setNearMeExpanded] = useState<number | null>(null);
   const [nearMeResults, setNearMeResults] = useState<NewsNearResult | null>(null);
   const [nearMeCentre, setNearMeCentre] = useState<'device' | 'map' | 'pin'>('device');
@@ -1446,7 +1453,7 @@ export default function AIIntelPanel({
     try {
       const { lat, lng } = await resolveNearMeCentre();
       const resp = await fetch(
-        `${API_BASE}/api/ai/news-near?lat=${lat}&lng=${lng}&radius=${unitToMiles(nearMeRadius, distanceUnit)}`,
+        `${API_BASE}/api/ai/news-near?lat=${lat}&lng=${lng}&radius=${unitToMiles(nearMeRadius, unitSystem)}`,
       );
       if (!resp.ok) throw new Error(`${resp.status}`);
       setNearMeExpanded(null);
@@ -1856,7 +1863,7 @@ export default function AIIntelPanel({
                   <span className="text-[11px] font-mono text-emerald-400 tracking-widest">NEAR ME</span>
                 </div>
                 <div className="flex gap-1">
-                  {NEAR_ME_RADII[distanceUnit].map((r, index) => (
+                  {NEAR_ME_RADII[unitSystem].map((r, index) => (
                     <button
                       key={r}
                       type="button"
@@ -1939,7 +1946,7 @@ export default function AIIntelPanel({
                           className="w-full text-left text-[10px] font-mono text-amber-300 px-2 py-1 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20"
                         >
                           {g.name} ({g.count} events) --{' '}
-                          {Math.round(milesToUnit(g.distance_miles, distanceUnit) * 10) / 10}
+                          {Math.round(milesToUnit(g.distance_miles, unitSystem) * 10) / 10}
                           {distanceUnit}
                         </button>
                         {nearMeExpanded === i && (
@@ -1986,7 +1993,7 @@ export default function AIIntelPanel({
                           className="flex-1 min-w-0 text-left px-2 py-1 hover:bg-sky-500/20"
                         >
                           {n.title?.slice(0, 60)} --{' '}
-                          {Math.round(milesToUnit(n.distance_miles, distanceUnit) * 10) / 10}
+                          {Math.round(milesToUnit(n.distance_miles, unitSystem) * 10) / 10}
                           {distanceUnit}
                         </button>
                         {n.link && (
