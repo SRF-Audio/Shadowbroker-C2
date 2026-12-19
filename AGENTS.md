@@ -43,6 +43,13 @@ The workflow authenticates with a classic personal access token with only the `p
 - Image builds on pull requests run only when frontend or backend inputs change.
 - Pinned doc tooling lives in `tooling/ci/docs` (hash-locked); bump versions there.
 
+## Generated privacy core wasm
+
+- `frontend/src/mesh/privacyCoreWasm/` is build output from `privacy-core/` and is never committed. Build it with `npm run build:privacy-core-wasm` from `frontend/`. `build`, `dev:frontend` and `test:ci` fail with that instruction when it is missing.
+- The build needs the Rust toolchain from `RUST_VERSION` in `tooling/versions.env` and the `wasm-bindgen-cli` version locked in `privacy-core/Cargo.lock`. The build script refuses any other `wasm-bindgen-cli`, because the generated JavaScript and the wasm must come from the same version. The lockfile is the only place that version is written.
+- The frontend Docker image builds the wasm in its own stage, so its build context is the repository root (`-f frontend/Dockerfile .`) and `frontend/Dockerfile.dockerignore` whitelists what it may read. CI builds it before the frontend checks. `tooling/ci/test_pins.py` keeps the Rust version in both Dockerfiles equal to `RUST_VERSION`.
+- The desktop shell export build runs `npm run build` and therefore needs the wasm built first.
+
 ## Comments
 
 - No comments in any file type: Python, TypeScript, YAML, Dockerfiles, shell, Helm values. LLM-written comments are noise and rot by default.

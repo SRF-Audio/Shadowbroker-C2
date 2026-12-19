@@ -2,16 +2,37 @@
 # which shipped in 24.22.1 (Node.js security release of 2026-10-21).
 FROM node:24.23.0-alpine AS base
 
+FROM node:24.23.0-bookworm-slim AS node-runtime
+
+FROM --platform=$BUILDPLATFORM rust:1.100-bookworm AS wasm
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
+ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+RUN rustup target add wasm32-unknown-unknown
+WORKDIR /repo
+COPY privacy-core/Cargo.lock privacy-core/Cargo.lock
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    version="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, "", $3); print $3 }' privacy-core/Cargo.lock)" \
+    && test -n "$version" \
+    && cargo install wasm-bindgen-cli --version "$version" --locked
+COPY privacy-core privacy-core
+COPY desktop-shell/tauri-skeleton/scripts/build-privacy.cjs desktop-shell/tauri-skeleton/scripts/build-privacy.cjs
+COPY frontend/scripts/build-privacy-core-wasm.cjs frontend/scripts/privacy-core-wasm-paths.cjs frontend/scripts/
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    node frontend/scripts/build-privacy-core-wasm.cjs
+
 FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
-COPY package*.json ./
+COPY frontend/package*.json ./
 RUN npm ci
 
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY frontend/ .
+COPY --from=wasm /repo/frontend/src/mesh/privacyCoreWasm ./src/mesh/privacyCoreWasm
 ENV NEXT_TELEMETRY_DISABLED=1
 # NEXT_PUBLIC_* vars must exist at build time for Next.js to inline them.
 # Default empty = auto-detect from browser hostname at runtime.

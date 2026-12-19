@@ -77,6 +77,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: Build the privacy core wasm
+        run: |
+          . ../tooling/versions.env
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
+          rustup default "$RUST_VERSION"
+          wasm_bindgen_version="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, "", $3); print $3 }' ../privacy-core/Cargo.lock)"
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          npm run build:privacy-core-wasm
       - name: Check React runtime versions match
         run: >-
           node -e "const react = require('react/package.json').version;
