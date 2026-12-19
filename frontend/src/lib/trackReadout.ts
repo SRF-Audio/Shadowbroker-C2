@@ -1,10 +1,4 @@
-import type { DistanceUnit } from '@/lib/distanceUnit';
-
-export const KNOTS_TO_MPH = 1.150779;
-export const KNOTS_TO_KMH = 1.852;
-export const NM_TO_MILES = 1.150779;
-export const NM_TO_KM = 1.852;
-export const METERS_PER_FOOT = 0.3048;
+import { METERS_PER_FOOT, METERS_PER_NM, formatRange, type UnitSystem } from '@/lib/unitSystem';
 
 export type TrackReadout = {
   lng: number;
@@ -33,27 +27,14 @@ export function formatHeading(degrees: number | null): string {
   return String(rounded === 0 ? 360 : rounded).padStart(3, '0');
 }
 
-export function formatSpeed(knots: number | null, unit: DistanceUnit): string {
-  if (!finite(knots) || knots < 0) return '---';
-  return unit === 'km'
-    ? `${Math.round(knots * KNOTS_TO_KMH)} km/h`
-    : `${Math.round(knots * KNOTS_TO_MPH)} mph`;
-}
-
 export function formatFlightLevel(altitudeMeters: number | null): string {
   if (!finite(altitudeMeters)) return '---';
   const level = Math.max(0, Math.round(altitudeMeters / METERS_PER_FOOT / 100));
   return String(level).padStart(3, '0');
 }
 
-export function formatVectorTip(
-  distanceNm: number,
-  minutes: number,
-  unit: DistanceUnit,
-): string {
-  const distance = unit === 'km' ? distanceNm * NM_TO_KM : distanceNm * NM_TO_MILES;
-  const text = distance >= 100 ? String(Math.round(distance)) : distance.toFixed(1);
-  return `${minutes} min · ${text} ${unit}`;
+export function formatVectorTip(distanceNm: number, minutes: number, system: UnitSystem): string {
+  return `${minutes} min · ${formatRange(distanceNm * METERS_PER_NM, system, 100)}`;
 }
 
 export function buildTrackReadout(

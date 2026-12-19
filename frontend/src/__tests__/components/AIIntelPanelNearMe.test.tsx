@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AIIntelPanel from '@/components/AIIntelPanel';
-import { DISTANCE_UNIT_STORAGE_KEY, milesToUnit, unitToMiles } from '@/lib/distanceUnit';
+import { UNIT_SYSTEM_STORAGE_KEY } from '@/lib/unitSystem';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
 
 const nearMe = {
@@ -63,14 +63,8 @@ describe('AIIntelPanel Near Me', () => {
     vi.unstubAllGlobals();
   });
 
-  it('converts distances between miles and kilometres', () => {
-    expect(unitToMiles(160.9344, 'km')).toBeCloseTo(100, 5);
-    expect(milesToUnit(100, 'km')).toBeCloseTo(160.9344, 4);
-    expect(unitToMiles(100, 'mi')).toBe(100);
-  });
-
   it('uses the global unit for radius buttons and the query, sent in miles', async () => {
-    window.localStorage.setItem(DISTANCE_UNIT_STORAGE_KEY, 'km');
+    window.localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'metric');
     render(<AIIntelPanel embedded onFlyTo={vi.fn()} />);
     expect(screen.getByText('250km')).toBeTruthy();
     fireEvent.click(screen.getByText('250km'));

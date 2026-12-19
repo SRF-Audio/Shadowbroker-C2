@@ -2,12 +2,11 @@
 
 import React from 'react';
 import { Marker } from 'react-map-gl/maplibre';
-import { useDistanceUnit } from '@/lib/distanceUnit';
+import { formatSpeed, useUnitSystem } from '@/lib/unitSystem';
 import { useVectorTip } from '@/lib/vectorTipPreference';
 import {
   formatFlightLevel,
   formatHeading,
-  formatSpeed,
   formatVectorTip,
   type TrackReadout,
 } from '@/lib/trackReadout';
@@ -27,7 +26,7 @@ type Props = {
 };
 
 function SelectedTrackReadout({ readout, tip }: Props) {
-  const [unit] = useDistanceUnit();
+  const [unit] = useUnitSystem();
   const [tipEnabled, toggleTip] = useVectorTip();
 
   return (
