@@ -102,6 +102,15 @@ API_REGISTRY = [
         "required": False,
     },
     {
+        "id": "noaa_geomag_key",
+        "env_key": "NOAA_GEOMAG_KEY",
+        "name": "NOAA NCEI Geomagnetic Calculator — Key (optional)",
+        "description": "Optional free key for NOAA's declination service. Enables magnetic bearings; without it the magnetic option stays off. Register at the NOAA NCEI geomag-web page.",
+        "category": "Geophysical",
+        "url": "https://www.ngdc.noaa.gov/geomag-web/",
+        "required": False,
+    },
+    {
         "id": "airframes_api_key",
         "env_key": "AIRFRAMES_API_KEY",
         "name": "Airframes.io — API Key",
