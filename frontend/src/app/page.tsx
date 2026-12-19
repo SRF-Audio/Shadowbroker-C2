@@ -31,7 +31,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import OnboardingModal, { useOnboarding } from '@/components/OnboardingModal';
 import ChangelogModal, { markChangelogSeen, useChangelog } from '@/components/ChangelogModal';
 import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/StartupWarmupModal';
-import type { ActiveLayers, KiwiSDR, Scanner, SelectedEntity } from '@/types/dashboard';
+import type { ActiveLayers, KiwiSDR, Scanner } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
   getDefaultMapStyle,
@@ -58,6 +58,7 @@ import VoiceMicButton from '@/components/VoiceMicButton';
 import VoiceHudPanel from '@/components/VoiceHudPanel';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
@@ -88,6 +89,8 @@ const InfonetTerminal = dynamic(() => import('@/components/InfonetTerminal'), { 
 
 // LocateBar and SentinelInfoModal extracted to page-local modules (Sprint 4B)
 
+const { setPrimary: setSelectedEntity } = trackSelectionActions;
+
 export default function Dashboard() {
   const viewBoundsRef = useRef<{ south: number; west: number; north: number; east: number } | null>(null);
   const { t } = useTranslation();
@@ -95,7 +98,7 @@ export default function Dashboard() {
   // Non-map widgets can warm up after this; first paint needs flights, ships, and intel first.
   useDataPolling();
   const { mouseCoords, locationLabel, handleMouseCoords } = useReverseGeocode();
-  const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
+  const { primary: selectedEntity, secondary: secondaryEntity } = useTrackSelection();
   const [showEntityGraph, setShowEntityGraph] = useState(false);
   useEffect(() => {
     setShowEntityGraph(false);
@@ -366,8 +369,9 @@ export default function Dashboard() {
       if (shortcutsOpen) { setShortcutsOpen(false); return; }
       if (settingsOpen) { setSettingsOpen(false); return; }
       if (legendOpen) { setLegendOpen(false); return; }
-      setSelectedEntity(null);
+      trackSelectionActions.clear();
     },
+    swapSelection: trackSelectionActions.swap,
     focusSearch: () => {
       const el = document.querySelector<HTMLInputElement>('[data-search-input]');
       el?.focus();
@@ -672,6 +676,9 @@ export default function Dashboard() {
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
+            secondaryEntity={secondaryEntity}
+            onSecondaryEntityClick={trackSelectionActions.toggleSecondary}
+            onSwapSelection={trackSelectionActions.swap}
             flyToLocation={flyToLocation}
             pinSelectRequest={pinSelectRequest}
             pinsVersion={pinsVersion}
