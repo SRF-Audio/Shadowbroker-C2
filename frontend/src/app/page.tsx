@@ -81,6 +81,8 @@ import { useTranslation } from '@/i18n';
 import { LocateBar } from './LocateBar';
 import { SentinelInfoModal } from './SentinelInfoModal';
 import SarAoiEditorModal from '@/components/SarAoiEditorModal';
+import { hasActiveFilter, setLiveDataFilterActive } from '@/lib/liveDataViewport';
+import { VIEWPORT_COMMITTED_EVENT } from '@/components/map/hooks/useViewportBounds';
 
 // Use dynamic loads for Maplibre to avoid SSR window is not defined errors
 const MaplibreViewer = dynamic(() => import('@/components/MaplibreViewer'), { ssr: false });
@@ -256,6 +258,7 @@ export default function Dashboard() {
   const [filterFitRevision, setFilterFitRevision] = useState(0);
   const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
   const changeActiveFilters = useCallback((next: Record<string, string[]>) => {
+    setLiveDataFilterActive(hasActiveFilter(next));
     setActiveFilters(next);
     setFilterFitRevision((revision) => revision + 1);
   }, []);
@@ -265,7 +268,9 @@ export default function Dashboard() {
   useEffect(() => {
     setActiveLayers(loadActiveLayers());
     setActiveStyle(loadMapStyle());
-    setActiveFilters(loadActiveFilters());
+    const restoredFilters = loadActiveFilters();
+    setLiveDataFilterActive(hasActiveFilter(restoredFilters));
+    setActiveFilters(restoredFilters);
     setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
   }, []);
@@ -317,6 +322,13 @@ export default function Dashboard() {
     if (!layerPrefsHydrated) return;
     saveFilterHighlight(filterHighlight);
   }, [filterHighlight, layerPrefsHydrated]);
+
+  const filterActive = hasActiveFilter(activeFilters);
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    setLiveDataFilterActive(filterActive);
+    window.dispatchEvent(new CustomEvent(VIEWPORT_COMMITTED_EVENT));
+  }, [filterActive, layerPrefsHydrated]);
 
   useEffect(() => {
     if (!layerPrefsHydrated) return;
@@ -673,7 +685,11 @@ export default function Dashboard() {
       return style;
     },
     setFilter: (filterKey, values) => {
-      setActiveFilters((prev) => ({ ...prev, [filterKey]: values }));
+      setActiveFilters((prev) => {
+        const next = { ...prev, [filterKey]: values };
+        setLiveDataFilterActive(hasActiveFilter(next));
+        return next;
+      });
       setFilterFitRevision((revision) => revision + 1);
     },
     setSelectedEntity,
