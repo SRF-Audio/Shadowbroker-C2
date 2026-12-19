@@ -10,6 +10,7 @@ import WikiImage from '@/components/WikiImage';
 import { fetchWikipediaSummary } from '@/lib/wikimediaClient';
 import type { SelectedEntity, RegionDossier, FimiData, FlightBase } from "@/types/dashboard";
 import { useDataKeys } from '@/hooks/useDataStore';
+import { useTrackedCatalog } from '@/hooks/useTrackedCatalog';
 import { API_BASE } from '@/lib/api';
 import { sameEntityId } from '@/components/map/featureIds';
 import DatalinkMessagesBlock from '@/components/DatalinkMessagesBlock';
@@ -257,6 +258,7 @@ function EmissionsEstimateBlock({ flight }: { flight?: Pick<FlightBase, 'emissio
 }
 
 function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gtDossier, gtDossierLoading, onArticleClick, onExpandEntityGraph }: { selectedEntity?: SelectedEntity | null, regionDossier?: RegionDossier | null, regionDossierLoading?: boolean, gtDossier?: import('@/types/dashboard').GtDossier | null, gtDossierLoading?: boolean, onArticleClick?: (idx: number, lat?: number, lng?: number, title?: string) => void, onExpandEntityGraph?: () => void }) {
+    const trackedCatalog = useTrackedCatalog();
     const data = useDataKeys([
       'news', 'fimi', 'commercial_flights', 'private_flights', 'private_jets',
       'military_flights', 'tracked_flights', 'ships', 'gdelt', 'liveuamap',
@@ -730,16 +732,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         {/* Primary image: military → aircraft model photo; everything else → operator/company photo */}
                         {(() => {
-                            // Categories where the aircraft model should be the primary image
-                            const MILITARY_CATEGORIES = new Set([
-                                'USAF', 'RAF', 'GAF', 'Royal Navy Fleet Air Arm', 'Army Air Corps',
-                                'Other Air Forces', 'Other Navies', 'United States Navy',
-                                'United States Marine Corps', 'Special Forces', 'Gunship', 'Nuclear',
-                                'UAV', 'Coastguard', 'Da Comrade', 'Hired Gun', 'Oxcart', 'Zoomies',
-                                'Toy Soldiers', 'Police Forces', 'Flying Doctors', 'Aerial Firefighter',
-                            ]);
-                            const cat = flight.alert_category || '';
-                            const isMilitary = MILITARY_CATEGORIES.has(cat);
+                            const isMilitary = flight.alert_military === true;
 
                             // Resolve aircraft model wiki info (for link or image depending on context)
                             let acWikiTitle = flight.model ? AIRCRAFT_WIKI[flight.model] : undefined;
@@ -823,10 +816,23 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             <span className="text-[var(--text-muted)] text-[10px]">REGISTRATION</span>
                             <span className="text-[var(--text-primary)] text-xs font-bold">{flight.registration || "N/A"}</span>
                         </div>
-                        {flight.alert_tags && (
-                            <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
+                        {flight.alert_tags && flight.alert_tags.length > 0 && (
+                            <div className="flex justify-between items-start gap-3 border-b border-[var(--border-primary)] pb-2">
                                 <span className="text-[var(--text-muted)] text-[10px]">INTEL TAGS</span>
-                                <span className={`text-xs font-bold text-right max-w-[200px] ${headerColor}`}>{flight.alert_tags}</span>
+                                <div className="flex flex-col items-end gap-1 max-w-[200px]">
+                                    <span className={`text-xs font-bold text-right ${headerColor}`}>{flight.alert_tags.join(', ')}</span>
+                                    {trackedCatalog.source && (
+                                        <a
+                                            href={trackedCatalog.source.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-[9px] text-[var(--text-muted)] underline hover:opacity-80"
+                                            title={`Community-maintained list, licensed ${trackedCatalog.source.license}`}
+                                        >
+                                            Source: {trackedCatalog.source.name} ({trackedCatalog.source.license})
+                                        </a>
+                                    )}
+                                </div>
                             </div>
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
