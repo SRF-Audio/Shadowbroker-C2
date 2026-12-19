@@ -163,7 +163,6 @@ const TRACKED_ICON_MAP: Record<string, Record<string, string>> = {
   },
 };
 
-const POTUS_ICAOS = new Set(['adfdf8', 'adfdf9', 'adfdfa', 'adfdfb', 'adfdfc', 'adfdff']);
 let dynamicData: DynamicMapLayersDataPayload = {
   commConfig: {} as FlightLayerConfig,
   privConfig: {} as FlightLayerConfig,
@@ -292,8 +291,7 @@ function buildTrackedFlightsGeoJSONWorker(
     const alertColor = ('alert_color' in f ? f.alert_color : '') || 'white';
     const acType = classifyAircraft(f.model, f.aircraft_category);
     const grounded = f.alt != null && f.alt <= 100;
-    const icaoHex = (f.icao24 || '').toUpperCase();
-    const isPotus = POTUS_ICAOS.has(icaoHex.toLowerCase());
+    const isPotus = 'potus_fleet' in f && Boolean(f.potus_fleet);
     const potusIcon = acType === 'heli' ? 'svgPotusHeli' : 'svgPotusPlane';
     const iconId = isPotus
       ? potusIcon

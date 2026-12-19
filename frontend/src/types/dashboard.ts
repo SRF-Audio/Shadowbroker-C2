@@ -62,6 +62,7 @@ export interface TrackedFlight extends FlightBase {
   type: 'tracked_flight';
   alert_category?: string;
   alert_operator?: string;
+  potus_fleet?: string;
   alert_special?: string;
   alert_flag?: string;
   alert_color?: string;
