@@ -6,6 +6,7 @@ import type {
   DynamicMapLayersDataPayload,
   DynamicMapLayersResult,
 } from '@/components/map/dynamicMapLayers.worker';
+import { EMPTY_FILTER_MATCHES } from '@/components/map/filterMatches';
 
 type SyncRequest = {
   id: string;
@@ -46,6 +47,7 @@ const EMPTY_RESULT: DynamicMapLayersResult = {
   shipsGeoJSON: null,
   meshtasticGeoJSON: null,
   aprsGeoJSON: null,
+  filterMatches: EMPTY_FILTER_MATCHES,
 };
 
 let worker: Worker | null = null;

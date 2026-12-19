@@ -9,6 +9,8 @@ import SelectedTrackReadout, {
 import { buildTrackReadout } from '@/lib/trackReadout';
 import { articleSourceUrl } from '@/lib/newsArticles';
 import { clampZoom, ZOOM_MAX, ZOOM_FALLBACK } from '@/lib/mapZoom';
+import { useFilterEmphasisConfig } from '@/hooks/useFilterEmphasisConfig';
+import { clampFitZoom, nextFitBounds } from '@/components/map/filterMatches';
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import Map, {
   Source,
@@ -422,6 +424,8 @@ const MaplibreViewer = ({
   activeLayers,
   activeStyle,
   activeFilters,
+  filterFitRevision = 0,
+  filterHighlightEnabled,
   onEntityClick,
   flyToLocation,
   pinSelectRequest,
@@ -1411,6 +1415,7 @@ const MaplibreViewer = ({
         sigint_aprs: activeLayers.sigint_aprs,
       },
       activeFilters: activeFilters || {},
+      filterRevision: filterFitRevision,
     },
     [
       mapBounds,
@@ -1428,6 +1433,7 @@ const MaplibreViewer = ({
       activeLayers.sigint_meshtastic,
       activeLayers.sigint_aprs,
       activeFilters,
+      filterFitRevision,
     ],
   );
 
@@ -1438,6 +1444,34 @@ const MaplibreViewer = ({
     },
     [dynamicMapLayers, interpTick, dtSeconds],
   );
+
+  const filterEmphasis = useFilterEmphasisConfig();
+  const fittedFilterRevision = useRef(0);
+  const filterMatches = dynamicMapLayers.filterMatches;
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !filterEmphasis) return;
+    const decision = nextFitBounds({
+      requestedRevision: filterFitRevision,
+      fittedRevision: fittedFilterRevision.current,
+      matches: filterMatches,
+    });
+    if (!decision.settled) return;
+    fittedFilterRevision.current = filterFitRevision;
+    if (!decision.bounds || !filterEmphasis.fit.enabled) return;
+    const { clientWidth, clientHeight } = map.getContainer();
+    const padding = Math.min(filterEmphasis.fit.margin_px, Math.min(clientWidth, clientHeight) / 3);
+    const cam = map.cameraForBounds(decision.bounds, {
+      padding,
+      maxZoom: filterEmphasis.fit.max_zoom,
+    });
+    if (!cam?.center) return;
+    map.flyTo({
+      center: cam.center,
+      zoom: clampFitZoom(cam.zoom ?? filterEmphasis.fit.max_zoom, filterEmphasis.fit),
+      duration: filterEmphasis.fit.duration_ms,
+    });
+  }, [filterEmphasis, filterFitRevision, filterMatches]);
 
   const {
     commercialFlightsGeoJSON: commFlightsGeoJSON,
@@ -1988,6 +2022,12 @@ const MaplibreViewer = ({
 
   // --- Imperative source updates: bypass React reconciliation for GeoJSON layers ---
   const mapForHook = mapReady ? mapRef.current : null;
+  const highlightOn = filterEmphasis ? (filterHighlightEnabled ?? filterEmphasis.highlight.enabled) : false;
+  useImperativeSource(
+    mapForHook,
+    'filter-match-highlight',
+    highlightOn ? interpolatedDynamicMapLayers.filterMatches.geojson : null,
+  );
   useImperativeSource(mapForHook, 'commercial-flights', commFlightsGeoJSON);
   useImperativeSource(mapForHook, 'private-flights', privFlightsGeoJSON);
   useImperativeSource(mapForHook, 'private-jets', privJetsGeoJSON);
@@ -4308,6 +4348,24 @@ const MaplibreViewer = ({
               'line-opacity': 0.75,
             }}
           />
+        </Source>
+
+        <Source id="filter-match-highlight" type="geojson" data={EMPTY_FC}>
+          {filterEmphasis && (
+            <Layer
+              id="filter-match-highlight-layer"
+              type="circle"
+              paint={{
+                'circle-radius': filterEmphasis.highlight.radius_px,
+                'circle-color': filterEmphasis.highlight.color,
+                'circle-opacity': filterEmphasis.highlight.opacity * 0.18,
+                'circle-stroke-width': filterEmphasis.highlight.width_px,
+                'circle-stroke-color': filterEmphasis.highlight.color,
+                'circle-stroke-opacity': filterEmphasis.highlight.opacity,
+                'circle-blur': 0.4,
+              }}
+            />
+          )}
         </Source>
 
         {/* Ships — rendered below flights (water surface level) */}

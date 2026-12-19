@@ -36,9 +36,11 @@ import {
   getDefaultActiveLayers,
   getDefaultMapStyle,
   loadActiveFilters,
+  loadFilterHighlight,
   loadActiveLayers,
   loadMapStyle,
   saveActiveFilters,
+  saveFilterHighlight,
   saveActiveLayers,
   saveMapStyle,
   type MapStyle,
@@ -232,6 +234,12 @@ export default function Dashboard() {
   const [layerOverrides, setLayerOverrides] = useState<Partial<ActiveLayers>>({});
   const [activeStyle, setActiveStyle] = useState<MapStyle>(getDefaultMapStyle);
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
+  const [filterFitRevision, setFilterFitRevision] = useState(0);
+  const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
+  const changeActiveFilters = useCallback((next: Record<string, string[]>) => {
+    setActiveFilters(next);
+    setFilterFitRevision((revision) => revision + 1);
+  }, []);
   const [layerPrefsHydrated, setLayerPrefsHydrated] = useState(false);
 
   // SSR/hydration cannot read localStorage in useState — load saved UI prefs after mount.
@@ -239,6 +247,7 @@ export default function Dashboard() {
     setActiveLayers(loadActiveLayers());
     setActiveStyle(loadMapStyle());
     setActiveFilters(loadActiveFilters());
+    setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
   }, []);
 
@@ -284,6 +293,11 @@ export default function Dashboard() {
       document.removeEventListener('scroll', update, true);
     };
   }, []);
+
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    saveFilterHighlight(filterHighlight);
+  }, [filterHighlight, layerPrefsHydrated]);
 
   useEffect(() => {
     if (!layerPrefsHydrated) return;
@@ -638,7 +652,10 @@ export default function Dashboard() {
       setActiveLayers((l) => ({ ...l, highres_satellite: style === 'SATELLITE' }));
       return style;
     },
-    setFilter: (filterKey, values) => setActiveFilters((prev) => ({ ...prev, [filterKey]: values })),
+    setFilter: (filterKey, values) => {
+      setActiveFilters((prev) => ({ ...prev, [filterKey]: values }));
+      setFilterFitRevision((revision) => revision + 1);
+    },
     setSelectedEntity,
     // §2.6 selectedEntity regen trigger (U6): page-local selection widened
     // into the hook bindings; only its identity is read.
@@ -669,6 +686,8 @@ export default function Dashboard() {
             activeLayers={firstPaintActiveLayers}
             activeStyle={activeStyle}
             activeFilters={activeFilters}
+            filterFitRevision={filterFitRevision}
+            filterHighlightEnabled={filterHighlight}
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
@@ -956,7 +975,9 @@ export default function Dashboard() {
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
-                    setActiveFilters={setActiveFilters}
+                    setActiveFilters={changeActiveFilters}
+                    highlightEnabled={filterHighlight}
+                    onHighlightChange={setFilterHighlight}
                     activeLayers={activeLayers}
                     onEnableLayers={enableLayers}
                   />
