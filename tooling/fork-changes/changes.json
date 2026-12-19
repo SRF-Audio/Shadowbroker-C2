@@ -101,6 +101,14 @@
     {"title": "Return freed heap memory to the OS every five minutes", "kind": "unclassified", "pr": 277, "fork_issues": [276]},
     {"title": "Add primary and secondary track selection", "kind": "feature", "pr": 285, "fork_issues": [48]},
     {"title": "Keep vessel tracks on screen until they are genuinely stale", "kind": "unclassified", "pr": 283, "fork_issues": []},
-    {"title": "Let Near Me search from the map centre or a chosen pin", "kind": "unclassified", "pr": 281, "fork_issues": []}
+    {"title": "Let Near Me search from the map centre or a chosen pin", "kind": "unclassified", "pr": 281, "fork_issues": []},
+    {"title": "Stop the map repainting non-stop when tracks are on screen", "kind": "feature", "pr": 303, "fork_issues": [44]},
+    {"title": "Add NOAA magnetic declination endpoint", "kind": "unclassified", "pr": 302, "fork_issues": []},
+    {"title": "Keep primary and secondary track selection across reloads", "kind": "unclassified", "pr": 301, "fork_issues": []},
+    {"title": "Keep the Meshtastic draft editable when the lane is blocked", "kind": "unclassified", "pr": 291, "fork_issues": []},
+    {"title": "Take POTUS fleet identity from the backend, not frontend copies", "kind": "unclassified", "pr": 294, "fork_issues": []},
+    {"title": "Build the privacy core wasm in CI and Docker instead of committing it", "kind": "feature", "pr": 289, "fork_issues": [162]},
+    {"title": "Zoom to and highlight tracks that match Intel Overlay data filters", "kind": "feature", "pr": 287, "fork_issues": [168]},
+    {"title": "Add shared track-kinematics module", "kind": "feature", "pr": 290, "fork_issues": [47]}
   ]
 }
