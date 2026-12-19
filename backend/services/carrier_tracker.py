@@ -749,6 +749,7 @@ def get_carrier_positions() -> List[dict]:
             enriched = _enrich_for_rendering(hull, entry, now=now)
             result.append(
                 {
+                    "id": f"carrier-{hull}",
                     "name": enriched["name"],
                     "type": "carrier",
                     "lat": enriched["lat"],

@@ -138,7 +138,8 @@
   "filters": {
     "title": "Filtres de données",
     "clear": "Effacer",
-    "all": "Tout"
+    "all": "Tout",
+    "highlightMatches": "Surligner les correspondances"
   },
   "map": {
     "findLocate": "Rechercher / Localiser",
