@@ -31,14 +31,16 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import OnboardingModal, { useOnboarding } from '@/components/OnboardingModal';
 import ChangelogModal, { markChangelogSeen, useChangelog } from '@/components/ChangelogModal';
 import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/StartupWarmupModal';
-import type { ActiveLayers, KiwiSDR, Scanner, SelectedEntity } from '@/types/dashboard';
+import type { ActiveLayers, KiwiSDR, Scanner } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
   getDefaultMapStyle,
   loadActiveFilters,
+  loadFilterHighlight,
   loadActiveLayers,
   loadMapStyle,
   saveActiveFilters,
+  saveFilterHighlight,
   saveActiveLayers,
   saveMapStyle,
   type MapStyle,
@@ -58,6 +60,7 @@ import VoiceMicButton from '@/components/VoiceMicButton';
 import VoiceHudPanel from '@/components/VoiceHudPanel';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
@@ -88,6 +91,8 @@ const InfonetTerminal = dynamic(() => import('@/components/InfonetTerminal'), { 
 
 // LocateBar and SentinelInfoModal extracted to page-local modules (Sprint 4B)
 
+const { setPrimary: setSelectedEntity } = trackSelectionActions;
+
 export default function Dashboard() {
   const viewBoundsRef = useRef<{ south: number; west: number; north: number; east: number } | null>(null);
   const { t } = useTranslation();
@@ -95,7 +100,7 @@ export default function Dashboard() {
   // Non-map widgets can warm up after this; first paint needs flights, ships, and intel first.
   useDataPolling();
   const { mouseCoords, locationLabel, handleMouseCoords } = useReverseGeocode();
-  const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
+  const { primary: selectedEntity, secondary: secondaryEntity } = useTrackSelection();
   const [showEntityGraph, setShowEntityGraph] = useState(false);
   useEffect(() => {
     setShowEntityGraph(false);
@@ -232,6 +237,12 @@ export default function Dashboard() {
   const [layerOverrides, setLayerOverrides] = useState<Partial<ActiveLayers>>({});
   const [activeStyle, setActiveStyle] = useState<MapStyle>(getDefaultMapStyle);
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
+  const [filterFitRevision, setFilterFitRevision] = useState(0);
+  const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
+  const changeActiveFilters = useCallback((next: Record<string, string[]>) => {
+    setActiveFilters(next);
+    setFilterFitRevision((revision) => revision + 1);
+  }, []);
   const [layerPrefsHydrated, setLayerPrefsHydrated] = useState(false);
 
   // SSR/hydration cannot read localStorage in useState — load saved UI prefs after mount.
@@ -239,6 +250,7 @@ export default function Dashboard() {
     setActiveLayers(loadActiveLayers());
     setActiveStyle(loadMapStyle());
     setActiveFilters(loadActiveFilters());
+    setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
   }, []);
 
@@ -284,6 +296,11 @@ export default function Dashboard() {
       document.removeEventListener('scroll', update, true);
     };
   }, []);
+
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    saveFilterHighlight(filterHighlight);
+  }, [filterHighlight, layerPrefsHydrated]);
 
   useEffect(() => {
     if (!layerPrefsHydrated) return;
@@ -366,8 +383,9 @@ export default function Dashboard() {
       if (shortcutsOpen) { setShortcutsOpen(false); return; }
       if (settingsOpen) { setSettingsOpen(false); return; }
       if (legendOpen) { setLegendOpen(false); return; }
-      setSelectedEntity(null);
+      trackSelectionActions.clear();
     },
+    swapSelection: trackSelectionActions.swap,
     focusSearch: () => {
       const el = document.querySelector<HTMLInputElement>('[data-search-input]');
       el?.focus();
@@ -638,7 +656,10 @@ export default function Dashboard() {
       setActiveLayers((l) => ({ ...l, highres_satellite: style === 'SATELLITE' }));
       return style;
     },
-    setFilter: (filterKey, values) => setActiveFilters((prev) => ({ ...prev, [filterKey]: values })),
+    setFilter: (filterKey, values) => {
+      setActiveFilters((prev) => ({ ...prev, [filterKey]: values }));
+      setFilterFitRevision((revision) => revision + 1);
+    },
     setSelectedEntity,
     // §2.6 selectedEntity regen trigger (U6): page-local selection widened
     // into the hook bindings; only its identity is read.
@@ -669,9 +690,14 @@ export default function Dashboard() {
             activeLayers={firstPaintActiveLayers}
             activeStyle={activeStyle}
             activeFilters={activeFilters}
+            filterFitRevision={filterFitRevision}
+            filterHighlightEnabled={filterHighlight}
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
+            secondaryEntity={secondaryEntity}
+            onSecondaryEntityClick={trackSelectionActions.toggleSecondary}
+            onSwapSelection={trackSelectionActions.swap}
             flyToLocation={flyToLocation}
             pinSelectRequest={pinSelectRequest}
             pinsVersion={pinsVersion}
@@ -956,7 +982,9 @@ export default function Dashboard() {
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
-                    setActiveFilters={setActiveFilters}
+                    setActiveFilters={changeActiveFilters}
+                    highlightEnabled={filterHighlight}
+                    onHighlightChange={setFilterHighlight}
                     activeLayers={activeLayers}
                     onEnableLayers={enableLayers}
                   />

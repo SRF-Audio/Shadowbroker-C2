@@ -31,6 +31,7 @@ import {
 import { API_BASE } from '@/lib/api';
 import { useOperatorSession } from '@/hooks/useOperatorSession';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
+import { send as sendMapCommand } from '@/lib/mapControlBus';
 import { NEAR_ME_RADII, milesToUnit, unitToMiles, useDistanceUnit } from '@/lib/distanceUnit';
 import type { AIIntelPin, AIIntelLayer, NewsNearResult, SatelliteScene } from '@/types/aiIntel';
 import { useTranslation } from '@/i18n';
@@ -1232,6 +1233,9 @@ export default function AIIntelPanel({
   const nearMeRadius = NEAR_ME_RADII[distanceUnit][nearMeRadiusIndex];
   const [nearMeExpanded, setNearMeExpanded] = useState<number | null>(null);
   const [nearMeResults, setNearMeResults] = useState<NewsNearResult | null>(null);
+  const [nearMeCentre, setNearMeCentre] = useState<'device' | 'map' | 'pin'>('device');
+  const [nearMePinId, setNearMePinId] = useState('');
+  const [nearMeScanned, setNearMeScanned] = useState<'device' | 'map' | 'pin'>('device');
 
   // Satellite imagery search
   const [satLat, setSatLat] = useState('');
@@ -1418,22 +1422,35 @@ export default function AIIntelPanel({
   };
 
   // ── Near Me ──────────────────────────────────────────────────────
-  const fetchNearMe = async () => {
-    if (!navigator.geolocation) {
-      setError('Geolocation not available');
-      return;
+  const resolveNearMeCentre = async (): Promise<{ lat: number; lng: number }> => {
+    if (nearMeCentre === 'map') {
+      const result = await sendMapCommand({ type: 'getViewState' });
+      const view = result.view as { center: { lat: number; lng: number } } | undefined;
+      if (!result.ok || !view) throw new Error(result.error || 'Map centre unavailable');
+      return view.center;
     }
+    if (nearMeCentre === 'pin') {
+      const pin = pins.find((p) => p.id === nearMePinId);
+      if (!pin) throw new Error('Choose a pin first');
+      return { lat: pin.lat, lng: pin.lng };
+    }
+    if (!navigator.geolocation) throw new Error('Geolocation not available');
+    const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 }),
+    );
+    return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  };
+
+  const fetchNearMe = async () => {
     setBusy(true);
     try {
-      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 }),
-      );
-      const { latitude: lat, longitude: lng } = pos.coords;
+      const { lat, lng } = await resolveNearMeCentre();
       const resp = await fetch(
         `${API_BASE}/api/ai/news-near?lat=${lat}&lng=${lng}&radius=${unitToMiles(nearMeRadius, distanceUnit)}`,
       );
       if (!resp.ok) throw new Error(`${resp.status}`);
       setNearMeExpanded(null);
+      setNearMeScanned(nearMeCentre);
       setNearMeResults(await resp.json());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Near Me failed');
@@ -1854,6 +1871,43 @@ export default function AIIntelPanel({
                     </button>
                   ))}
                 </div>
+                <div className="flex gap-1">
+                  {(
+                    [
+                      ['device', 'MY LOCATION'],
+                      ['map', 'MAP CENTRE'],
+                      ['pin', 'PIN'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setNearMeCentre(mode)}
+                      className={`flex-1 px-1 py-1 text-[10px] font-mono border transition-colors ${
+                        nearMeCentre === mode
+                          ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                          : 'border-[var(--border-primary)] text-[var(--text-muted)] hover:text-emerald-400'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {nearMeCentre === 'pin' && (
+                  <select
+                    aria-label="Near Me pin"
+                    value={nearMePinId}
+                    onChange={(e) => setNearMePinId(e.target.value)}
+                    className="w-full px-1 py-1 text-[10px] font-mono bg-transparent border border-[var(--border-primary)] text-[var(--text-muted)]"
+                  >
+                    <option value="">Choose a pin</option>
+                    {pins.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   onClick={fetchNearMe}
@@ -1867,7 +1921,8 @@ export default function AIIntelPanel({
                   <div className="space-y-0.5 max-h-48 overflow-y-auto">
                     <div className="text-[10px] font-mono text-[var(--text-muted)] px-1">
                       Within {nearMeRadius}
-                      {distanceUnit} of your device location (
+                      {distanceUnit} of{' '}
+                      {nearMeScanned === 'map' ? 'the map centre' : nearMeScanned === 'pin' ? 'the chosen pin' : 'your device location'} (
                       {Number(nearMeResults.center?.lat).toFixed(2)},{' '}
                       {Number(nearMeResults.center?.lng).toFixed(2)}):{' '}
                       {nearMeResults.gdelt_count ?? (nearMeResults.gdelt || []).length} events,{' '}

@@ -9120,6 +9120,7 @@ _sh_token_cache: dict = {"token": None, "expiry": 0, "client_id": ""}
 # API Settings â€” key registry & management
 # ---------------------------------------------------------------------------
 from services.api_settings import get_api_keys, get_basemap_config, get_env_path_info
+from services.filter_emphasis import get_filter_emphasis_config
 from services.shodan_connector import (
     ShodanConnectorError,
     count_shodan,
@@ -9162,6 +9163,12 @@ async def api_get_keys_meta(request: Request):
 @limiter.limit("60/minute")
 async def api_basemap_config(request: Request):
     return get_basemap_config()
+
+
+@app.get("/api/filter-emphasis-config")
+@limiter.limit("60/minute")
+async def api_filter_emphasis_config(request: Request):
+    return get_filter_emphasis_config()
 
 
 @app.get("/api/tools/shodan/status", dependencies=[Depends(require_local_operator)])

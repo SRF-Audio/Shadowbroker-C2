@@ -9,6 +9,8 @@ import SelectedTrackReadout, {
 import { buildTrackReadout } from '@/lib/trackReadout';
 import { articleSourceUrl } from '@/lib/newsArticles';
 import { clampZoom, ZOOM_MAX, ZOOM_FALLBACK } from '@/lib/mapZoom';
+import { useFilterEmphasisConfig } from '@/hooks/useFilterEmphasisConfig';
+import { clampFitZoom, nextFitBounds } from '@/components/map/filterMatches';
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import Map, {
   Source,
@@ -177,6 +179,8 @@ import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSv
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { selectionOpacity } from '@/components/map/selectionDim';
+import SecondaryTrackMarker from '@/components/map/SecondaryTrackMarker';
+import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
   hitRadiusFor,
   isBlankMapClick,
@@ -422,11 +426,16 @@ const MaplibreViewer = ({
   activeLayers,
   activeStyle,
   activeFilters,
+  filterFitRevision = 0,
+  filterHighlightEnabled,
   onEntityClick,
   flyToLocation,
   pinSelectRequest,
   pinsVersion,
   selectedEntity,
+  secondaryEntity,
+  onSecondaryEntityClick,
+  onSwapSelection,
   onMouseCoords,
   onRightClick,
   regionDossier,
@@ -1411,6 +1420,7 @@ const MaplibreViewer = ({
         sigint_aprs: activeLayers.sigint_aprs,
       },
       activeFilters: activeFilters || {},
+      filterRevision: filterFitRevision,
     },
     [
       mapBounds,
@@ -1428,6 +1438,7 @@ const MaplibreViewer = ({
       activeLayers.sigint_meshtastic,
       activeLayers.sigint_aprs,
       activeFilters,
+      filterFitRevision,
     ],
   );
 
@@ -1438,6 +1449,34 @@ const MaplibreViewer = ({
     },
     [dynamicMapLayers, interpTick, dtSeconds],
   );
+
+  const filterEmphasis = useFilterEmphasisConfig();
+  const fittedFilterRevision = useRef(0);
+  const filterMatches = dynamicMapLayers.filterMatches;
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !filterEmphasis) return;
+    const decision = nextFitBounds({
+      requestedRevision: filterFitRevision,
+      fittedRevision: fittedFilterRevision.current,
+      matches: filterMatches,
+    });
+    if (!decision.settled) return;
+    fittedFilterRevision.current = filterFitRevision;
+    if (!decision.bounds || !filterEmphasis.fit.enabled) return;
+    const { clientWidth, clientHeight } = map.getContainer();
+    const padding = Math.min(filterEmphasis.fit.margin_px, Math.min(clientWidth, clientHeight) / 3);
+    const cam = map.cameraForBounds(decision.bounds, {
+      padding,
+      maxZoom: filterEmphasis.fit.max_zoom,
+    });
+    if (!cam?.center) return;
+    map.flyTo({
+      center: cam.center,
+      zoom: clampFitZoom(cam.zoom ?? filterEmphasis.fit.max_zoom, filterEmphasis.fit),
+      duration: filterEmphasis.fit.duration_ms,
+    });
+  }, [filterEmphasis, filterFitRevision, filterMatches]);
 
   const {
     commercialFlightsGeoJSON: commFlightsGeoJSON,
@@ -1988,6 +2027,12 @@ const MaplibreViewer = ({
 
   // --- Imperative source updates: bypass React reconciliation for GeoJSON layers ---
   const mapForHook = mapReady ? mapRef.current : null;
+  const highlightOn = filterEmphasis ? (filterHighlightEnabled ?? filterEmphasis.highlight.enabled) : false;
+  useImperativeSource(
+    mapForHook,
+    'filter-match-highlight',
+    highlightOn ? interpolatedDynamicMapLayers.filterMatches.geojson : null,
+  );
   useImperativeSource(mapForHook, 'commercial-flights', commFlightsGeoJSON);
   useImperativeSource(mapForHook, 'private-flights', privFlightsGeoJSON);
   useImperativeSource(mapForHook, 'private-jets', privJetsGeoJSON);
@@ -2082,6 +2127,27 @@ const MaplibreViewer = ({
     );
     return pickNearestFeature(features, point, (lngLat) => map.project(lngLat))?.feature ?? null;
   }, []);
+
+  const secondaryPosition = useMemo<[number, number] | null>(() => {
+    void interpTick;
+    const entity = findSelectedEntity(secondaryEntity ?? null, data);
+    return entity && entity.lat != null && entity.lng != null ? [entity.lng, entity.lat] : null;
+  }, [secondaryEntity, data, interpTick]);
+
+  const secondaryLabel = secondaryEntity ? String(secondaryEntity.name || secondaryEntity.id) : '';
+
+  const pickSecondary = (e: {
+    point: { x: number; y: number };
+    features?: Array<{ layer?: { id?: string }; properties?: Record<string, unknown> | null }>;
+    originalEvent: MouseEvent;
+  }) => {
+    if (measureMode || sarAoiDropMode || pinPlacementMode) return;
+    const picked = pickTrackAt(e.point);
+    const candidates = picked ? [picked, ...(e.features ?? [])] : (e.features ?? []);
+    const feature = candidates.find((f) => f.layer?.id !== 'sar-aois-fill');
+    const entity = entityFromFeature(feature);
+    if (entity) onSecondaryEntityClick?.(entity);
+  };
 
   const pickAllAt = useCallback((point: { x: number; y: number }) => {
     const map = mapRef.current?.getMap();
@@ -2211,7 +2277,15 @@ const MaplibreViewer = ({
           updateBounds();
         }}
         interactiveLayerIds={activeInteractiveLayerIds}
+        onMouseDown={(e) => {
+          if (e.originalEvent.button === 1) e.originalEvent.preventDefault();
+        }}
+        onMouseUp={(e) => {
+          if (e.originalEvent.button !== 1) return;
+          pickSecondary(e);
+        }}
         onClick={(e) => {
+          if (e.originalEvent.button !== 0) return;
           // Measurement mode: place waypoints instead of selecting entities
           if (measureMode && onMeasureClick) {
             onMeasureClick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -2236,6 +2310,10 @@ const MaplibreViewer = ({
                 entity_label: String(clickedProps.name || clickedProps.callsign || clickedProps.label || ''),
               } : null,
             });
+            return;
+          }
+          if (e.originalEvent.shiftKey) {
+            pickSecondary(e);
             return;
           }
           // AI Intel pin click → open detail popup (takes precedence over entity selection)
@@ -2273,13 +2351,14 @@ const MaplibreViewer = ({
               });
               return;
             }
-            onEntityClick?.({
+            const clicked = entityFromFeature(feature) ?? {
               id: props.id,
               type: props.type,
               name: props.name,
               media_url: props.media_url,
               extra: props,
-            });
+            };
+            onEntityClick?.(sameTrack(selectedEntity, clicked) ? null : clicked);
           } else {
             onEntityClick?.(null);
           }
@@ -4310,6 +4389,24 @@ const MaplibreViewer = ({
           />
         </Source>
 
+        <Source id="filter-match-highlight" type="geojson" data={EMPTY_FC}>
+          {filterEmphasis && (
+            <Layer
+              id="filter-match-highlight-layer"
+              type="circle"
+              paint={{
+                'circle-radius': filterEmphasis.highlight.radius_px,
+                'circle-color': filterEmphasis.highlight.color,
+                'circle-opacity': filterEmphasis.highlight.opacity * 0.18,
+                'circle-stroke-width': filterEmphasis.highlight.width_px,
+                'circle-stroke-color': filterEmphasis.highlight.color,
+                'circle-stroke-opacity': filterEmphasis.highlight.opacity,
+                'circle-blur': 0.4,
+              }}
+            />
+          )}
+        </Source>
+
         {/* Ships — rendered below flights (water surface level) */}
         <Source
           id="ships"
@@ -4767,6 +4864,12 @@ const MaplibreViewer = ({
         </Source>
 
         <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <SecondaryTrackMarker
+          position={secondaryPosition}
+          label={secondaryLabel}
+          canSwap={Boolean(selectedEntity && secondaryEntity)}
+          onSwap={onSwapSelection}
+        />
 
         {/* GDELT & LiveUA — ground-level incidents, rendered below flights */}
         <Source id="gdelt" type="geojson" data={EMPTY_FC}>
