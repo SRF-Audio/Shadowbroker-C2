@@ -189,6 +189,7 @@ import {
   jitterDelay,
   sleep,
   randomBase64,
+  draftInputState,
 } from './utils';
 import {
   getAccessRequests,
@@ -2622,6 +2623,12 @@ export function useMeshChatController({
     if (!msg || busy) return;
     if (activeTab !== 'meshtastic' && !hasId) return;
 
+    if (activeTab === 'meshtastic' && publicMeshBlockedByWormhole) {
+      setSendError('blocked while wormhole is active');
+      setTimeout(() => setSendError(''), 4000);
+      return;
+    }
+
     const cooldownMs = activeTab === 'dms' ? 0 : activeTab === 'meshtastic' ? 6_000 : 30_000;
     const now = Date.now();
     const elapsed = now - lastSendTime;
@@ -4276,6 +4283,7 @@ export function useMeshChatController({
         !selectedContact ||
         (wormholeEnabled && !wormholeReadyState) ||
         anonymousDmBlocked));
+  const draftInput = draftInputState(activeTab, busy, inputDisabled);
   const privateInfonetBlockedDetail = !wormholeEnabled
     ? 'INFONET now lives behind Wormhole. Meshtastic radio chat remains available under the MESHTASTIC tab.'
     : !wormholeReadyState
@@ -4307,11 +4315,11 @@ export function useMeshChatController({
         target.closest('button')
       )
         return;
-      if (!inputDisabled) {
+      if (!draftInput.disabled) {
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     },
-    [inputDisabled],
+    [draftInput.disabled],
   );
 
   const disablePrivateNodeForPublicMesh = useCallback(async () => {
@@ -4838,6 +4846,7 @@ export function useMeshChatController({
     refreshNativeAuditReport,
     // Derived display
     inputDisabled,
+    draftInput,
     privateLaneHint,
     privateInfonetBlockedDetail,
     privateInfonetTransportReady,
