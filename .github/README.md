@@ -26,6 +26,12 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
+### Open pull requests
+
+- [#306](https://github.com/SRF-Audio/ShadowBroker-C2/pull/306) Show the Meshtastic sender popup above other panels (ready for review)
+- [#307](https://github.com/SRF-Audio/ShadowBroker-C2/pull/307) Fix secondary track ring position, label and blank-click clear (ready for review)
+- [#308](https://github.com/SRF-Audio/ShadowBroker-C2/pull/308) Load unscoped live data while a data filter is set (ready for review)
+
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
