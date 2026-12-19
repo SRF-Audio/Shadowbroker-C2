@@ -85,6 +85,18 @@ async def api_geocode_reverse(
     return await asyncio.to_thread(reverse_geocode, lat, lng, local_only)
 
 
+@router.get("/api/magnetic-declination")
+@limiter.limit("120/minute")
+async def api_magnetic_declination(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+):
+    from services.magnetic_declination import get_declination
+
+    return await asyncio.to_thread(get_declination, lat, lng)
+
+
 # ── Wikimedia proxy (#360) — browser calls these instead of wikipedia.org ───
 @router.get("/api/wikipedia/summary")
 @limiter.limit("60/minute")
