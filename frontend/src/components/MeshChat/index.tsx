@@ -35,6 +35,7 @@ import {
 import { useMeshChatController } from './useMeshChatController';
 import { MeshDirectTargetChip } from './MeshDirectTargetChip';
 import { MeshMessageText } from './MeshMessageText';
+import { BodyPortal } from './BodyPortal';
 import { MeshDateSeparator } from './MeshDateSeparator';
 import {
   groupRepeatedMeshMessages,
@@ -67,7 +68,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     setActiveTab,
     inputValue,
     setInputValue,
-    busy,
     sendError,
     setSendError,
     identityWizardOpen,
@@ -1499,6 +1499,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
 
       {/* ─── SENDER POPUP (fixed position) ─── */}
       {senderPopup && (
+        <BodyPortal>
         <div
           ref={popupRef}
           className="fixed z-[500] bg-[var(--bg-primary)]/95 border border-[var(--border-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.4)] backdrop-blur-sm py-1 min-w-[140px]"
@@ -1610,6 +1611,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
             </>
           )}
         </div>
+        </BodyPortal>
       )}
 
       {/* ─── MUTE CONFIRMATION DIALOG ─── */}
