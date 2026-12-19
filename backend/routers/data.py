@@ -407,7 +407,7 @@ async def ais_feed(request: Request):
 
 @router.get("/api/field-schema")
 @limiter.limit("60/minute")
-async def get_field_schema(request: Request):  # noqa: ARG001
+async def get_field_schema(request: Request):
     from services.field_schema import field_schema
 
     return field_schema()
