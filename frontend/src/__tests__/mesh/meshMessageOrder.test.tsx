@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MeshtasticChannelFeed } from '@/components/map/panels/SigintPanels';
 import { MSG_COLORS } from '@/components/MeshChat/types';
 import {
+  groupRepeatedMeshMessages,
+  meshDayLabel,
+  mergeMeshMessages,
   meshMessageKeys,
   meshSenderColor,
   sortMeshMessages,
@@ -56,6 +59,50 @@ describe('mesh message ordering helpers', () => {
   });
 });
 
+describe('mesh message store helpers', () => {
+  it('collapses repeats from one station into a single row positioned by the first occurrence', () => {
+    const repeats = [
+      { from: 'a', text: 'ping', timestamp: 10 },
+      { from: 'b', text: 'hello', timestamp: 20 },
+      { from: 'a', text: 'ping', timestamp: 30 },
+      { from: 'a', text: 'ping', timestamp: 40 },
+    ];
+    const groups = groupRepeatedMeshMessages(sortMeshMessages(repeats));
+    expect(groups.map((g) => [g.message.text, g.count])).toEqual([
+      ['ping', 3],
+      ['hello', 1],
+    ]);
+    expect(groups[0].latest).toBe(40);
+  });
+
+  it('keeps the same text from different stations apart', () => {
+    const groups = groupRepeatedMeshMessages([
+      { from: 'a', text: 'hi', timestamp: 1 },
+      { from: 'b', text: 'hi', timestamp: 2 },
+    ]);
+    expect(groups).toHaveLength(2);
+  });
+
+  it('merges a poll into existing messages without losing or duplicating any', () => {
+    const first = sortMeshMessages(outOfOrder);
+    const merged = mergeMeshMessages(first, [
+      outOfOrder[0],
+      { from: '!bbbb0001', text: 'fourth', timestamp: NOW_S },
+    ]);
+    expect(merged.map((m) => m.text)).toEqual(['first', 'second', 'third', 'fourth']);
+  });
+
+  it('returns the same array when a poll brings nothing new', () => {
+    const first = sortMeshMessages(outOfOrder);
+    expect(mergeMeshMessages(first, outOfOrder)).toBe(first);
+  });
+
+  it('labels a day from either timestamp form', () => {
+    expect(meshDayLabel(NOW_S)).toBe(meshDayLabel(new Date(NOW_S * 1000).toISOString()));
+    expect(meshDayLabel(undefined)).toBe('');
+  });
+});
+
 describe('node panel channel feed order', () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -80,5 +127,32 @@ describe('node panel channel feed order', () => {
         rows[i].compareDocumentPosition(rows[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+  });
+});
+
+describe('node panel channel feed repeats and days', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows repeated messages once with a count and a day separator', async () => {
+    const data = [
+      { from: '!aaaa0001', text: 'beacon', timestamp: NOW_S - 90000 },
+      { from: '!aaaa0001', text: 'beacon', timestamp: NOW_S - 60 },
+      { from: '!aaaa0002', text: 'other', timestamp: NOW_S - 30 },
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        json: async () => (url.includes('/api/mesh/messages') ? data : {}),
+      })),
+    );
+    render(<MeshtasticChannelFeed region="EU_868" channel="LongFast" />);
+    await waitFor(() => screen.getByText('beacon'));
+    expect(screen.getAllByText('beacon')).toHaveLength(1);
+    expect(screen.getByText('×2')).toBeTruthy();
+    expect(screen.getAllByRole('separator').length).toBeGreaterThanOrEqual(1);
   });
 });
