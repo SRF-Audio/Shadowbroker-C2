@@ -1350,6 +1350,8 @@ export interface MaplibreViewerProps {
   activeLayers: ActiveLayers;
   activeStyle?: string;
   activeFilters?: Record<string, string[]>;
+  filterFitRevision?: number;
+  filterHighlightEnabled?: boolean | null;
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;

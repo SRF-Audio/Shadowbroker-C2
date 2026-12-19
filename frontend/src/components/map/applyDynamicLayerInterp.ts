@@ -91,5 +91,9 @@ export function applyDynamicLayerInterp(
     shipsGeoJSON: applyInterpToCollection(layers.shipsGeoJSON, dtSeconds),
     meshtasticGeoJSON: layers.meshtasticGeoJSON,
     aprsGeoJSON: layers.aprsGeoJSON,
+    filterMatches: {
+      ...layers.filterMatches,
+      geojson: applyInterpToCollection(layers.filterMatches.geojson, dtSeconds),
+    },
   };
 }
