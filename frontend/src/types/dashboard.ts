@@ -1360,6 +1360,7 @@ export interface MaplibreViewerProps {
   selectedEntity: SelectedEntity | null;
   secondaryEntity?: SelectedEntity | null;
   onSecondaryEntityClick?: (entity: SelectedEntity) => void;
+  onSecondaryClear?: () => void;
   onSwapSelection?: () => void;
   pinSelectRequest?: { id: string; ts: number } | null;
   pinsVersion?: number;
