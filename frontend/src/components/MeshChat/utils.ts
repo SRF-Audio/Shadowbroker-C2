@@ -181,3 +181,12 @@ export function randomBase64(bytes: number = 64): string {
 
 // ─── Gate access header cache (module singleton) ─────────────────────────────
 
+
+export function draftInputState(
+  activeTab: string,
+  busy: boolean,
+  inputDisabled: boolean,
+): { disabled: boolean; readOnly: boolean } {
+  if (activeTab === 'meshtastic') return { disabled: false, readOnly: busy };
+  return { disabled: inputDisabled, readOnly: false };
+}
