@@ -127,10 +127,6 @@ jobs:
         run: uv lock --check
       - name: Install dependencies
         run: cd backend && uv sync --frozen --group dev
-      - name: Use a private cache directory
-        run: |
-          install -d -m 700 "$RUNNER_TEMP/xdg-cache"
-          echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"
       - name: Audit Python dependencies
         # Audit the locked pins without including pip-audit's own dependencies.
         run: |
@@ -139,9 +135,9 @@ jobs:
           sed -E 's/ ;.*$//' "$RUNNER_TEMP/req.txt" | grep -vE '^\s*(#|$)' | sort -u > "$RUNNER_TEMP/req-all.txt"
           awk -F'==' '!seen[$1]++' "$RUNNER_TEMP/req-all.txt" > "$RUNNER_TEMP/req-audit.txt"
           awk -F'==' 'seen[$1]++' "$RUNNER_TEMP/req-all.txt" > "$RUNNER_TEMP/req-audit-extra.txt"
-          uvx --python 3.11 --with "filelock>=4.2.1" pip-audit -r "$RUNNER_TEMP/req-audit.txt" --no-deps --disable-pip --progress-spinner off
+          uvx --python 3.11 --with "filelock>=4.2.1" pip-audit --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r "$RUNNER_TEMP/req-audit.txt" --no-deps --disable-pip --progress-spinner off
           if [ -s "$RUNNER_TEMP/req-audit-extra.txt" ]; then
-            uvx --python 3.11 --with "filelock>=4.2.1" pip-audit -r "$RUNNER_TEMP/req-audit-extra.txt" --no-deps --disable-pip --progress-spinner off
+            uvx --python 3.11 --with "filelock>=4.2.1" pip-audit --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r "$RUNNER_TEMP/req-audit-extra.txt" --no-deps --disable-pip --progress-spinner off
           fi
       - run: cd backend && uv run ruff check .
       - run: cd backend && uv run black --check .
