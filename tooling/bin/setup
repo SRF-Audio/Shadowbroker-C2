@@ -84,6 +84,18 @@ install_wasm_bindgen() {
   install -m 0755 "$tmp/$dir/wasm-bindgen" "$bin/wasm-bindgen"
 }
 
+install_cc() {
+  fetch "$ZIG_WHEEL_URL" "$ZIG_SHA256_LINUX_AMD64" "$tmp/ziglang.whl"
+  local zig_home="${TOOLCHAIN_ZIG_HOME:-$(dirname "$bin")/zig-${ZIG_VERSION}}"
+  rm -rf "$zig_home"
+  mkdir -p "$zig_home"
+  unzip -q "$tmp/ziglang.whl" 'ziglang/*' -d "$tmp/zig"
+  cp -a "$tmp/zig/ziglang/." "$zig_home/"
+  chmod +x "$zig_home/zig"
+  printf '#!/usr/bin/env bash\nexec "%s/zig" cc "$@"\n' "$zig_home" > "$bin/cc"
+  chmod 0755 "$bin/cc"
+}
+
 install_all() {
   local tmp tools
   tmp="$(mktemp -d)"
@@ -93,7 +105,7 @@ install_all() {
   [ "${#tools[@]}" -gt 0 ] || tools=(uv node helm kubeconform gh jq)
   for t in "${tools[@]}"; do
     case "$t" in
-      uv | node | helm | kubeconform | gh | jq | rust | wasm_bindgen) "install_$t" ;;
+      uv | node | helm | kubeconform | gh | jq | rust | wasm_bindgen | cc) "install_$t" ;;
       *) fail "unknown tool: $t" ;;
     esac
   done

@@ -85,7 +85,7 @@ jobs:
       - run: npm ci
       - uses: ./.github/actions/toolchain
         with:
-          tools: rust wasm_bindgen
+          tools: cc rust wasm_bindgen
       - name: Build the privacy core wasm
         run: npm run build:privacy-core-wasm
       - name: Check React runtime versions match

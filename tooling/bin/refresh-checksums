@@ -34,7 +34,9 @@ wb_dir="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl"
 curl -fsSL -o "$tmp/wb.tgz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/${wb_dir}.tar.gz"
 wb_sha="$(sha256sum "$tmp/wb.tgz" | awk '{print $1}')"
 
-for v in gh_sha jq_sha rustup_sha wb_sha node_sha uv_sha helm_sha kc_sha; do
+zig_sha="$(curl -fsSL "https://pypi.org/pypi/ziglang/${ZIG_VERSION}/json" | python3 -c 'import json,sys; print([f["digests"]["sha256"] for f in json.load(sys.stdin)["urls"] if f["url"] == sys.argv[1]][0])' "$ZIG_WHEEL_URL")"
+
+for v in zig_sha gh_sha jq_sha rustup_sha wb_sha node_sha uv_sha helm_sha kc_sha; do
   [ -n "${!v}" ] || { echo "refresh-checksums: empty $v" >&2; exit 1; }
 done
 
@@ -43,6 +45,7 @@ sed -i \
   -e "s/^UV_SHA256_LINUX_AMD64=.*/UV_SHA256_LINUX_AMD64=${uv_sha}/" \
   -e "s/^HELM_SHA256_LINUX_AMD64=.*/HELM_SHA256_LINUX_AMD64=${helm_sha}/" \
   -e "s/^KUBECONFORM_SHA256_LINUX_AMD64=.*/KUBECONFORM_SHA256_LINUX_AMD64=${kc_sha}/" \
+  -e "s/^ZIG_SHA256_LINUX_AMD64=.*/ZIG_SHA256_LINUX_AMD64=${zig_sha}/" \
   -e "s/^GH_SHA256_LINUX_AMD64=.*/GH_SHA256_LINUX_AMD64=${gh_sha}/" \
   -e "s/^JQ_SHA256_LINUX_AMD64=.*/JQ_SHA256_LINUX_AMD64=${jq_sha}/" \
   -e "s/^RUSTUP_SHA256_LINUX_AMD64=.*/RUSTUP_SHA256_LINUX_AMD64=${rustup_sha}/" \

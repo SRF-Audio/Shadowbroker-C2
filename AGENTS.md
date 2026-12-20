@@ -49,6 +49,7 @@ The workflow authenticates with a classic personal access token with only the `p
 - The runner image has no hosted toolset. Runtimes come from `actions/setup-python` and `actions/setup-node`; every other tool is a pinned, SHA256-checked download in `tooling/versions.env` installed by `tooling/bin/setup`, wired into jobs through `.github/actions/toolchain`. Never use `sudo` or `apt-get`.
 - Only GitHub-owned actions are allowed by the repository's Actions policy. Do not add third-party actions; install the tool through `tooling/bin/setup` instead.
 - Never use `pull_request_target` or `workflow_run` with a checkout of untrusted code.
+- Runner configuration is fork-only and never reaches upstream. `tooling/upstream/fork_paths.txt` lists `.github/workflows/` and `.github/actions/`, so the `upstream-clean` check fails any upstream-bound clean branch whose diff against `upstream-main` touches a workflow or local action, whatever it contains. A fix that truly needs an upstream workflow change is a separate decision made by the owner, not a `fix/` branch.
 
 ## Generated privacy core wasm
 
