@@ -1022,18 +1022,22 @@ def start_scheduler():
         misfire_grace_time=3600,
     )
 
-    # Aircraft metadata database — bulk refresh from OpenSky's public S3
-    # bucket every 5 days. Provides hex24 -> ICAO type so OpenSky-sourced
-    # flights (which lack 't' in /states/all) get aircraft category and
-    # fuel/CO2 emissions populated. Snapshots are monthly; 5 days catches
-    # newer drops without hammering the bucket.
     from services.fetchers.aircraft_database import refresh_aircraft_database
+    from services.fetchers.aircraft_types import refresh_aircraft_types
 
     _scheduler.add_job(
         lambda: _run_task_with_health(refresh_aircraft_database, "refresh_aircraft_database"),
         "interval",
-        days=5,
+        days=1,
         id="aircraft_database",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+    _scheduler.add_job(
+        lambda: _run_task_with_health(refresh_aircraft_types, "refresh_aircraft_types"),
+        "interval",
+        days=1,
+        id="aircraft_types",
         max_instances=1,
         misfire_grace_time=3600,
     )

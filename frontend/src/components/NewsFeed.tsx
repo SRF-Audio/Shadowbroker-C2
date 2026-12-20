@@ -18,7 +18,7 @@ import { lookupShodanHost } from '@/lib/shodanClient';
 import { newsTitleAction } from '@/lib/newsArticles';
 import type { ShodanHost } from '@/types/shodan';
 import ExternalImage from '@/components/ExternalImage';
-import { resolveAcTypeWiki } from '@/lib/aircraftTypeWiki';
+import { useAircraftType } from '@/hooks/useAircraftType';
 
 // Format time from pubish string "Tue, 24 Feb 2026 15:30:00 GMT" to "15:30"
 function formatTime(pubDate: string) {
@@ -30,112 +30,14 @@ function formatTime(pubDate: string) {
     }
 }
 
-// ICAO type designator → Wikipedia article title
-const AIRCRAFT_WIKI: Record<string, string> = {
-    // Boeing widebodies
-    B741: 'Boeing 747', B742: 'Boeing 747', B743: 'Boeing 747', B744: 'Boeing 747-400', B748: 'Boeing 747-8',
-    B752: 'Boeing 757', B753: 'Boeing 757', B762: 'Boeing 767', B763: 'Boeing 767', B764: 'Boeing 767',
-    B772: 'Boeing 777', B773: 'Boeing 777', B77L: 'Boeing 777', B77W: 'Boeing 777', B778: 'Boeing 777X',
-    B788: 'Boeing 787 Dreamliner', B789: 'Boeing 787 Dreamliner', B78X: 'Boeing 787 Dreamliner',
-    // Boeing narrowbodies
-    B712: 'Boeing 717', B731: 'Boeing 737', B732: 'Boeing 737', B733: 'Boeing 737', B734: 'Boeing 737',
-    B735: 'Boeing 737', B736: 'Boeing 737', B737: 'Boeing 737', B738: 'Boeing 737 Next Generation',
-    B739: 'Boeing 737 Next Generation', B37M: 'Boeing 737 MAX', B38M: 'Boeing 737 MAX', B39M: 'Boeing 737 MAX',
-    // Airbus widebodies
-    A306: 'Airbus A300', A310: 'Airbus A310', A332: 'Airbus A330', A333: 'Airbus A330', A338: 'Airbus A330neo',
-    A339: 'Airbus A330neo', A342: 'Airbus A340', A343: 'Airbus A340', A345: 'Airbus A340', A346: 'Airbus A340',
-    A359: 'Airbus A350', A35K: 'Airbus A350', A388: 'Airbus A380',
-    // Airbus narrowbodies
-    A318: 'Airbus A318', A319: 'Airbus A319', A320: 'Airbus A320', A321: 'Airbus A321',
-    A19N: 'Airbus A319neo', A20N: 'Airbus A320neo family', A21N: 'Airbus A321neo',
-    // Embraer
-    E135: 'Embraer ERJ 145 family', E145: 'Embraer ERJ 145 family', E170: 'Embraer E-Jet family',
-    E175: 'Embraer E-Jet family', E190: 'Embraer E-Jet family', E195: 'Embraer E-Jet family',
-    E290: 'Embraer E-Jet E2 family', E295: 'Embraer E-Jet E2 family',
-    // Bombardier / CRJ
-    CRJ1: 'Bombardier CRJ100/200', CRJ2: 'Bombardier CRJ100/200', CRJ7: 'Bombardier CRJ700 series',
-    CRJ9: 'Bombardier CRJ700 series', CRJX: 'Bombardier CRJ700 series',
-    // Turboprops
-    DH8A: 'De Havilland Canada Dash 8', DH8B: 'De Havilland Canada Dash 8',
-    DH8C: 'De Havilland Canada Dash 8', DH8D: 'De Havilland Canada Dash 8',
-    AT45: 'ATR 42', AT46: 'ATR 42', AT72: 'ATR 72', AT76: 'ATR 72',
-    // Bizjets
-    C56X: 'Cessna Citation Excel', C680: 'Cessna Citation Sovereign', C750: 'Cessna Citation X',
-    CL30: 'Bombardier Challenger 300', CL35: 'Bombardier Challenger 350',
-    CL60: 'Bombardier Challenger 600 series', GL5T: 'Bombardier Global 5000',
-    GLEX: 'Bombardier Global Express', GLF4: 'Gulfstream IV', GLF5: 'Gulfstream V',
-    GLF6: 'Gulfstream G650', G280: 'Gulfstream G280', GA5C: 'Gulfstream G500/G600',
-    GA6C: 'Gulfstream G500/G600', LJ35: 'Learjet 35', LJ45: 'Learjet 45', LJ60: 'Learjet 60',
-    F900: 'Dassault Falcon 900', FA7X: 'Dassault Falcon 7X', FA8X: 'Dassault Falcon 8X',
-    // Military — US
-    C130: 'Lockheed C-130 Hercules', C30J: 'Lockheed Martin C-130J Super Hercules',
-    C17: 'Boeing C-17 Globemaster III',
-    KC35: 'Boeing KC-135 Stratotanker', KC46: 'Boeing KC-46 Pegasus', K35R: 'Boeing KC-135 Stratotanker',
-    E3CF: 'Boeing E-3 Sentry', E3TF: 'Boeing E-3 Sentry', E6B: 'Boeing E-6 Mercury',
-    P8: 'Boeing P-8 Poseidon', P8A: 'Boeing P-8 Poseidon',
-    B52H: 'Boeing B-52 Stratofortress', B1: 'Rockwell B-1 Lancer', B1B: 'Rockwell B-1 Lancer',
-    B2: 'Northrop Grumman B-2 Spirit', B21: 'Northrop Grumman B-21 Raider',
-    F16: 'General Dynamics F-16 Fighting Falcon', F16C: 'General Dynamics F-16 Fighting Falcon',
-    F15: 'McDonnell Douglas F-15 Eagle', F15E: 'McDonnell Douglas F-15E Strike Eagle',
-    F18: 'Boeing F/A-18E/F Super Hornet', F18H: 'Boeing F/A-18E/F Super Hornet',
-    FA18: 'Boeing F/A-18E/F Super Hornet',
-    F35: 'Lockheed Martin F-35 Lightning II', F22: 'Lockheed Martin F-22 Raptor',
-    A10: 'Fairchild Republic A-10 Thunderbolt II', V22: 'Bell Boeing V-22 Osprey',
-    C5M: 'Lockheed C-5 Galaxy', C5: 'Lockheed C-5 Galaxy', C2: 'Grumman C-2 Greyhound',
-    C40: 'Boeing C-40 Clipper', C37: 'Gulfstream V',
-    E4B: 'Boeing E-4', E8: 'Northrop Grumman E-8 Joint STARS',
-    RC135: 'Boeing RC-135', RC35: 'Boeing RC-135', R135: 'Boeing RC-135',
-    U2: 'Lockheed U-2', U2S: 'Lockheed U-2',
-    RQ4: 'Northrop Grumman RQ-4 Global Hawk', MQ9: 'General Atomics MQ-9 Reaper',
-    MQ4C: 'Northrop Grumman MQ-4C Triton',
-    H60: 'Sikorsky UH-60 Black Hawk', MH60: 'Sikorsky SH-60 Seahawk',
-    CH47: 'Boeing CH-47 Chinook', H47: 'Boeing CH-47 Chinook',
-    AH64: 'Boeing AH-64 Apache', H64: 'Boeing AH-64 Apache',
-    EP3: 'Lockheed EP-3', P3: 'Lockheed P-3 Orion',
-    T38: 'Northrop T-38 Talon', T6: 'Beechcraft T-6 Texan II',
-    // Military — NATO / Allied
-    EUFI: 'Eurofighter Typhoon', RFAL: 'Dassault Rafale', TORN: 'Panavia Tornado',
-    GROB: 'Grob G 120TP', GRIS: 'Saab JAS 39 Gripen', J39: 'Saab JAS 39 Gripen',
-    F4: 'McDonnell Douglas F-4 Phantom II', HAWK: 'BAE Systems Hawk',
-    MRTT: 'Airbus A330 MRTT', A310M: 'Airbus A310 MRTT',
-    P1: 'Kawasaki P-1', C1: 'Kawasaki C-1', C2JP: 'Kawasaki C-2 (aircraft)',
-    // Military — Russian
-    SU27: 'Sukhoi Su-27', SU30: 'Sukhoi Su-30', SU34: 'Sukhoi Su-34', SU35: 'Sukhoi Su-35',
-    SU57: 'Sukhoi Su-57', MIG29: 'Mikoyan MiG-29', MIG31: 'Mikoyan MiG-31',
-    TU95: 'Tupolev Tu-95', TU160: 'Tupolev Tu-160', TU22M: 'Tupolev Tu-22M',
-    IL78: 'Ilyushin Il-78', A50: 'Beriev A-50',
-    // GA
-    C172: 'Cessna 172', C182: 'Cessna 182 Skylane', C206: 'Cessna 206', C208: 'Cessna 208 Caravan',
-    C210: 'Cessna 210 Centurion', PA28: 'Piper PA-28 Cherokee', PA32: 'Piper PA-32',
-    PA46: 'Piper PA-46 Malibu', BE36: 'Beechcraft Bonanza', BE9L: 'Beechcraft King Air',
-    BE20: 'Beechcraft Super King Air', B350: 'Beechcraft King Air 350', PC12: 'Pilatus PC-12',
-    PC24: 'Pilatus PC-24', TBM7: 'Daher TBM', TBM8: 'Daher TBM', TBM9: 'Daher TBM',
-    PIVI: 'Pipistrel Virus',
-    // Helicopters
-    R44: 'Robinson R44', R22: 'Robinson R22', R66: 'Robinson R66',
-    B06: 'Bell 206', B407: 'Bell 407', B412: 'Bell 412',
-    EC35: 'Airbus Helicopters H135', EC45: 'Airbus Helicopters H145',
-    S76: 'Sikorsky S-76', S92: 'Sikorsky S-92',
-    // Russian / other
-    SU95: 'Sukhoi Superjet 100', AN12: 'Antonov An-12', AN26: 'Antonov An-26',
-    IL76: 'Ilyushin Il-76', IL96: 'Ilyushin Il-96',
-    A400: 'Airbus A400M Atlas', C295: 'Airbus C-295',
-};
-
-function resolveAircraftWikiTitle(model: string | undefined): string | null {
-    if (!model) return null;
-    return AIRCRAFT_WIKI[model] || resolveAcTypeWiki(model);
-}
-
 // Issue #220 (tg12): the previous implementation kept its own
 // module-local Wikipedia thumbnail cache and issued anonymous fetches
 // without `Api-User-Agent`. We now delegate to lib/wikimediaClient,
 // which sends the policy-compliant header and shares one cache with
 // WikiImage and useRegionDossier.
-function useAircraftImage(model: string | undefined): { imgUrl: string | null; wikiUrl: string | null; loading: boolean } {
+function useAircraftImage(wikiTitle: string | null): { imgUrl: string | null; wikiUrl: string | null; loading: boolean } {
     const [imgUrl, setImgUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-    const wikiTitle = resolveAircraftWikiTitle(model) || undefined;
     const wikiUrl = wikiTitle ? `https://en.wikipedia.org/wiki/${wikiTitle.replace(/ /g, '_')}` : null;
 
     useEffect(() => {
@@ -300,23 +202,24 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
     // Determine the selected flight's model for Wikipedia thumbnail lookup
     // (must call hook unconditionally — React rules of hooks)
-    const selectedFlightModel = (() => {
+    const selectedFlightTypeCode = (() => {
         if (!selectedEntity) return undefined;
         const { type, id } = selectedEntity;
-        const findByIdOrIndex = (flights?: Array<{ icao24?: string; model?: string }>) => {
+        const findByIdOrIndex = (flights?: Array<{ icao24?: string; type_code?: string }>) => {
             if (!flights) return null;
             if (typeof id === 'number') return flights[id] || null;
             return flights.find((flight) => flight.icao24 === id) || null;
         };
-        let flight: { model?: string } | null = null;
+        let flight: { type_code?: string } | null = null;
         if (type === 'flight') flight = findByIdOrIndex(data?.commercial_flights);
         else if (type === 'private_flight') flight = findByIdOrIndex(data?.private_flights);
         else if (type === 'private_jet') flight = findByIdOrIndex(data?.private_jets);
         else if (type === 'military_flight') flight = findByIdOrIndex(data?.military_flights);
         else if (type === 'tracked_flight') flight = findByIdOrIndex(data?.tracked_flights);
-        return flight?.model;
+        return flight?.type_code;
     })();
-    const { imgUrl: aircraftImgUrl, wikiUrl: aircraftWikiUrl, loading: aircraftImgLoading } = useAircraftImage(selectedFlightModel);
+    const selectedAircraftType = useAircraftType(selectedFlightTypeCode);
+    const { imgUrl: aircraftImgUrl, wikiUrl: aircraftWikiUrl, loading: aircraftImgLoading } = useAircraftImage(selectedAircraftType.wikiTitle);
 
     const selectedTrailId = selectedEntity?.id;
     const selectedTrailType = selectedEntity?.type;
@@ -735,9 +638,9 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             const isMilitary = flight.alert_military === true;
 
                             // Resolve aircraft model wiki info (for link or image depending on context)
-                            let acWikiTitle = flight.model ? AIRCRAFT_WIKI[flight.model] : undefined;
+                            let acWikiTitle = selectedAircraftType.wikiTitle || undefined;
                             if (!acWikiTitle && flight.alert_type && flight.alert_type !== "UNKNOWN") {
-                                acWikiTitle = resolveAcTypeWiki(flight.alert_type) || flight.alert_type;
+                                acWikiTitle = flight.alert_type;
                             }
                             const acModelWikiUrl = acWikiTitle ? `https://en.wikipedia.org/wiki/${acWikiTitle.replace(/ /g, '_')}` : null;
 
@@ -797,10 +700,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT</span>
                             {(() => {
                                 const acLabel = flight.alert_type || flight.model || "UNKNOWN";
-                                let acLink = flight.model ? AIRCRAFT_WIKI[flight.model] : undefined;
-                                if (!acLink && flight.alert_type && flight.alert_type !== "UNKNOWN") {
-                                    acLink = resolveAcTypeWiki(flight.alert_type) || undefined;
-                                }
+                                const acLink = selectedAircraftType.wikiTitle || undefined;
                                 const acHref = acLink ? `https://en.wikipedia.org/wiki/${acLink.replace(/ /g, '_')}` : null;
                                 return acHref ? (
                                     <a href={acHref} target="_blank" rel="noreferrer"
@@ -914,7 +814,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
             const callsign = flight.callsign || "UNKNOWN";
             let airline = "UNKNOWN";
             const isPrivateFlight = selectedEntity.type === 'private_flight' || selectedEntity.type === 'private_jet';
-            const aircraftWikiTitle = resolveAircraftWikiTitle(flight.model);
+            const aircraftWikiTitle = selectedAircraftType.wikiTitle;
             const aircraftModelWikiUrl = aircraftWikiTitle
                 ? `https://en.wikipedia.org/wiki/${aircraftWikiTitle.replace(/ /g, '_')}`
                 : null;
@@ -977,11 +877,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         {/* Military: Aircraft model Wikipedia image (gold accent) */}
                         {selectedEntity.type === 'military_flight' && (() => {
-                            // Resolve model to Wikipedia article — ICAO code first, then ac_type regex
-                            const milAcType = 'alert_type' in flight ? (flight.alert_type as string | undefined) : undefined;
-                            const milWikiTitle = (flight.model ? AIRCRAFT_WIKI[flight.model] : undefined)
-                                || (milAcType ? resolveAcTypeWiki(milAcType) : null)
-                                || (flight.model ? resolveAcTypeWiki(flight.model) : null);
+                            const milWikiTitle = selectedAircraftType.wikiTitle;
                             const milModelUrl = milWikiTitle ? `https://en.wikipedia.org/wiki/${milWikiTitle.replace(/ /g, '_')}` : null;
                             if (milModelUrl) {
                                 return (
@@ -1006,7 +902,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                             <a href={aircraftWikiUrl || '#'} target="_blank" rel="noopener noreferrer" className="block">
                                                 <ExternalImage
                                                     src={aircraftImgUrl}
-                                                    alt={AIRCRAFT_WIKI[flight.model] || flight.model}
+                                                    alt={selectedAircraftType.typeName || flight.model}
                                                     className="w-full h-auto max-h-32 object-cover border border-amber-500/30 hover:border-amber-400/60 transition-colors"
                                                     style={{ imageRendering: 'auto' }}
                                                 />
@@ -1015,7 +911,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                         {aircraftWikiUrl && (
                                             <a href={aircraftWikiUrl} target="_blank" rel="noopener noreferrer"
                                                 className="text-[10px] text-amber-400 hover:text-amber-300 underline mt-1 inline-block">
-                                                📖 {AIRCRAFT_WIKI[flight.model] || flight.model} — Wikipedia →
+                                                📖 {selectedAircraftType.typeName || flight.model} — Wikipedia →
                                             </a>
                                         )}
                                     </div>
@@ -1044,7 +940,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                     <a href={aircraftWikiUrl || '#'} target="_blank" rel="noopener noreferrer" className="block">
                                         <ExternalImage
                                             src={aircraftImgUrl}
-                                            alt={AIRCRAFT_WIKI[flight.model] || flight.model}
+                                            alt={selectedAircraftType.typeName || flight.model}
                                             className="w-full h-auto max-h-32 object-cover border border-[var(--border-primary)]/50 hover:border-cyan-500/50 transition-colors"
                                             style={{ imageRendering: 'auto' }}
                                         />
@@ -1053,7 +949,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                 {aircraftWikiUrl && (
                                     <a href={aircraftWikiUrl} target="_blank" rel="noopener noreferrer"
                                         className="text-[10px] text-cyan-400 hover:text-cyan-300 underline mt-1 inline-block">
-                                        📖 {AIRCRAFT_WIKI[flight.model] || flight.model} — Wikipedia →
+                                        📖 {selectedAircraftType.typeName || flight.model} — Wikipedia →
                                     </a>
                                 )}
                             </div>

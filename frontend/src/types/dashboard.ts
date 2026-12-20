@@ -16,6 +16,10 @@ export interface FlightBase {
   speed_knots: number | null;
   registration: string;
   model: string;
+  type_code?: string;
+  type_name?: string;
+  is_military?: boolean;
+  photo_key?: string;
   icao24: string;
   squawk?: string;
   aircraft_category?: string;

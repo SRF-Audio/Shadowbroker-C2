@@ -2,7 +2,7 @@ import asyncio
 import logging
 import math
 from typing import Any
-from fastapi import APIRouter, Request, Query, Depends, HTTPException, Response
+from fastapi import APIRouter, Request, Query, Path, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from limiter import limiter
@@ -111,6 +111,18 @@ def api_wikipedia_summary(
     if summary is None:
         return JSONResponse(status_code=404, content={"detail": "not_found"})
     return summary
+
+
+@router.get("/api/aircraft-types/{type_code}")
+@limiter.limit("120/minute")
+def api_aircraft_type(request: Request, type_code: str = Path(..., min_length=1, max_length=8)):
+    """Resolved name and Wikipedia article for an exact ICAO type code."""
+    from services.fetchers.aircraft_types import lookup_type, resolve_wiki_title
+
+    record = lookup_type(type_code)
+    if record is None:
+        return JSONResponse(status_code=404, content={"detail": "not_found"})
+    return {**record, "wiki_title": resolve_wiki_title(type_code)}
 
 
 class WikidataSparqlRequest(BaseModel):

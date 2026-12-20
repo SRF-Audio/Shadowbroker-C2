@@ -131,24 +131,21 @@ def test_route_index_bytes_per_entry_stay_small():
     assert used / len(index) < 260
 
 
-_AIRCRAFT_HEADER = "icao24,registration,manufacturerName,model,typecode,operator"
-
-
-def _aircraft_csv(count: int) -> str:
-    models = [(f"B7{i:02d}", f"Boeing 7{i:02d}-800", "Boeing") for i in range(40)]
-    operators = [f"Operator Number {i} Airways" for i in range(300)]
-    lines = [_AIRCRAFT_HEADER]
+def _aircraft_table(count: int) -> bytes:
+    models = [(f"B7{i:02d}", f"BOEING 7{i:02d}-800") for i in range(40)]
+    lines = []
     for n in range(count):
-        typecode, model, mfr = models[n % 40]
-        lines.append(f"{n + 1:06x},N{n:05d}X,'{mfr}','{model}',{typecode},'{operators[n % 300]}'")
-    return "\n".join(lines) + "\n"
+        typecode, model = models[n % 40]
+        flags = "10" if n == 0 else "00"
+        lines.append(f"{n + 1:06x};N{n:05d}X;{typecode};{flags};{model};1999;Owner {n};")
+    return gzip.compress(("\n".join(lines) + "\n").encode())
 
 
 def test_aircraft_index_is_compact_and_lookup_keeps_its_shape(served, monkeypatch):
-    base = served({"/a.csv": (_aircraft_csv(20_000).encode(), {})})
+    base = served({"/a.csv.gz": (_aircraft_table(20_000), {})})
     monkeypatch.setattr(adb, "_aircraft_db_user_agent", lambda: "test")
     tracemalloc.start()
-    index = adb._stream_csv_index(base + "/a.csv")
+    index = adb._stream_csv_index(base + "/a.csv.gz")
     used = tracemalloc.get_traced_memory()[0]
     tracemalloc.stop()
     assert len(index) == 20_000
@@ -156,14 +153,13 @@ def test_aircraft_index_is_compact_and_lookup_keeps_its_shape(served, monkeypatc
     first, second = index["000001"], index["000029"]
     assert first[0] is second[0]
     monkeypatch.setattr(adb, "_aircraft_by_hex", index)
-    entry = adb.lookup_aircraft("000001")
-    assert entry == {
+    assert adb.lookup_aircraft("000001") == {
         "typecode": "B700",
-        "model": "Boeing 700-800",
-        "manufacturer": "Boeing",
+        "model": "BOEING 700-800",
         "registration": "N00000X",
-        "operator": "Operator Number 0 Airways",
+        "military": True,
     }
+    assert adb.lookup_aircraft("000002")["military"] is False
     assert adb.lookup_aircraft_type("000001") == "B700"
     assert adb.lookup_aircraft("ffffff") is None
 
