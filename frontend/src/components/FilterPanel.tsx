@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 import AdvancedFilterModal from './AdvancedFilterModal';
 import { useDataKeys } from '@/hooks/useDataStore';
+import { useFilterEmphasisConfig } from '@/hooks/useFilterEmphasisConfig';
 import { airlineNames } from '../lib/airlineCodes';
 import { useTranslation } from '@/i18n';
-import { trackedCategories, trackedOperators } from '../lib/trackedData';
+import { useTrackedCatalog } from '@/hooks/useTrackedCatalog';
 import type { ActiveLayers } from '@/types/dashboard';
 
 type LayerKey = keyof ActiveLayers;
@@ -27,6 +28,8 @@ interface FilterPanelProps {
   /** Optional: lets the modal warn when the filtered layer is switched off. */
   activeLayers?: ActiveLayers;
   onEnableLayers?: (keys: LayerKey[]) => void;
+  highlightEnabled?: boolean | null;
+  onHighlightChange?: (enabled: boolean) => void;
 }
 
 type ModalConfig = {
@@ -49,8 +52,12 @@ const FilterPanel = React.memo(function FilterPanel({
   setActiveFilters,
   activeLayers,
   onEnableLayers,
+  highlightEnabled,
+  onHighlightChange,
 }: FilterPanelProps) {
   const { t } = useTranslation();
+  const trackedCatalog = useTrackedCatalog();
+  const emphasis = useFilterEmphasisConfig();
   const data = useDataKeys(['commercial_flights', 'private_flights', 'private_jets', 'military_flights', 'tracked_flights', 'ships'] as const);
   const [isMinimized, setIsMinimized] = useState(true);
   const [openModal, setOpenModal] = useState<string | null>(null);
@@ -131,23 +138,21 @@ const FilterPanel = React.memo(function FilterPanel({
     return Array.from(types).sort();
   }, [data?.military_flights]);
 
-  // Tracked: operators + categories
   const uniqueTrackedOperators = useMemo(() => {
-    const ops = new Set<string>(trackedOperators);
+    const ops = new Set<string>(trackedCatalog.operators);
     for (const f of data?.tracked_flights || []) {
       if (f.alert_operator) ops.add(f.alert_operator);
-      if (f.alert_tags) for (const t of f.alert_tags) ops.add(t);
     }
     return Array.from(ops).sort();
-  }, [data?.tracked_flights]);
+  }, [data?.tracked_flights, trackedCatalog.operators]);
 
   const uniqueTrackedCategories = useMemo(() => {
-    const cats = new Set<string>(trackedCategories);
+    const cats = new Set<string>(trackedCatalog.categories);
     for (const f of data?.tracked_flights || []) {
       if (f.alert_category) cats.add(f.alert_category);
     }
     return Array.from(cats).sort();
-  }, [data?.tracked_flights]);
+  }, [data?.tracked_flights, trackedCatalog.categories]);
 
   // Maritime: vessel names + vessel types (using 'type' field, not 'ship_type')
   const uniqueShipNames = useMemo(() => {
@@ -379,6 +384,17 @@ const FilterPanel = React.memo(function FilterPanel({
                 >
                   {t('filters.clear').toUpperCase()}
                 </button>
+              )}
+
+              {emphasis && onHighlightChange && (
+                <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)] font-mono tracking-widest cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={highlightEnabled ?? emphasis.highlight.enabled}
+                    onChange={(e) => onHighlightChange(e.target.checked)}
+                  />
+                  {t('filters.highlightMatches').toUpperCase()}
+                </label>
               )}
 
               {sections.map((section) => {

@@ -16,7 +16,7 @@ Every change follows the same steps. Nothing is opened on upstream by hand and n
 
 1. File a fork issue from the Fix or improvement form. Its Problem, Steps to reproduce, Expected behavior, Actual behavior and Upstream issue fields become the upstream PR description, so write them for upstream readers.
 2. Open a fork PR into `main` using the PR template. The Summary and Test plan sections become the upstream PR's Fix and Test plan sections. The body carries `Fixes #n` for the fork issue.
-3. Every `fix/*` branch is upstream-bound. Cut `fix/<slug>-upstream` from `upstream-main`; that clean branch is what upstream receives. If it merges into `main` without conflict, open the fork PR from it. If it conflicts because the fork already changed the same code, cut `fix/<slug>` from `main`, merge the clean branch into it, resolve there, and open the fork PR from `fix/<slug>`. The clean branch is never merged with `main`. The `upstream-clean` check fails a clean branch that contains fork-only commits or touches a path listed in `tooling/upstream/fork_paths.txt`, a `fix/<slug>` that does not contain the clean branch head, and a `fix/*` branch with no clean sibling.
+3. Every `fix/*` branch is upstream-bound. Cut `fix/<slug>-upstream` from `upstream-main`; that clean branch is what upstream receives. If it merges into `main` without conflict, open the fork PR from it. If it conflicts because the fork already changed the same code, cut `fix/<slug>` from `main`, merge the clean branch into it, resolve there, and open the fork PR from `fix/<slug>`. The clean branch is never merged with `main`. The `upstream-clean` check fails a clean branch that contains fork-only commits or touches a path listed in `tooling/upstream/fork_paths.txt` (fork-only branding lives in `frontend/public/brand-fork/` and is listed there, so it can never reach upstream), a `fix/<slug>` that does not contain the clean branch head, and a `fix/*` branch with no clean sibling.
 4. Fork-only work does not use the `fix/` prefix: use `feature/`, `tooling/`, `docs/` or `chore/`. A fix that depends on fork-only code is fork-only until the dependency lands upstream, then it is recut from `upstream-main` as a `fix/` branch.
 5. No fork PR edits the fork changes register, the work status table, `docs/fork-status.json` or `tooling/fork-changes/changes.json`. The Register workflow regenerates them on `main` and merges its own pull request.
 6. All required checks pass, then the PR merges with a merge commit. Squash and rebase are disabled because the register relies on the branch head being an ancestor of `main`.
@@ -43,6 +43,13 @@ The workflow authenticates with a classic personal access token with only the `p
 - Image builds on pull requests run only when frontend or backend inputs change.
 - Pinned doc tooling lives in `tooling/ci/docs` (hash-locked); bump versions there.
 
+## Generated privacy core wasm
+
+- `frontend/src/mesh/privacyCoreWasm/` is build output from `privacy-core/` and is never committed. Build it with `npm run build:privacy-core-wasm` from `frontend/`. `build`, `dev:frontend` and `test:ci` fail with that instruction when it is missing.
+- The build needs the Rust toolchain from `RUST_VERSION` in `tooling/versions.env` and the `wasm-bindgen-cli` version locked in `privacy-core/Cargo.lock`. The build script refuses any other `wasm-bindgen-cli`, because the generated JavaScript and the wasm must come from the same version. The lockfile is the only place that version is written.
+- The frontend Docker image builds the wasm in its own stage, so its build context is the repository root (`-f frontend/Dockerfile .`) and `frontend/Dockerfile.dockerignore` whitelists what it may read. CI builds it before the frontend checks. `tooling/ci/test_pins.py` keeps the Rust version in both Dockerfiles equal to `RUST_VERSION`.
+- The desktop shell export build runs `npm run build` and therefore needs the wasm built first.
+
 ## Comments
 
 - No comments in any file type: Python, TypeScript, YAML, Dockerfiles, shell, Helm values. LLM-written comments are noise and rot by default.
@@ -68,17 +75,17 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Fork changes register
 
-- `.github/README.md` lists every change that differs from upstream, each paired with the upstream version and commit it descends from, and a "Merged into upstream" section. The sections between `## Features that differ from ShadowBroker` and `## Roadmap` are generated. Never edit them by hand.
+- `.github/README.md` lists every change that differs from upstream, each paired with the upstream version and commit it descends from, and a "Merged into upstream" section. The collapsible sections from `Features that differ from ShadowBroker` up to `## For everything else, go upstream` are generated, and so is the Roadmap above them. Never edit them by hand.
 - The register is generated, never hand-written. The Register workflow runs on every push to `main`, twice an hour and on demand. It adds a manifest entry for every merged fork PR from GitHub facts: the PR title, the fork issues it closes through GitHub's own closing references, and the upstream PR opened from its branch. The kind is read from the closed issue's labels: `enhancement` is a feature, `bug` or `fix` is a fix, `tooling` is tooling. A PR whose issue has none of these shows as unclassified, so label the issue. PRs that only change `docs/` or `.md` files are ignored by path.
 - The workflow opens one pull request from `docs/register-generated`, and the repository's auto-merge merges it when the required checks pass. Nobody edits that branch. `tooling/bin/fork-changes --check` fails if the README is stale or a merged PR is missing from the manifest.
-- The `## Work status` section is the status table rendered from GitHub state by the same code as the status page, limited to facts GitHub knows. `docs/fork-status.json` holds the same rows, and the status page shows a row as current when the committed row equals the live one.
+- The collapsible `Work status` section is the status table rendered from GitHub state by the same code as the status page, limited to facts GitHub knows. `docs/fork-status.json` holds the same rows, and the status page shows a row as current when the committed row equals the live one.
 - A change moves to "Merged into upstream" on its own once its head commit is an ancestor of `upstream-main`. Fast-forward `upstream-main` first. When upstream squash-merged it, the commit is never an ancestor, so set `merged_upstream` to `{"commit": "<sha on upstream-main>"}` and `upstream_pr` to the upstream PR number.
 - The summary line, "This variant adds N changes, X of which are integrated upstream.", is computed. Never write it by hand.
 - "Based on upstream" is the merge base of the change with `upstream-main`, with the `frontend/package.json` version at that commit. The README rebuilds against the current `upstream-main` tip each time, so run the script after every upstream sync.
 
 ## Roadmap register
 
-- The Roadmap section of `.github/README.md` links every roadmap issue. When an issue is filed, merged or closed, update its line in the same PR or the next one. Any new roadmap issue is added to the matching group.
+- The Roadmap section of `.github/README.md` is generated by the Register workflow from GitHub's open issues and open pull requests (`tooling/status/roadmap_data.py` and `roadmap.py`). Never edit it by hand. Issues are grouped by label: `epic`, `bug`, `research`, `data-source`, `helm` or `tooling`, and everything else under features. To move an issue to another group, change its labels.
 
 ## Memory diagnostics
 
@@ -86,3 +93,15 @@ The workflow authenticates with a classic personal access token with only the `p
 - `POST /api/debug/memory/tracemalloc` with `{"action": "start"}` begins allocation tracing and `GET /api/debug/memory/tracemalloc` lists the source lines that grew since the start. Tracing roughly doubles Python memory use, so start it only on a pod with headroom and stop it afterwards.
 - The scheduler logs one `memory_profile` line every 5 minutes with the container split, the top processes and the top containers. Plot those lines in Loki to read growth rate per structure.
 - Sizes are sampled estimates (200 items per container, scaled by length), good for ranking, not for accounting.
+
+## Static datasets
+
+- Reference data that changes rarely (airports, navaids, operator codes, ports) is bundled in the backend image under `backend/data/datasets`, one JSON file per dataset, and described by `manifest.json`: source, pinned upstream commit, license, attribution, sha256 and record count. The backend loads them with `services/static_datasets.py`, which refuses a file whose hash or record count differs from the manifest. There is no runtime download and no fallback to an unpinned copy.
+- To refresh or add a dataset, add a builder to `backend/scripts/refresh_static_dataset.py`, run it with `--ref <upstream commit>`, review the diff and commit the data file with the manifest. Running it without `--ref` must reproduce the committed file. Record the license in `DATA-ATTRIBUTION.md`.
+- Data that must be live (positions, status) is not a static dataset and stays with the fetchers.
+
+## Track kinematics
+
+- `frontend/src/lib/trackKinematics.ts` is the one place for track geometry: projection by time, distance, bearing, closure rate and relative geometry. Velocity vectors, the measurement line, BRAA fields, bullseye readouts and hover call it; none of them reimplement the math.
+- Internals are SI: metres, metres per second, seconds. Latitude, longitude and bearings are degrees, bearings true. Nautical miles, knots and any other display unit are converted only at the edge with the helpers in that file.
+- A track with no finite positive speed or no finite heading has zero velocity.

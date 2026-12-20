@@ -1,6 +1,6 @@
 {
   "ignore": {
-    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191],
+    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191, 249],
     "commits": ["26a71c4", "17b3052"]
   },
   "changes": [
@@ -90,6 +90,32 @@
     {"title": "Skip the Prettier check for upstream README.md", "kind": "tooling", "pr": 251, "fork_issues": [250]},
     {"title": "Read upstream conflict and comment facts from REST for open PRs", "kind": "fix", "pr": 257, "fork_issues": [256]},
     {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]},
+    {"title": "Guard fork brand directory from upstream-bound branches", "kind": "tooling", "pr": 267, "fork_issues": [266]},
+    {"title": "Fix undercounted sizes in the memory report", "kind": "unclassified", "pr": 263, "fork_issues": []},
+    {"title": "Keep Time Machine snapshots on disk instead of in memory", "kind": "fix", "pr": 262, "fork_issues": [261]},
+    {"title": "Restructure the README: roadmap first, collapsible tables, new emblem", "kind": "unclassified", "pr": 271, "fork_issues": []},
+    {"title": "Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header", "kind": "feature", "pr": 270, "fork_issues": [264]},
+    {"title": "Use the new emblem as the fork logo", "kind": "feature", "pr": 268, "fork_issues": [265]},
+    {"title": "Report short containers that hold a lot of data", "kind": "unclassified", "pr": 275, "fork_issues": []},
+    {"title": "Shrink the route and aircraft databases and stream the route download", "kind": "fix", "pr": 274, "fork_issues": [273]},
+    {"title": "Return freed heap memory to the OS every five minutes", "kind": "unclassified", "pr": 277, "fork_issues": [276]},
+    {"title": "Add primary and secondary track selection", "kind": "feature", "pr": 285, "fork_issues": [48]},
+    {"title": "Keep vessel tracks on screen until they are genuinely stale", "kind": "unclassified", "pr": 283, "fork_issues": []},
+    {"title": "Let Near Me search from the map centre or a chosen pin", "kind": "unclassified", "pr": 281, "fork_issues": []},
+    {"title": "Stop the map repainting non-stop when tracks are on screen", "kind": "feature", "pr": 303, "fork_issues": [44]},
+    {"title": "Add NOAA magnetic declination endpoint", "kind": "unclassified", "pr": 302, "fork_issues": []},
+    {"title": "Keep primary and secondary track selection across reloads", "kind": "unclassified", "pr": 301, "fork_issues": []},
+    {"title": "Keep the Meshtastic draft editable when the lane is blocked", "kind": "unclassified", "pr": 291, "fork_issues": []},
+    {"title": "Take POTUS fleet identity from the backend, not frontend copies", "kind": "unclassified", "pr": 294, "fork_issues": []},
+    {"title": "Build the privacy core wasm in CI and Docker instead of committing it", "kind": "feature", "pr": 289, "fork_issues": [162]},
+    {"title": "Zoom to and highlight tracks that match Intel Overlay data filters", "kind": "feature", "pr": 287, "fork_issues": [168]},
+    {"title": "Add shared track-kinematics module", "kind": "feature", "pr": 290, "fork_issues": [47]},
+    {"title": "Serve intel tags as a list from the live plane-alert-db source", "kind": "unclassified", "pr": 284, "fork_issues": []},
+    {"title": "Add pinned static dataset loader with airports as reference", "kind": "feature", "pr": 282, "fork_issues": [55]},
+    {"title": "Add nautical, metric and imperial unit systems", "kind": "feature", "pr": 286, "fork_issues": [46]},
+    {"title": "Group repeated Meshtastic messages and add chat scroll controls", "kind": "unclassified", "pr": 295, "fork_issues": []},
+    {"title": "Show the Meshtastic sender popup above other panels", "kind": "unclassified", "pr": 306, "fork_issues": []},
+    {"title": "Fix secondary track ring position, label and blank-click clear", "kind": "unclassified", "pr": 307, "fork_issues": []},
     {"title": "Add SRF-Audio to the README contributors table", "kind": "fix", "pr": 249, "fork_issues": [248], "upstream_branch": "fix/contributors-table-upstream", "upstream_pr": 833}
   ]
 }

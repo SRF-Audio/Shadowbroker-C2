@@ -407,6 +407,7 @@ if _MESH_ONLY:
     route_report_router = APIRouter()
     osint_router = APIRouter()
     scm_router = APIRouter()
+    tracked_router = APIRouter()
     entity_graph_router = APIRouter()
     intel_feeds_router = APIRouter()
     analytics_router = APIRouter()
@@ -426,6 +427,7 @@ else:
     route_report_router = _load_optional_router("routers.route_report")
     osint_router = _load_optional_router("routers.osint")
     scm_router = _load_optional_router("routers.scm")
+    tracked_router = _load_optional_router("routers.tracked")
     entity_graph_router = _load_optional_router("routers.entity_graph")
     intel_feeds_router = _load_optional_router("routers.intel_feeds")
     analytics_router = _load_optional_router("routers.analytics")
@@ -3943,6 +3945,7 @@ app.include_router(road_corridors_router)
 app.include_router(route_report_router)
 app.include_router(osint_router)
 app.include_router(scm_router)
+app.include_router(tracked_router)
 app.include_router(entity_graph_router)
 app.include_router(intel_feeds_router)
 app.include_router(analytics_router)
@@ -9117,6 +9120,7 @@ _sh_token_cache: dict = {"token": None, "expiry": 0, "client_id": ""}
 # API Settings â€” key registry & management
 # ---------------------------------------------------------------------------
 from services.api_settings import get_api_keys, get_basemap_config, get_env_path_info
+from services.filter_emphasis import get_filter_emphasis_config
 from services.shodan_connector import (
     ShodanConnectorError,
     count_shodan,
@@ -9159,6 +9163,12 @@ async def api_get_keys_meta(request: Request):
 @limiter.limit("60/minute")
 async def api_basemap_config(request: Request):
     return get_basemap_config()
+
+
+@app.get("/api/filter-emphasis-config")
+@limiter.limit("60/minute")
+async def api_filter_emphasis_config(request: Request):
+    return get_filter_emphasis_config()
 
 
 @app.get("/api/tools/shodan/status", dependencies=[Depends(require_local_operator)])

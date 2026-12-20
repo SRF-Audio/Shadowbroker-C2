@@ -39,6 +39,7 @@ class Section(unittest.TestCase):
         self.assertTrue(once.endswith(f"{rs.END}\nrest\n"))
         self.assertIn("github.com/o/f/issues/5", once)
         self.assertNotIn("deployed", once)
+        self.assertIn("</details>\n\n" + rs.END, once)
 
     def test_document_matches_what_the_status_page_compares(self):
         _, document = rs.update([row()], REPOS, f"{rs.START}\n{rs.END}\n", render)

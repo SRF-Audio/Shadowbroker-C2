@@ -98,6 +98,59 @@ export function meshMessageKeys(
   });
 }
 
+export interface MeshMessageGroup<T> {
+  message: T;
+  count: number;
+  latest: number | string | undefined;
+  key: string;
+}
+
+export function mergeMeshMessages<
+  T extends { from?: string; timestamp?: number | string; text?: string },
+>(previous: T[], incoming: T[], limit = 500): T[] {
+  const known = new Set(meshMessageKeys(sortMeshMessages(previous)));
+  const sortedIncoming = sortMeshMessages(incoming);
+  const incomingKeys = meshMessageKeys(sortedIncoming);
+  const fresh = sortedIncoming.filter((_, index) => !known.has(incomingKeys[index]));
+  if (!fresh.length) return previous;
+  const merged = sortMeshMessages([...previous, ...fresh]);
+  return merged.length > limit ? merged.slice(merged.length - limit) : merged;
+}
+
+export function groupRepeatedMeshMessages<
+  T extends { from?: string; timestamp?: number | string; text?: string; kind?: string },
+>(sorted: T[]): MeshMessageGroup<T>[] {
+  const keys = meshMessageKeys(sorted);
+  const groups = new Map<string, MeshMessageGroup<T>>();
+  sorted.forEach((message, index) => {
+    const identity = `${message.from}|${message.kind ?? ''}|${message.text}`;
+    const existing = groups.get(identity);
+    if (existing) {
+      existing.count += 1;
+      existing.latest = message.timestamp;
+    } else {
+      groups.set(identity, {
+        message,
+        count: 1,
+        latest: message.timestamp,
+        key: keys[index],
+      });
+    }
+  });
+  return Array.from(groups.values());
+}
+
+export function meshDayLabel(ts: number | string | null | undefined): string {
+  const seconds = toEpochSeconds(ts);
+  if (seconds === null) return '';
+  return new Date(seconds * 1000).toLocaleDateString(undefined, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 export function meshSenderColor(sender: string | undefined): string {
   let hash = 0;
   const name = sender ?? '';
@@ -181,3 +234,12 @@ export function randomBase64(bytes: number = 64): string {
 
 // ─── Gate access header cache (module singleton) ─────────────────────────────
 
+
+export function draftInputState(
+  activeTab: string,
+  busy: boolean,
+  inputDisabled: boolean,
+): { disabled: boolean; readOnly: boolean } {
+  if (activeTab === 'meshtastic') return { disabled: false, readOnly: busy };
+  return { disabled: inputDisabled, readOnly: false };
+}

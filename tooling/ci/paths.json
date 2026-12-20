@@ -16,6 +16,9 @@
   "groups": {
     "frontend": [
       "frontend/**",
+      "privacy-core/**",
+      "desktop-shell/tauri-skeleton/scripts/build-privacy.cjs",
+      "tooling/versions.env",
       ".github/workflows/ci.yml",
       "tooling/ci/**"
     ],
@@ -43,6 +46,8 @@
     ],
     "image_frontend": [
       "frontend/**",
+      "privacy-core/**",
+      "desktop-shell/tauri-skeleton/scripts/build-privacy.cjs",
       ".github/workflows/docker-publish.yml"
     ],
     "image_backend": [

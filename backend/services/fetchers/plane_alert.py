@@ -1,15 +1,16 @@
 """Plane-Alert DB — load and enrich aircraft with tracked metadata."""
 
-import os
+import csv
+import io
 import json
 import logging
+import os
+import threading
+
+from services.network_utils import fetch_with_curl
 
 logger = logging.getLogger("services.data_fetcher")
-
-# Exact category -> color mapping for all 53 known categories.
-# O(1) dict lookup — no keyword scanning, no false positives.
 _CATEGORY_COLOR: dict[str, str] = {
-    # YELLOW — Military / Intelligence / Defense
     "USAF": "yellow",
     "Other Air Forces": "yellow",
     "Toy Soldiers": "yellow",
@@ -29,35 +30,27 @@ _CATEGORY_COLOR: dict[str, str] = {
     "UAV": "yellow",
     "Ukraine": "yellow",
     "Nuclear": "yellow",
-    # LIME — Emergency / Medical / Rescue / Fire
     "Flying Doctors": "#32cd32",
     "Aerial Firefighter": "#32cd32",
     "Coastguard": "#32cd32",
-    # BLUE — Government / Law Enforcement / Civil
     "Police Forces": "blue",
     "Governments": "blue",
     "Quango": "blue",
     "UK National Police Air Service": "blue",
     "CAP": "blue",
-    # BLACK — Privacy / PIA
     "PIA": "black",
-    # RED — Dictator / Oligarch
     "Dictator Alert": "red",
     "Da Comrade": "red",
     "Oligarch": "red",
-    # HOT PINK — High Value Assets / VIP / Celebrity
     "Head of State": "#ff1493",
     "Royal Aircraft": "#ff1493",
     "Don't you know who I am?": "#ff1493",
     "Bizjets": "#ff1493",
     "Vanity Plate": "#ff1493",
     "Football": "#ff1493",
-    # ORANGE — corporate / novelty / Joe Cool / As Seen on TV
     "As Seen on TV": "orange",
     "Joe Cool": "orange",
-    # WHITE — Climate Crisis
     "Climate Crisis": "white",
-    # PURPLE — General Tracked / Other Notable
     "Historic": "purple",
     "Jump Johnny Jump": "purple",
     "Ptolemy would be proud": "purple",
@@ -78,11 +71,22 @@ def _category_to_color(cat: str) -> str:
     return _CATEGORY_COLOR.get(cat, "purple")
 
 
+PLANE_ALERT_SOURCE = {
+    "name": "plane-alert-db (sdr-enthusiasts)",
+    "url": "https://github.com/sdr-enthusiasts/plane-alert-db",
+    "csv_url": "https://raw.githubusercontent.com/sdr-enthusiasts/plane-alert-db/main/plane-alert-db.csv",
+    "license": "ODbL 1.0",
+    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+}
+_BUNDLED_CSV = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "data",
+    "plane_alert_db.csv",
+)
+_TAG_COLUMNS = ("$Tag 1", "$#Tag 2", "$#Tag 3")
+_MIN_LIVE_ROWS = 10000
+_DB_LOCK = threading.Lock()
 _PLANE_ALERT_DB: dict = {}
-
-# ---------------------------------------------------------------------------
-# POTUS Fleet — override colors and operator names for presidential aircraft.
-# ---------------------------------------------------------------------------
 _POTUS_FLEET: dict[str, dict] = {
     "ADFDF8": {
         "color": "#ff1493",
@@ -185,49 +189,86 @@ _POTUS_FLEET: dict[str, dict] = {
 }
 
 
-def _load_plane_alert_db():
-    """Load plane_alert_db.json (exported from SQLite) into memory."""
+def _parse_plane_alert_csv(text: str) -> dict[str, dict]:
+    db: dict[str, dict] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        icao_hex = (row.get("$ICAO") or "").strip().upper()
+        if not icao_hex:
+            continue
+        category = (row.get("Category") or "").strip()
+        info = {
+            "registration": (row.get("$Registration") or "").strip(),
+            "operator": (row.get("$Operator") or "").strip(),
+            "ac_type": (row.get("$Type") or "").strip(),
+            "category": category,
+            "cmpg": (row.get("#CMPG") or "").strip(),
+            "tags": [
+                tag
+                for tag in ((row.get(col) or "").strip() for col in _TAG_COLUMNS)
+                if tag
+            ],
+            "link": (row.get("$#Link") or "").strip(),
+            "color": _category_to_color(category),
+        }
+        override = _POTUS_FLEET.get(icao_hex)
+        if override:
+            info["color"] = override["color"]
+            info["operator"] = override["operator"]
+            info["category"] = override["category"]
+            info["wiki"] = override.get("wiki", "")
+            info["potus_fleet"] = override.get("fleet", "")
+        db[icao_hex] = info
+    return db
+
+
+def _install_plane_alert_db(db: dict[str, dict]) -> None:
     global _PLANE_ALERT_DB
-    json_path = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-        "data",
-        "plane_alert_db.json",
-    )
-    if not os.path.exists(json_path):
-        logger.warning(f"Plane-Alert DB not found at {json_path}")
-        return
+    with _DB_LOCK:
+        _PLANE_ALERT_DB = db
+
+
+def _load_bundled_plane_alert_db() -> None:
     try:
-        with open(json_path, "r", encoding="utf-8") as fh:
-            raw = json.load(fh)
-        for icao_hex, info in raw.items():
-            info["color"] = _category_to_color(info.get("category", ""))
-            override = _POTUS_FLEET.get(icao_hex)
-            if override:
-                info["color"] = override["color"]
-                info["operator"] = override["operator"]
-                info["category"] = override["category"]
-                info["wiki"] = override.get("wiki", "")
-                info["potus_fleet"] = override.get("fleet", "")
-            _PLANE_ALERT_DB[icao_hex] = info
-        logger.info(f"Plane-Alert DB loaded: {len(_PLANE_ALERT_DB)} aircraft")
-    except (IOError, OSError, json.JSONDecodeError, ValueError, KeyError) as e:
-        logger.error(f"Failed to load Plane-Alert DB: {e}")
+        with open(_BUNDLED_CSV, "r", encoding="utf-8", newline="") as fh:
+            db = _parse_plane_alert_csv(fh.read())
+    except (IOError, OSError, UnicodeDecodeError, csv.Error) as e:
+        logger.error(f"Failed to load bundled Plane-Alert DB: {e}")
+        return
+    _install_plane_alert_db(db)
+    logger.info(f"Plane-Alert DB loaded from bundled snapshot: {len(db)} aircraft")
 
 
-_load_plane_alert_db()
+def refresh_plane_alert_db() -> int:
+    """Replace the in-memory database with the live community CSV.
+
+    A failed or implausibly small download leaves the current database untouched.
+    """
+    response = fetch_with_curl(PLANE_ALERT_SOURCE["csv_url"], timeout=60)
+    if response.status_code != 200:
+        raise RuntimeError(f"Plane-Alert CSV returned HTTP {response.status_code}")
+    db = _parse_plane_alert_csv(response.text)
+    if len(db) < _MIN_LIVE_ROWS:
+        raise RuntimeError(f"Plane-Alert CSV has only {len(db)} rows")
+    _install_plane_alert_db(db)
+    logger.info(f"Plane-Alert DB refreshed from source: {len(db)} aircraft")
+    return len(db)
+
+
+_load_bundled_plane_alert_db()
 
 
 def enrich_with_plane_alert(flight: dict) -> dict:
     """If flight's icao24 is in the Plane-Alert DB, add alert metadata."""
     icao = flight.get("icao24", "").strip().upper()
-    if icao and icao in _PLANE_ALERT_DB:
-        info = _PLANE_ALERT_DB[icao]
+    info = _PLANE_ALERT_DB.get(icao) if icao else None
+    if info:
         flight["alert_category"] = info["category"]
         flight["alert_color"] = info["color"]
         flight["alert_operator"] = info["operator"]
         flight["alert_type"] = info["ac_type"]
-        flight["alert_tags"] = info["tags"]
+        flight["alert_tags"] = list(info["tags"])
         flight["alert_link"] = info["link"]
+        flight["alert_military"] = info["cmpg"] == "Mil"
         if info.get("wiki"):
             flight["alert_wiki"] = info["wiki"]
         if info.get("potus_fleet"):
@@ -268,6 +309,20 @@ def _load_tracked_names():
 
 
 _load_tracked_names()
+
+
+def tracked_catalog() -> dict:
+    """Filter vocabulary for tracked aircraft, derived from the loaded databases."""
+    categories = {info["category"] for info in _TRACKED_NAMES_DB.values()}
+    names = {info["name"] for info in _TRACKED_NAMES_DB.values()}
+    return {
+        "categories": sorted(categories),
+        "operators": sorted(names),
+        "source": {
+            key: PLANE_ALERT_SOURCE[key]
+            for key in ("name", "url", "license", "license_url")
+        },
+    }
 
 
 def enrich_with_tracked_names(flight: dict) -> dict:

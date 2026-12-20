@@ -11,9 +11,11 @@ import gc
 import itertools
 import logging
 import os
+import re
 import sys
 import threading
 import tracemalloc
+import types
 from array import array
 from collections import Counter, deque
 from collections.abc import Mapping, Sequence, Set
@@ -24,18 +26,35 @@ logger = logging.getLogger(__name__)
 
 _BYTES_PER_MB = 1024 * 1024
 _SAMPLE = 200
+_LEAF_TYPES = (
+    type,
+    types.ModuleType,
+    types.FunctionType,
+    types.MethodType,
+    types.BuiltinFunctionType,
+)
+_SAMPLE_OBJECT_BUDGET = 500_000
+_MIN_REPORTED_BYTES = _BYTES_PER_MB
+_PERIODIC_OBJECT_BUDGET = 20_000
+_GC_LOG_EVERY = 6
 _APP_ROOT = str(Path(__file__).resolve().parents[1])
 _CGROUP_V2 = Path("/sys/fs/cgroup")
 _CGROUP_V1 = Path("/sys/fs/cgroup/memory")
 _tracemalloc_baseline: tracemalloc.Snapshot | None = None
 _tracemalloc_lock = threading.Lock()
+_gc_walk_lock = threading.Lock()
+_log_calls = 0
 
 
 def _mb(value: float) -> float:
     return round(value / _BYTES_PER_MB, 1)
 
 
-def deep_size(root: Any, limit: int = 2_000_000) -> int:
+def deep_size(root: Any, limit: int = 20_000_000) -> int:
+    return _measure(root, limit)[0]
+
+
+def _measure(root: Any, limit: int) -> tuple[int, int]:
     seen: set[int] = set()
     stack = [root]
     total = 0
@@ -54,9 +73,9 @@ def deep_size(root: Any, limit: int = 2_000_000) -> int:
                 stack.append(value)
         elif isinstance(obj, (list, tuple, set, frozenset, deque)):
             stack.extend(list(obj))
-        elif hasattr(obj, "__dict__") and not isinstance(obj, type):
+        elif hasattr(obj, "__dict__") and not isinstance(obj, _LEAF_TYPES):
             stack.append(obj.__dict__)
-    return total
+    return total, visited
 
 
 def _is_container(value: Any) -> bool:
@@ -67,11 +86,11 @@ def _is_container(value: Any) -> bool:
 
 def _sample(value: Any) -> list[Any]:
     if isinstance(value, Mapping):
-        return list(itertools.islice(list(value.items()), _SAMPLE))
-    return list(itertools.islice(list(value), _SAMPLE))
+        return list(itertools.islice(value.items(), _SAMPLE))
+    return list(itertools.islice(value, _SAMPLE))
 
 
-def estimate_size(value: Any) -> tuple[int, int]:
+def estimate_size(value: Any, budget: int = _SAMPLE_OBJECT_BUDGET) -> tuple[int, int]:
     try:
         count = len(value)
     except TypeError:
@@ -91,8 +110,17 @@ def estimate_size(value: Any) -> tuple[int, int]:
         return count, shallow
     if not sample:
         return count, shallow
-    per_item = deep_size(sample) / len(sample)
-    return count, int(shallow + per_item * count)
+    measured = 0
+    total = 0
+    spent = 0
+    for item in sample:
+        size, visited = _measure(item, max(budget * 4, 100_000))
+        total += size
+        spent += visited
+        measured += 1
+        if spent >= budget:
+            break
+    return count, int(shallow + (total / measured) * count)
 
 
 def _first_party_instance(value: Any) -> bool:
@@ -102,34 +130,47 @@ def _first_party_instance(value: Any) -> bool:
 
 
 def _scan_namespace(
-    prefix: str, namespace: Mapping[str, Any], min_len: int, rows: list[dict], nested: bool = False
+    prefix: str,
+    namespace: Mapping[str, Any],
+    min_len: int,
+    rows: list[dict],
+    budget: int,
+    seen: set[int],
+    nested: bool = False,
 ) -> None:
     for name, value in list(namespace.items()):
         if name.startswith("__"):
             continue
+        if id(value) in seen:
+            continue
         if _is_container(value):
+            seen.add(id(value))
             try:
-                count, size = estimate_size(value)
+                count, size = estimate_size(value, budget)
             except Exception:
                 continue
-            if count >= min_len:
+            if count >= min_len or size >= _MIN_REPORTED_BYTES:
                 rows.append({"name": f"{prefix}.{name}", "type": type(value).__name__, "len": count, "est_mb": _mb(size)})
         elif not nested and _first_party_instance(value):
-            _scan_namespace(f"{prefix}.{name}", vars(value), min_len, rows, nested=True)
+            seen.add(id(value))
+            _scan_namespace(f"{prefix}.{name}", vars(value), min_len, rows, budget, seen, nested=True)
 
 
-def module_containers(min_len: int = 500, top: int = 30) -> list[dict]:
+def module_containers(
+    min_len: int = 500, top: int = 30, budget: int = _SAMPLE_OBJECT_BUDGET
+) -> list[dict]:
     rows: list[dict] = []
-    for module_name, module in list(sys.modules.items()):
+    seen: set[int] = set()
+    for module_name, module in sorted(sys.modules.items()):
         path = getattr(module, "__file__", "") or ""
         if module is None or not path.startswith(_APP_ROOT):
             continue
-        _scan_namespace(module_name, vars(module), min_len, rows)
+        _scan_namespace(module_name, vars(module), min_len, rows, budget, seen)
     rows.sort(key=lambda row: row["est_mb"], reverse=True)
     return rows[:top]
 
 
-def layer_sizes() -> list[dict]:
+def layer_sizes(budget: int = _SAMPLE_OBJECT_BUDGET) -> list[dict]:
     from services.fetchers._store import _data_lock, latest_data
 
     with _data_lock:
@@ -138,7 +179,7 @@ def layer_sizes() -> list[dict]:
     for key, value in items:
         if not _is_container(value):
             continue
-        count, size = estimate_size(value)
+        count, size = estimate_size(value, budget)
         rows.append({"layer": key, "len": count, "est_mb": _mb(size)})
     rows.sort(key=lambda row: row["est_mb"], reverse=True)
     return rows
@@ -215,6 +256,45 @@ def gc_type_counts(top: int = 25) -> list[dict]:
     ]
 
 
+_PYMALLOC_KEYS = (
+    "arenas allocated current",
+    "bytes in allocated blocks",
+    "bytes in available blocks",
+    "unused pools",
+    "bytes lost to pool headers",
+    "bytes lost to quantization",
+    "bytes lost to arena alignment",
+)
+
+
+def pymalloc_stats() -> dict[str, float]:
+    read_fd, write_fd = os.pipe()
+    saved = os.dup(2)
+    try:
+        os.dup2(write_fd, 2)
+        try:
+            sys._debugmallocstats()
+        finally:
+            os.dup2(saved, 2)
+    finally:
+        os.close(saved)
+        os.close(write_fd)
+    with os.fdopen(read_fd, "r", errors="replace") as handle:
+        text = handle.read()
+    stats: dict[str, float] = {}
+    for line in text.splitlines():
+        match = re.match(r"^\s*(?:# )?(.*?)\s*=\s*([\d,]+)\s*$", line)
+        if not match:
+            continue
+        label = re.sub(r"^\d+\s+", "", match.group(1))
+        value = int(match.group(2).replace(",", ""))
+        for key in _PYMALLOC_KEYS:
+            if key in label:
+                stats[key] = _mb(value) if key != "arenas allocated current" else value
+    stats["allocated_blocks"] = sys.getallocatedblocks()
+    return stats
+
+
 def trim_heap() -> dict[str, float]:
     before = _status_fields(str(os.getpid())).get("VmRSS", 0)
     try:
@@ -225,7 +305,9 @@ def trim_heap() -> dict[str, float]:
     return {"rss_before_mb": _mb(before * 1024), "rss_after_mb": _mb(after * 1024)}
 
 
-def memory_report(*, include_gc: bool = False, trim: bool = False, top: int = 30) -> dict[str, Any]:
+def memory_report(
+    *, include_gc: bool = False, trim: bool = False, heap: bool = False, top: int = 30
+) -> dict[str, Any]:
     report: dict[str, Any] = {
         "cgroup": cgroup_memory(),
         "processes": process_table(),
@@ -235,6 +317,8 @@ def memory_report(*, include_gc: bool = False, trim: bool = False, top: int = 30
     }
     if include_gc:
         report["gc_types"] = gc_type_counts(top)
+    if heap:
+        report["python_heap"] = pymalloc_stats()
     if trim:
         report["trim"] = trim_heap()
     return report
@@ -280,14 +364,30 @@ def tracemalloc_report(top: int = 30) -> dict[str, Any]:
     return {"active": True, "traced_mb": _mb(traced), "peak_mb": _mb(peak), "growth": growth, "largest": largest}
 
 
+def _log_gc_walk() -> None:
+    if not _gc_walk_lock.acquire(blocking=False):
+        return
+    try:
+        logger.info("memory_profile_gc types=%s", gc_type_counts(12))
+    finally:
+        _gc_walk_lock.release()
+
+
 def log_memory_summary() -> None:
-    cgroup = cgroup_memory()
-    processes = [
-        {"pid": row["pid"], "command": row["command"][:40], "rss_mb": row["rss_mb"]}
-        for row in process_table()[:5]
-    ]
-    containers = [
-        {"name": row["name"], "len": row["len"], "est_mb": row["est_mb"]}
-        for row in module_containers(top=5)
-    ]
-    logger.info("memory_profile cgroup=%s processes=%s containers=%s", cgroup, processes, containers)
+    global _log_calls
+    _log_calls += 1
+    summary = {
+        "cgroup": cgroup_memory(),
+        "processes": [
+            {"pid": row["pid"], "command": row["command"][:40], "rss_mb": row["rss_mb"]}
+            for row in process_table()[:4]
+        ],
+        "layers": layer_sizes(_PERIODIC_OBJECT_BUDGET)[:8],
+        "containers": module_containers(top=8, budget=_PERIODIC_OBJECT_BUDGET),
+        "gc_counts": gc.get_count(),
+        "allocated_blocks": sys.getallocatedblocks(),
+        "threads": threading.active_count(),
+    }
+    logger.info("memory_profile %s", summary)
+    if _log_calls % _GC_LOG_EVERY == 1:
+        threading.Thread(target=_log_gc_walk, daemon=True, name="memory-profile-gc").start()

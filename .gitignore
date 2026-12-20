@@ -91,10 +91,12 @@ backend/data/*
 !backend/data/datacenters_geocoded.json
 !backend/data/military_bases.json
 !backend/data/plan_ccg_vessels.json
-!backend/data/plane_alert_db.json
+!backend/data/plane_alert_db.csv
+!backend/data/plane_alert_db.NOTICE.md
 !backend/data/power_plants.json
 !backend/data/tracked_names.json
 !backend/data/yacht_alert_db.json
+!backend/data/datasets
 # Issue #206: bundled KiwiSDR receiver directory used as last-resort
 # fallback when rx.linkfanel.net (HTTP-only upstream) is unreachable
 # or returns content that fails our integrity validation.
@@ -317,3 +319,5 @@ backend/tests/test_carrier_tracker_region_centers.py
 
 /tooling/e2e/evidence/
 /tooling/e2e/node_modules/
+
+/frontend/src/mesh/privacyCoreWasm/
