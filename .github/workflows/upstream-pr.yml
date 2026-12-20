@@ -23,7 +23,8 @@ concurrency:
 jobs:
   open:
     if: inputs.verified_live
-    runs-on: ubuntu-24.04
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     environment: upstream
     permissions:
       contents: read
@@ -37,6 +38,12 @@ jobs:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.UPSTREAM_PR_TOKEN }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: gh jq
       - name: Resolve the merged fork PR and name the clean upstream branch
         env:
           GH_TOKEN: ${{ github.token }}

@@ -39,7 +39,8 @@ concurrency:
 jobs:
   changes:
     name: Detect changed paths
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     outputs:
       frontend: ${{ steps.paths.outputs.frontend }}
       backend: ${{ steps.paths.outputs.backend }}
@@ -48,6 +49,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
       - id: paths
         env:
           BEFORE: ${{ github.event.before }}
@@ -55,7 +59,8 @@ jobs:
 
   secret-scan:
     name: Secret Scan
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Run secret scan
@@ -65,7 +70,8 @@ jobs:
     name: Frontend Tests & Build
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -77,14 +83,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: rust wasm_bindgen
       - name: Build the privacy core wasm
-        run: |
-          . ../tooling/versions.env
-          rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
-          rustup default "$RUST_VERSION"
-          wasm_bindgen_version="$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/[^0-9.]/, "", $3); print $3 }' ../privacy-core/Cargo.lock)"
-          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
-          npm run build:privacy-core-wasm
+        run: npm run build:privacy-core-wasm
       - name: Check React runtime versions match
         run: >-
           node -e "const react = require('react/package.json').version;
@@ -107,13 +110,13 @@ jobs:
     name: Backend Lint & Test
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+      - uses: ./.github/actions/toolchain
         with:
-          enable-cache: true
+          tools: uv
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
