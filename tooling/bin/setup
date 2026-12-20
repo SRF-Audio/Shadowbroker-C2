@@ -30,12 +30,12 @@ install_uv() {
 }
 
 install_node() {
-  fetch "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" \
-    "$NODE_SHA256_LINUX_X64" "$tmp/node.txz"
+  fetch "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.gz" \
+    "$NODE_SHA256_LINUX_X64" "$tmp/node.tgz"
   local node_home="${TOOLCHAIN_NODE_HOME:-$(dirname "$bin")/node-${NODE_VERSION}}"
   rm -rf "$node_home"
   mkdir -p "$node_home"
-  tar -xJf "$tmp/node.txz" -C "$node_home" --strip-components=1
+  tar -xzf "$tmp/node.tgz" -C "$node_home" --strip-components=1
   ln -sf "$node_home/bin/node" "$bin/node"
   ln -sf "$node_home/bin/npm" "$bin/npm"
   ln -sf "$node_home/bin/npx" "$bin/npx"
