@@ -113,6 +113,8 @@
     {"title": "Serve intel tags as a list from the live plane-alert-db source", "kind": "unclassified", "pr": 284, "fork_issues": []},
     {"title": "Add pinned static dataset loader with airports as reference", "kind": "feature", "pr": 282, "fork_issues": [55]},
     {"title": "Add nautical, metric and imperial unit systems", "kind": "feature", "pr": 286, "fork_issues": [46]},
-    {"title": "Group repeated Meshtastic messages and add chat scroll controls", "kind": "unclassified", "pr": 295, "fork_issues": []}
+    {"title": "Group repeated Meshtastic messages and add chat scroll controls", "kind": "unclassified", "pr": 295, "fork_issues": []},
+    {"title": "Show the Meshtastic sender popup above other panels", "kind": "unclassified", "pr": 306, "fork_issues": []},
+    {"title": "Fix secondary track ring position, label and blank-click clear", "kind": "unclassified", "pr": 307, "fork_issues": []}
   ]
 }

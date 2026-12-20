@@ -28,8 +28,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#306](https://github.com/SRF-Audio/ShadowBroker-C2/pull/306) Show the Meshtastic sender popup above other panels (ready for review)
-- [#307](https://github.com/SRF-Audio/ShadowBroker-C2/pull/307) Fix secondary track ring position, label and blank-click clear (ready for review)
 - [#308](https://github.com/SRF-Audio/ShadowBroker-C2/pull/308) Load unscoped live data while a data filter is set (ready for review)
 
 ### Epics
@@ -216,7 +214,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 110 changes, 7 of which are integrated upstream.
+This variant adds 112 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -342,6 +340,8 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Take POTUS fleet identity from the backend, not frontend copies | [#294](https://github.com/SRF-Audio/ShadowBroker-C2/pull/294) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/3f4ca05eba5a99f03d8f24eb5663008e4a42adb0...d9fdf0afe75686353b6ede1a6c23cd1211e8bcf1) | Fork only |
 | Serve intel tags as a list from the live plane-alert-db source | [#284](https://github.com/SRF-Audio/ShadowBroker-C2/pull/284) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6a286750f86e971ff1d06fe108ce882813995aa9...b3ac5b5f6c24c2aacb7bec57be4233d9a524de26) | Fork only |
 | Group repeated Meshtastic messages and add chat scroll controls | [#295](https://github.com/SRF-Audio/ShadowBroker-C2/pull/295) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6a286750f86e971ff1d06fe108ce882813995aa9...d68645d8efce1b64030e6b829bb942993f4f9409) | Fork only |
+| Show the Meshtastic sender popup above other panels | [#306](https://github.com/SRF-Audio/ShadowBroker-C2/pull/306) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...5fe71ac43c0d563d705c48d0a09935fa471df6b0) | Fork only |
+| Fix secondary track ring position, label and blank-click clear | [#307](https://github.com/SRF-Audio/ShadowBroker-C2/pull/307) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...9d5bd7e47fa764402e6c8e0e49f1618bae731fc9) | Fork only |
 
 </details>
 
