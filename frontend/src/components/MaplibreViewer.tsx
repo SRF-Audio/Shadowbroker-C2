@@ -435,6 +435,7 @@ const MaplibreViewer = ({
   selectedEntity,
   secondaryEntity,
   onSecondaryEntityClick,
+  onSecondaryClear,
   onSwapSelection,
   onMouseCoords,
   onRightClick,
@@ -1696,9 +1697,12 @@ const MaplibreViewer = ({
   );
 
   const getSelectedEntityLiveCoords = useCallback(
-    (entity: ReturnType<typeof findSelectedEntity>): [number, number] | null => {
+    (
+      entity: ReturnType<typeof findSelectedEntity>,
+      type: string | undefined = selectedEntity?.type,
+    ): [number, number] | null => {
       if (!entity || entity.lat == null || entity.lng == null) return null;
-      switch (selectedEntity?.type) {
+      switch (type) {
         case 'ship':
           return interpShip(entity);
         case 'flight':
@@ -2128,13 +2132,23 @@ const MaplibreViewer = ({
     return pickNearestFeature(features, point, (lngLat) => map.project(lngLat))?.feature ?? null;
   }, []);
 
+  const secondaryTrack = useMemo(
+    () => findSelectedEntity(secondaryEntity ?? null, data),
+    [secondaryEntity, data],
+  );
+
   const secondaryPosition = useMemo<[number, number] | null>(() => {
     void interpTick;
-    const entity = findSelectedEntity(secondaryEntity ?? null, data);
-    return entity && entity.lat != null && entity.lng != null ? [entity.lng, entity.lat] : null;
-  }, [secondaryEntity, data, interpTick]);
+    return getSelectedEntityLiveCoords(secondaryTrack, secondaryEntity?.type);
+  }, [secondaryTrack, secondaryEntity?.type, getSelectedEntityLiveCoords, interpTick]);
 
-  const secondaryLabel = secondaryEntity ? String(secondaryEntity.name || secondaryEntity.id) : '';
+  const secondaryLabel = secondaryEntity
+    ? String(
+        (secondaryTrack && 'callsign' in secondaryTrack && secondaryTrack.callsign) ||
+          secondaryEntity.name ||
+          secondaryEntity.id,
+      )
+    : '';
 
   const pickSecondary = (e: {
     point: { x: number; y: number };
@@ -2147,6 +2161,7 @@ const MaplibreViewer = ({
     const feature = candidates.find((f) => f.layer?.id !== 'sar-aois-fill');
     const entity = entityFromFeature(feature);
     if (entity) onSecondaryEntityClick?.(entity);
+    else if (isBlankMapClick(candidates)) onSecondaryClear?.();
   };
 
   const pickAllAt = useCallback((point: { x: number; y: number }) => {
