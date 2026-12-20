@@ -8,7 +8,6 @@ code; nothing here matches by pattern.
 from __future__ import annotations
 
 import logging
-import re
 import threading
 import time
 from typing import Any
@@ -25,10 +24,8 @@ AIRCRAFT_TYPES_URL = (
 _REFRESH_INTERVAL_S = 24 * 3600
 _DOWNLOAD_TIMEOUT_S = 60
 _ENGINE_CLASS_HELICOPTER_PREFIX = "H"
-_TRAILING_VARIANT = re.compile(r"\s*\([^)]*\)\s*$")
 _lock = threading.RLock()
 _types_by_code: dict[str, tuple[str, str, str]] = {}
-_wiki_title_by_code: dict[str, str] = {}
 _last_refresh = 0.0
 
 
@@ -101,25 +98,6 @@ def lookup_type(type_code: str) -> dict[str, str] | None:
         "wake_category": wake,
         "is_helicopter": engine_class.startswith(_ENGINE_CLASS_HELICOPTER_PREFIX),
     }
-
-
-def resolve_wiki_title(type_code: str) -> str | None:
-    """Wikipedia article title for a type code, searched once and remembered."""
-    record = lookup_type(type_code)
-    if not record:
-        return None
-    key = record["type_code"]
-    with _lock:
-        if key in _wiki_title_by_code:
-            return _wiki_title_by_code[key] or None
-    from services.region_dossier import search_wikipedia_title
-
-    query = _TRAILING_VARIANT.sub("", record["type_name"])
-    title = search_wikipedia_title(query)
-    if title is not None:
-        with _lock:
-            _wiki_title_by_code[key] = title
-    return title
 
 
 _FEED_MILITARY_BIT = 1

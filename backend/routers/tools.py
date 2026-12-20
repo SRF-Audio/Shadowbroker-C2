@@ -113,16 +113,16 @@ def api_wikipedia_summary(
     return summary
 
 
-@router.get("/api/aircraft-types/{type_code}")
+@router.get("/api/aircraft-photos/{icao24}")
 @limiter.limit("120/minute")
-def api_aircraft_type(request: Request, type_code: str = Path(..., min_length=1, max_length=8)):
-    """Resolved name and Wikipedia article for an exact ICAO type code."""
-    from services.fetchers.aircraft_types import lookup_type, resolve_wiki_title
+def api_aircraft_photo(request: Request, icao24: str = Path(..., min_length=6, max_length=6)):
+    """Photo of the exact airframe with this ICAO24 hex, with credit."""
+    from services.aircraft_photos import lookup_photo
 
-    record = lookup_type(type_code)
-    if record is None:
+    photo = lookup_photo(icao24)
+    if photo is None:
         return JSONResponse(status_code=404, content={"detail": "not_found"})
-    return {**record, "wiki_title": resolve_wiki_title(type_code)}
+    return photo
 
 
 class WikidataSparqlRequest(BaseModel):

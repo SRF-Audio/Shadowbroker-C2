@@ -7,7 +7,6 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { usePredictionMarketsOptIn } from '@/hooks/usePredictionMarketsOptIn';
 import React, { useEffect, useRef, useCallback } from 'react';
 import WikiImage from '@/components/WikiImage';
-import { fetchWikipediaSummary } from '@/lib/wikimediaClient';
 import type { SelectedEntity, RegionDossier, FimiData, FlightBase } from "@/types/dashboard";
 import { useDataKeys } from '@/hooks/useDataStore';
 import { useTrackedCatalog } from '@/hooks/useTrackedCatalog';
@@ -17,8 +16,7 @@ import DatalinkMessagesBlock from '@/components/DatalinkMessagesBlock';
 import { lookupShodanHost } from '@/lib/shodanClient';
 import { newsTitleAction } from '@/lib/newsArticles';
 import type { ShodanHost } from '@/types/shodan';
-import ExternalImage from '@/components/ExternalImage';
-import { useAircraftType } from '@/hooks/useAircraftType';
+import AircraftPhoto from '@/components/AircraftPhoto';
 
 // Format time from pubish string "Tue, 24 Feb 2026 15:30:00 GMT" to "15:30"
 function formatTime(pubDate: string) {
@@ -29,39 +27,6 @@ function formatTime(pubDate: string) {
         return "00:00";
     }
 }
-
-// Issue #220 (tg12): the previous implementation kept its own
-// module-local Wikipedia thumbnail cache and issued anonymous fetches
-// without `Api-User-Agent`. We now delegate to lib/wikimediaClient,
-// which sends the policy-compliant header and shares one cache with
-// WikiImage and useRegionDossier.
-function useAircraftImage(wikiTitle: string | null): { imgUrl: string | null; wikiUrl: string | null; loading: boolean } {
-    const [imgUrl, setImgUrl] = useState<string | null>(null);
-    const [loading, setLoading] = useState(false);
-    const wikiUrl = wikiTitle ? `https://en.wikipedia.org/wiki/${wikiTitle.replace(/ /g, '_')}` : null;
-
-    useEffect(() => {
-        let cancelled = false;
-        if (!wikiTitle) {
-            setImgUrl(null);
-            setLoading(false);
-            return;
-        }
-        setLoading(true);
-        fetchWikipediaSummary(wikiTitle).then((summary) => {
-            if (cancelled) return;
-            setImgUrl(summary?.thumbnail || null);
-            setLoading(false);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [wikiTitle]);
-
-    if (!wikiTitle) return { imgUrl: null, wikiUrl: null, loading: false };
-    return { imgUrl, wikiUrl, loading };
-}
-
 
 // Vessel type → Wikipedia article for generic ships (carriers have their own wiki field)
 const VESSEL_TYPE_WIKI: Record<string, string> = {
@@ -199,27 +164,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
         const titleLower = title.toLowerCase();
         return fimiKeywords.some(kw => titleLower.includes(kw));
     }, [fimiKeywords]);
-
-    // Determine the selected flight's model for Wikipedia thumbnail lookup
-    // (must call hook unconditionally — React rules of hooks)
-    const selectedFlightTypeCode = (() => {
-        if (!selectedEntity) return undefined;
-        const { type, id } = selectedEntity;
-        const findByIdOrIndex = (flights?: Array<{ icao24?: string; type_code?: string }>) => {
-            if (!flights) return null;
-            if (typeof id === 'number') return flights[id] || null;
-            return flights.find((flight) => flight.icao24 === id) || null;
-        };
-        let flight: { type_code?: string } | null = null;
-        if (type === 'flight') flight = findByIdOrIndex(data?.commercial_flights);
-        else if (type === 'private_flight') flight = findByIdOrIndex(data?.private_flights);
-        else if (type === 'private_jet') flight = findByIdOrIndex(data?.private_jets);
-        else if (type === 'military_flight') flight = findByIdOrIndex(data?.military_flights);
-        else if (type === 'tracked_flight') flight = findByIdOrIndex(data?.tracked_flights);
-        return flight?.type_code;
-    })();
-    const selectedAircraftType = useAircraftType(selectedFlightTypeCode);
-    const { imgUrl: aircraftImgUrl, wikiUrl: aircraftWikiUrl, loading: aircraftImgLoading } = useAircraftImage(selectedAircraftType.wikiTitle);
 
     const selectedTrailId = selectedEntity?.id;
     const selectedTrailType = selectedEntity?.type;
@@ -637,13 +581,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         {(() => {
                             const isMilitary = flight.alert_military === true;
 
-                            // Resolve aircraft model wiki info (for link or image depending on context)
-                            let acWikiTitle = selectedAircraftType.wikiTitle || undefined;
-                            if (!acWikiTitle && flight.alert_type && flight.alert_type !== "UNKNOWN") {
-                                acWikiTitle = flight.alert_type;
-                            }
-                            const acModelWikiUrl = acWikiTitle ? `https://en.wikipedia.org/wiki/${acWikiTitle.replace(/ /g, '_')}` : null;
-
                             // Resolve operator wiki info
                             const operatorSlug = flight.alert_wiki || (flight.alert_operator && flight.alert_operator !== "UNKNOWN"
                                 ? flight.alert_operator.replace(/\s*\(.*?\)\s*/g, '').trim().replace(/ /g, '_')
@@ -653,17 +590,13 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             const accentClass = ac === 'pink' ? 'hover:border-pink-500/50' : ac === 'red' ? 'hover:border-red-500/50' : 'hover:border-cyan-500/50';
 
                             if (isMilitary) {
-                                // MILITARY: aircraft model photo as primary image, operator as text link above
-                                return acModelWikiUrl ? (
-                                    <div className="border-b border-[var(--border-primary)] pb-2">
-                                        <WikiImage
-                                            wikiUrl={acModelWikiUrl}
-                                            label={acWikiTitle || flight.model}
-                                            maxH="max-h-36"
-                                            accent={accentClass}
-                                        />
-                                    </div>
-                                ) : null;
+                                return (
+                                    <AircraftPhoto
+                                        icao24={flight.icao24}
+                                        label={flight.type_name || flight.model}
+                                        accent={accentClass}
+                                    />
+                                );
                             }
 
                             // NON-MILITARY (tracked jets, celebs, companies, airlines):
@@ -681,14 +614,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                             />
                                         </div>
                                     )}
-                                    {acModelWikiUrl && (
-                                        <div className="border-b border-[var(--border-primary)] pb-1">
-                                            <a href={acModelWikiUrl} target="_blank" rel="noopener noreferrer"
-                                                className="text-[10px] text-cyan-400 hover:text-cyan-300 underline inline-block">
-                                                📖 {acWikiTitle || flight.alert_type || flight.model} — Wikipedia →
-                                            </a>
-                                        </div>
-                                    )}
                                 </>
                             );
                         })()}
@@ -700,16 +625,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT</span>
                             {(() => {
                                 const acLabel = flight.alert_type || flight.model || "UNKNOWN";
-                                const acLink = selectedAircraftType.wikiTitle || undefined;
-                                const acHref = acLink ? `https://en.wikipedia.org/wiki/${acLink.replace(/ /g, '_')}` : null;
-                                return acHref ? (
-                                    <a href={acHref} target="_blank" rel="noreferrer"
-                                        className="text-xs font-bold text-cyan-400 hover:text-cyan-300 underline transition-opacity">
-                                        {acLabel}
-                                    </a>
-                                ) : (
-                                    <span className="text-[var(--text-primary)] text-xs font-bold">{acLabel}</span>
-                                );
+                                return <span className="text-[var(--text-primary)] text-xs font-bold">{acLabel}</span>;
                             })()}
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
@@ -814,11 +730,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
             const callsign = flight.callsign || "UNKNOWN";
             let airline = "UNKNOWN";
             const isPrivateFlight = selectedEntity.type === 'private_flight' || selectedEntity.type === 'private_jet';
-            const aircraftWikiTitle = selectedAircraftType.wikiTitle;
-            const aircraftModelWikiUrl = aircraftWikiTitle
-                ? `https://en.wikipedia.org/wiki/${aircraftWikiTitle.replace(/ /g, '_')}`
-                : null;
-            const showModelWiki = isPrivateFlight || selectedEntity.type === 'military_flight';
 
             if (selectedEntity.type === 'military_flight') {
                 const mil = flight as import('@/types/dashboard').MilitaryFlight;
@@ -862,97 +773,15 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT MODEL</span>
-                            {showModelWiki && aircraftModelWikiUrl ? (
-                                <a
-                                    href={aircraftModelWikiUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-xs font-bold text-cyan-400 hover:text-cyan-300 underline"
-                                >
-                                    {aircraftWikiTitle || flight.model}
-                                </a>
-                            ) : (
-                                <span className="text-[var(--text-primary)] text-xs font-bold">{flight.model || "UNKNOWN"}</span>
-                            )}
+                            <span className="text-[var(--text-primary)] text-xs font-bold">{flight.type_name || flight.model || "UNKNOWN"}</span>
                         </div>
-                        {/* Military: Aircraft model Wikipedia image (gold accent) */}
-                        {selectedEntity.type === 'military_flight' && (() => {
-                            const milWikiTitle = selectedAircraftType.wikiTitle;
-                            const milModelUrl = milWikiTitle ? `https://en.wikipedia.org/wiki/${milWikiTitle.replace(/ /g, '_')}` : null;
-                            if (milModelUrl) {
-                                return (
-                                    <div className="border-b border-[var(--border-primary)] pb-3">
-                                        <WikiImage
-                                            wikiUrl={milModelUrl}
-                                            label={milWikiTitle || flight.model}
-                                            maxH="max-h-36"
-                                            accent="hover:border-amber-400/60"
-                                        />
-                                    </div>
-                                );
-                            }
-                            // Fall back to cached thumbnail if available
-                            if (aircraftImgUrl || aircraftImgLoading) {
-                                return (
-                                    <div className="border-b border-[var(--border-primary)] pb-3">
-                                        {aircraftImgLoading && (
-                                            <div className="w-full h-24 bg-[var(--bg-tertiary)]/60" />
-                                        )}
-                                        {aircraftImgUrl && (
-                                            <a href={aircraftWikiUrl || '#'} target="_blank" rel="noopener noreferrer" className="block">
-                                                <ExternalImage
-                                                    src={aircraftImgUrl}
-                                                    alt={selectedAircraftType.typeName || flight.model}
-                                                    className="w-full h-auto max-h-32 object-cover border border-amber-500/30 hover:border-amber-400/60 transition-colors"
-                                                    style={{ imageRendering: 'auto' }}
-                                                />
-                                            </a>
-                                        )}
-                                        {aircraftWikiUrl && (
-                                            <a href={aircraftWikiUrl} target="_blank" rel="noopener noreferrer"
-                                                className="text-[10px] text-amber-400 hover:text-amber-300 underline mt-1 inline-block">
-                                                📖 {selectedAircraftType.typeName || flight.model} — Wikipedia →
-                                            </a>
-                                        )}
-                                    </div>
-                                );
-                            }
-                            return null;
-                        })()}
-                        {/* Private/GA: aircraft model Wikipedia image as the primary visual */}
-                        {isPrivateFlight && aircraftModelWikiUrl && (
-                            <div className="border-b border-[var(--border-primary)] pb-3">
-                                <WikiImage
-                                    wikiUrl={aircraftModelWikiUrl}
-                                    label={aircraftWikiTitle || flight.model}
-                                    maxH="max-h-36"
-                                    accent="hover:border-purple-400/60"
-                                />
-                            </div>
-                        )}
-                        {/* Non-military: Aircraft model photo (secondary, below airline image) */}
-                        {!isPrivateFlight && selectedEntity.type !== 'military_flight' && selectedEntity.type !== 'flight' && (aircraftImgUrl || aircraftImgLoading || aircraftWikiUrl) && (
-                            <div className="border-b border-[var(--border-primary)] pb-3">
-                                {aircraftImgLoading && (
-                                    <div className="w-full h-24 bg-[var(--bg-tertiary)]/60" />
-                                )}
-                                {aircraftImgUrl && (
-                                    <a href={aircraftWikiUrl || '#'} target="_blank" rel="noopener noreferrer" className="block">
-                                        <ExternalImage
-                                            src={aircraftImgUrl}
-                                            alt={selectedAircraftType.typeName || flight.model}
-                                            className="w-full h-auto max-h-32 object-cover border border-[var(--border-primary)]/50 hover:border-cyan-500/50 transition-colors"
-                                            style={{ imageRendering: 'auto' }}
-                                        />
-                                    </a>
-                                )}
-                                {aircraftWikiUrl && (
-                                    <a href={aircraftWikiUrl} target="_blank" rel="noopener noreferrer"
-                                        className="text-[10px] text-cyan-400 hover:text-cyan-300 underline mt-1 inline-block">
-                                        📖 {selectedAircraftType.typeName || flight.model} — Wikipedia →
-                                    </a>
-                                )}
-                            </div>
+                        {selectedEntity.type !== 'flight' && (
+                            <AircraftPhoto
+                                icao24={flight.icao24}
+                                label={flight.type_name || flight.model}
+                                maxH={selectedEntity.type === 'military_flight' ? 'max-h-36' : 'max-h-32'}
+                                accent={selectedEntity.type === 'military_flight' ? 'hover:border-amber-400/60' : isPrivateFlight ? 'hover:border-purple-400/60' : 'hover:border-cyan-500/50'}
+                            />
                         )}
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
                             <span className="text-[var(--text-muted)] text-[10px]">ALTITUDE</span>

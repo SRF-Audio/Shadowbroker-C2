@@ -14,7 +14,6 @@ _TABLE = {
 @pytest.fixture(autouse=True)
 def loaded(monkeypatch):
     monkeypatch.setattr(att, "_types_by_code", att.parse_types(_TABLE))
-    monkeypatch.setattr(att, "_wiki_title_by_code", {})
     monkeypatch.setattr(
         adb,
         "_aircraft_by_hex",
@@ -95,26 +94,6 @@ def test_failed_refresh_keeps_last_good_table(monkeypatch):
 def test_empty_table_is_rejected():
     with pytest.raises(ValueError):
         att.parse_types({})
-
-
-def test_wiki_title_searches_once_without_variant_suffix(monkeypatch):
-    queries = []
-
-    def search(query):
-        queries.append(query)
-        return "Boeing E-3 Sentry"
-
-    monkeypatch.setattr("services.region_dossier.search_wikipedia_title", search)
-    assert att.resolve_wiki_title("E3CF") == "Boeing E-3 Sentry"
-    assert att.resolve_wiki_title("E3CF") == "Boeing E-3 Sentry"
-    assert queries == ["BOEING E-3 Sentry"]
-
-
-def test_failed_title_search_is_not_cached(monkeypatch):
-    results = iter([None, "Embraer ERJ 135"])
-    monkeypatch.setattr("services.region_dossier.search_wikipedia_title", lambda _q: next(results))
-    assert att.resolve_wiki_title("E35L") is None
-    assert att.resolve_wiki_title("E35L") == "Embraer ERJ 135"
 
 
 def _published(monkeypatch, record):

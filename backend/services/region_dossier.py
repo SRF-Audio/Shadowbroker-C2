@@ -320,27 +320,6 @@ def fetch_wikipedia_page_summary(title: str) -> dict | None:
     }
 
 
-def search_wikipedia_title(query: str) -> str | None:
-    trimmed = (query or "").strip()
-    if not trimmed:
-        return None
-    url = (
-        "https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json"
-        f"&search={quote(trimmed)}"
-    )
-    try:
-        res = fetch_with_curl(url, timeout=5, headers=_wikimedia_request_headers())
-        if res.status_code == 200:
-            data = res.json()
-            titles = data[1] if isinstance(data, list) and len(data) > 1 else []
-            if titles and isinstance(titles[0], str):
-                return titles[0]
-            return ""
-    except (ConnectionError, TimeoutError, ValueError, KeyError, OSError) as e:
-        logger.warning("Wikipedia title search failed: %s", e)
-    return None
-
-
 def fetch_wikidata_sparql_bindings(sparql: str) -> list:
     """Run a Wikidata SPARQL query; returns bindings list (empty on failure)."""
     trimmed = (sparql or "").strip()
