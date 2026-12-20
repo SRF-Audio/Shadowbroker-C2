@@ -127,6 +127,10 @@ jobs:
         run: uv lock --check
       - name: Install dependencies
         run: cd backend && uv sync --frozen --group dev
+      - name: Use a private cache directory
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/xdg-cache"
+          echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"
       - name: Audit Python dependencies
         # Audit the locked pins without including pip-audit's own dependencies.
         run: |
