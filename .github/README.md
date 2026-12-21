@@ -28,7 +28,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#308](https://github.com/SRF-Audio/ShadowBroker-C2/pull/308) Load unscoped live data while a data filter is set (ready for review)
+- [#313](https://github.com/SRF-Audio/ShadowBroker-C2/pull/313) Resolve aircraft type, name and military flag in the backend (ready for review)
 
 ### Epics
 
@@ -214,7 +214,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 112 changes, 7 of which are integrated upstream.
+This variant adds 116 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -289,6 +289,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Show upstream merge conflicts and newer maintainer comments | [#253](https://github.com/SRF-Audio/ShadowBroker-C2/pull/253) | [#252](https://github.com/SRF-Audio/ShadowBroker-C2/issues/252) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c40a86908127c2f7a2c7cbddf66a3675634ea4fc...6151d471fce5df915d898c5ec6950b8fddc26ddc) | Fork only |
 | Keep Time Machine snapshots on disk instead of in memory | [#262](https://github.com/SRF-Audio/ShadowBroker-C2/pull/262) | [#261](https://github.com/SRF-Audio/ShadowBroker-C2/issues/261) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...702fcc88c679e56882d954d3200655f8ce3dbf40) | Fork only |
 | Shrink the route and aircraft databases and stream the route download | [#274](https://github.com/SRF-Audio/ShadowBroker-C2/pull/274) | [#273](https://github.com/SRF-Audio/ShadowBroker-C2/issues/273) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a37848d6e173b3db447026fb1fea9dd6e7615da0...046caaeca6eeb164c49a96799efc3c408d92c252) | Fork only |
+| Add SRF-Audio to the README contributors table | [#249](https://github.com/SRF-Audio/ShadowBroker-C2/pull/249) | [#248](https://github.com/SRF-Audio/ShadowBroker-C2/issues/248) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...42bdfbea84db7b4027193298b275255473249efa) | [Upstream PR #833](https://github.com/BigBodyCobain/Shadowbroker/pull/833) open |
 
 ### Tooling and architecture
 
@@ -342,6 +343,9 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Group repeated Meshtastic messages and add chat scroll controls | [#295](https://github.com/SRF-Audio/ShadowBroker-C2/pull/295) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6a286750f86e971ff1d06fe108ce882813995aa9...d68645d8efce1b64030e6b829bb942993f4f9409) | Fork only |
 | Show the Meshtastic sender popup above other panels | [#306](https://github.com/SRF-Audio/ShadowBroker-C2/pull/306) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...5fe71ac43c0d563d705c48d0a09935fa471df6b0) | Fork only |
 | Fix secondary track ring position, label and blank-click clear | [#307](https://github.com/SRF-Audio/ShadowBroker-C2/pull/307) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...9d5bd7e47fa764402e6c8e0e49f1618bae731fc9) | Fork only |
+| Re-check the clean branch before opening an upstream PR | [#314](https://github.com/SRF-Audio/ShadowBroker-C2/pull/314) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c5f33601c626b698fdcda0f49db60b09528aca17...1c9b3699206214700248b42e7e8d9c84c712f89e) | Fork only |
+| Run CI on the rainsong self-hosted runners | [#311](https://github.com/SRF-Audio/ShadowBroker-C2/pull/311) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ff669323bc13e9c92f20f880a778ea2b9684d898...f6cf4315147f85eba116c73a19aa2e12308f7458) | Fork only |
+| Load unscoped live data while a data filter is set | [#308](https://github.com/SRF-Audio/ShadowBroker-C2/pull/308) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...884edbe891d60d0677aed239db686a73ff6be243) | Fork only |
 
 </details>
 
