@@ -1,5 +1,7 @@
 name: buildah-proof
-on: workflow_dispatch
+on:
+  push:
+    branches: [buildah-proof-tmp]
 permissions:
   contents: read
 jobs:
