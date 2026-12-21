@@ -22,36 +22,93 @@ fetch() {
   echo "$sha  $out" | sha256sum --check --strict --status || fail "checksum mismatch: $url"
 }
 
-install_all() {
-  local tmp
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' RETURN
-  mkdir -p "$bin"
-
-  fetch "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" \
-    "$NODE_SHA256_LINUX_X64" "$tmp/node.txz"
-  local node_home="${TOOLCHAIN_NODE_HOME:-$(dirname "$bin")/node-${NODE_VERSION}}"
-  rm -rf "$node_home"
-  mkdir -p "$node_home"
-  tar -xJf "$tmp/node.txz" -C "$node_home" --strip-components=1
-  ln -sf "$node_home/bin/node" "$bin/node"
-  ln -sf "$node_home/bin/npm" "$bin/npm"
-  ln -sf "$node_home/bin/npx" "$bin/npx"
-
+install_uv() {
   fetch "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz" \
     "$UV_SHA256_LINUX_AMD64" "$tmp/uv.tgz"
   tar -xzf "$tmp/uv.tgz" -C "$tmp"
   install -m 0755 "$tmp/uv-x86_64-unknown-linux-gnu/uv" "$tmp/uv-x86_64-unknown-linux-gnu/uvx" "$bin/"
+}
 
+install_node() {
+  fetch "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.gz" \
+    "$NODE_SHA256_LINUX_X64" "$tmp/node.tgz"
+  local node_home="${TOOLCHAIN_NODE_HOME:-$(dirname "$bin")/node-${NODE_VERSION}}"
+  rm -rf "$node_home"
+  mkdir -p "$node_home"
+  tar -xzf "$tmp/node.tgz" -C "$node_home" --strip-components=1
+  ln -sf "$node_home/bin/node" "$bin/node"
+  ln -sf "$node_home/bin/npm" "$bin/npm"
+  ln -sf "$node_home/bin/npx" "$bin/npx"
+}
+
+install_helm() {
   fetch "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" \
     "$HELM_SHA256_LINUX_AMD64" "$tmp/helm.tgz"
   tar -xzf "$tmp/helm.tgz" -C "$tmp" linux-amd64/helm
   install -m 0755 "$tmp/linux-amd64/helm" "$bin/helm"
+}
 
+install_kubeconform() {
   fetch "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
     "$KUBECONFORM_SHA256_LINUX_AMD64" "$tmp/kubeconform.tgz"
   tar -xzf "$tmp/kubeconform.tgz" -C "$tmp" kubeconform
   install -m 0755 "$tmp/kubeconform" "$bin/kubeconform"
+}
+
+install_gh() {
+  fetch "https://github.com/cli/cli/releases/download/${GH_VERSION}/gh_${GH_VERSION#v}_linux_amd64.tar.gz" \
+    "$GH_SHA256_LINUX_AMD64" "$tmp/gh.tgz"
+  tar -xzf "$tmp/gh.tgz" -C "$tmp" "gh_${GH_VERSION#v}_linux_amd64/bin/gh"
+  install -m 0755 "$tmp/gh_${GH_VERSION#v}_linux_amd64/bin/gh" "$bin/gh"
+}
+
+install_jq() {
+  fetch "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-amd64" \
+    "$JQ_SHA256_LINUX_AMD64" "$tmp/jq"
+  install -m 0755 "$tmp/jq" "$bin/jq"
+}
+
+install_rust() {
+  fetch "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
+    "$RUSTUP_SHA256_LINUX_AMD64" "$tmp/rustup-init"
+  chmod +x "$tmp/rustup-init"
+  "$tmp/rustup-init" -y --no-modify-path --profile minimal \
+    --default-toolchain "$RUST_VERSION" --target wasm32-unknown-unknown
+}
+
+install_wasm_bindgen() {
+  local dir="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl"
+  fetch "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/${dir}.tar.gz" \
+    "$WASM_BINDGEN_SHA256_LINUX_AMD64" "$tmp/wasm-bindgen.tgz"
+  tar -xzf "$tmp/wasm-bindgen.tgz" -C "$tmp" "$dir/wasm-bindgen"
+  install -m 0755 "$tmp/$dir/wasm-bindgen" "$bin/wasm-bindgen"
+}
+
+install_cc() {
+  fetch "$ZIG_WHEEL_URL" "$ZIG_SHA256_LINUX_AMD64" "$tmp/ziglang.whl"
+  local zig_home="${TOOLCHAIN_ZIG_HOME:-$(dirname "$bin")/zig-${ZIG_VERSION}}"
+  rm -rf "$zig_home"
+  mkdir -p "$zig_home"
+  unzip -q "$tmp/ziglang.whl" 'ziglang/*' -d "$tmp/zig"
+  cp -a "$tmp/zig/ziglang/." "$zig_home/"
+  chmod +x "$zig_home/zig"
+  printf '#!/usr/bin/env bash\nexec "%s/zig" cc "$@"\n' "$zig_home" > "$bin/cc"
+  chmod 0755 "$bin/cc"
+}
+
+install_all() {
+  local tmp tools
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' RETURN
+  mkdir -p "$bin"
+  tools=("$@")
+  [ "${#tools[@]}" -gt 0 ] || tools=(uv node helm kubeconform gh jq)
+  for t in "${tools[@]}"; do
+    case "$t" in
+      uv | node | helm | kubeconform | gh | jq | rust | wasm_bindgen | cc) "install_$t" ;;
+      *) fail "unknown tool: $t" ;;
+    esac
+  done
 }
 
 expect() {
@@ -66,17 +123,21 @@ verify_all() {
   command -v helm >/dev/null || fail "helm missing"
   command -v kubeconform >/dev/null || fail "kubeconform missing"
   command -v node >/dev/null || fail "node missing"
+  command -v gh >/dev/null || fail "gh missing"
+  command -v jq >/dev/null || fail "jq missing"
   expect uv "$UV_VERSION" "$(uv --version | awk '{print $2}')"
   expect helm "$HELM_VERSION" "$(helm version --template '{{.Version}}')"
   expect kubeconform "$KUBECONFORM_VERSION" "$(kubeconform -v)"
   expect node "$NODE_VERSION" "v$(node -p 'process.versions.node')"
+  expect gh "$GH_VERSION" "v$(gh --version | awk 'NR==1 {print $3}')"
+  expect jq "jq-$JQ_VERSION" "$(jq --version)"
   if [ -d "$root/tooling/e2e/node_modules/@playwright/test" ]; then
     expect playwright "$PLAYWRIGHT_VERSION" "$(node -p "require('$root/tooling/e2e/node_modules/@playwright/test/package.json').version")"
   fi
 }
 
 case "$mode" in
-  --install) install_all ;;
+  --install) shift; install_all "$@" ;;
   --verify) verify_all ;;
   --all) install_all; verify_all ;;
   *) fail "usage: setup [--install|--verify|--all]" ;;

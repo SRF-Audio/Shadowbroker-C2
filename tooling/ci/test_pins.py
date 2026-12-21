@@ -21,5 +21,14 @@ class RustToolchainPin(unittest.TestCase):
                 self.assertTrue(tag.startswith(wanted + "-"), f"{dockerfile}: {tag} != {wanted}")
 
 
+class WasmBindgenPin(unittest.TestCase):
+    def test_pinned_cli_matches_the_lockfile(self):
+        versions = (ROOT / "tooling" / "versions.env").read_text(encoding="utf-8")
+        pinned = re.search(r"^WASM_BINDGEN_VERSION=(\S+)$", versions, re.MULTILINE).group(1)
+        lock = (ROOT / "privacy-core" / "Cargo.lock").read_text(encoding="utf-8")
+        locked = re.search(r'name = "wasm-bindgen"\nversion = "([^"]+)"', lock).group(1)
+        self.assertEqual(pinned, locked)
+
+
 if __name__ == "__main__":
     unittest.main()
