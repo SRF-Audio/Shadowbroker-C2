@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+set -a
+. "$root/tooling/versions.env"
+set +a
+export PATH="${TOOLCHAIN_BIN:-$HOME/.local/bin}:$PATH"
+bash "$root/tooling/bin/setup" --verify >/dev/null
+
+if [ -z "${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-}" ]; then
+  for candidate in /opt/pw-browsers/chromium-*/chrome-linux*/chrome; do
+    [ -x "$candidate" ] && PLAYWRIGHT_CHROMIUM_EXECUTABLE="$candidate"
+  done
+  export PLAYWRIGHT_CHROMIUM_EXECUTABLE="${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-}"
+fi
+
+cd "$root/tooling/e2e"
+rm -rf evidence
+npm ci --ignore-scripts
+status=0
+npx playwright test || status=$?
+node evidence.mjs || status=$?
+exit "$status"

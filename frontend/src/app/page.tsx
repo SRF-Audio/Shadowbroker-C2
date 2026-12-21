@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target } from 'lucid
 import WorldviewLeftPanel from '@/components/WorldviewLeftPanel';
 
 import NewsFeed from '@/components/NewsFeed';
-import MarketsPanel from '@/components/MarketsPanel';
 import FilterPanel from '@/components/FilterPanel';
 import FindLocateBar from '@/components/FindLocateBar';
 import TopRightControls from '@/components/TopRightControls';
@@ -32,14 +31,16 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import OnboardingModal, { useOnboarding } from '@/components/OnboardingModal';
 import ChangelogModal, { markChangelogSeen, useChangelog } from '@/components/ChangelogModal';
 import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/StartupWarmupModal';
-import type { ActiveLayers, KiwiSDR, Scanner, SelectedEntity } from '@/types/dashboard';
+import type { ActiveLayers, DashboardData, KiwiSDR, Scanner } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
   getDefaultMapStyle,
   loadActiveFilters,
+  loadFilterHighlight,
   loadActiveLayers,
   loadMapStyle,
   saveActiveFilters,
+  saveFilterHighlight,
   saveActiveLayers,
   saveMapStyle,
   type MapStyle,
@@ -50,6 +51,7 @@ import { findNewsArticle } from '@/lib/newsArticles';
 import { useDataPolling, LAYER_TOGGLE_EVENT } from '@/hooks/useDataPolling';
 import { useBackendStatus, useDataKey, useDataKeys } from '@/hooks/useDataStore';
 import { useReverseGeocode } from '@/hooks/useReverseGeocode';
+import { useOperatorSession } from '@/hooks/useOperatorSession';
 import { useRegionDossier } from '@/hooks/useRegionDossier';
 import { useGtDossier } from '@/hooks/useGtDossier';
 import { useAgentActions } from '@/hooks/useAgentActions';
@@ -58,6 +60,7 @@ import VoiceMicButton from '@/components/VoiceMicButton';
 import VoiceHudPanel from '@/components/VoiceHudPanel';
 import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { restoreTrackSelection, trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
@@ -78,6 +81,8 @@ import { useTranslation } from '@/i18n';
 import { LocateBar } from './LocateBar';
 import { SentinelInfoModal } from './SentinelInfoModal';
 import SarAoiEditorModal from '@/components/SarAoiEditorModal';
+import { hasActiveFilter, setLiveDataFilterActive } from '@/lib/liveDataViewport';
+import { VIEWPORT_COMMITTED_EVENT } from '@/components/map/hooks/useViewportBounds';
 
 // Use dynamic loads for Maplibre to avoid SSR window is not defined errors
 const MaplibreViewer = dynamic(() => import('@/components/MaplibreViewer'), { ssr: false });
@@ -88,6 +93,8 @@ const InfonetTerminal = dynamic(() => import('@/components/InfonetTerminal'), { 
 
 // LocateBar and SentinelInfoModal extracted to page-local modules (Sprint 4B)
 
+const { setPrimary: setSelectedEntity } = trackSelectionActions;
+
 export default function Dashboard() {
   const viewBoundsRef = useRef<{ south: number; west: number; north: number; east: number } | null>(null);
   const { t } = useTranslation();
@@ -95,7 +102,23 @@ export default function Dashboard() {
   // Non-map widgets can warm up after this; first paint needs flights, ships, and intel first.
   useDataPolling();
   const { mouseCoords, locationLabel, handleMouseCoords } = useReverseGeocode();
-  const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
+  const { primary: selectedEntity, secondary: secondaryEntity } = useTrackSelection();
+  const restorableTracks = useDataKeys([
+    'bootstrap_ready',
+    'commercial_flights',
+    'private_flights',
+    'military_flights',
+    'private_jets',
+    'tracked_flights',
+    'ships',
+    'uavs',
+  ] as const);
+  useEffect(() => {
+    restoreTrackSelection(
+      restorableTracks as unknown as DashboardData,
+      Boolean(restorableTracks.bootstrap_ready),
+    );
+  }, [restorableTracks]);
   const [showEntityGraph, setShowEntityGraph] = useState(false);
   useEffect(() => {
     setShowEntityGraph(false);
@@ -180,7 +203,6 @@ export default function Dashboard() {
   const [legendOpen, setLegendOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [terminalLaunchToken, setTerminalLaunchToken] = useState(0);
   const [infonetOpen, setInfonetOpen] = useState(false);
   const [meshChatLaunchRequest, setMeshChatLaunchRequest] = useState<{
     tab: 'infonet' | 'meshtastic' | 'dms';
@@ -200,13 +222,7 @@ export default function Dashboard() {
   const [sarAoiEditorOpen, setSarAoiEditorOpen] = useState(false);
   const [sarAoiDropMode, setSarAoiDropMode] = useState(false);
   const [sarAoiDroppedCoords, setSarAoiDroppedCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const sarAoiListChangedRef = useRef(0);
   const [sarAoiListVersion, setSarAoiListVersion] = useState(0);
-
-  const openMeshTerminal = useCallback(() => {
-    setTerminalOpen(true);
-    setTerminalLaunchToken((prev) => prev + 1);
-  }, []);
 
   const openInfonet = useCallback(() => {
     setInfonetOpen(true);
@@ -239,13 +255,23 @@ export default function Dashboard() {
   const [layerOverrides, setLayerOverrides] = useState<Partial<ActiveLayers>>({});
   const [activeStyle, setActiveStyle] = useState<MapStyle>(getDefaultMapStyle);
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
+  const [filterFitRevision, setFilterFitRevision] = useState(0);
+  const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
+  const changeActiveFilters = useCallback((next: Record<string, string[]>) => {
+    setLiveDataFilterActive(hasActiveFilter(next));
+    setActiveFilters(next);
+    setFilterFitRevision((revision) => revision + 1);
+  }, []);
   const [layerPrefsHydrated, setLayerPrefsHydrated] = useState(false);
 
   // SSR/hydration cannot read localStorage in useState — load saved UI prefs after mount.
   useEffect(() => {
     setActiveLayers(loadActiveLayers());
     setActiveStyle(loadMapStyle());
-    setActiveFilters(loadActiveFilters());
+    const restoredFilters = loadActiveFilters();
+    setLiveDataFilterActive(hasActiveFilter(restoredFilters));
+    setActiveFilters(restoredFilters);
+    setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
   }, []);
 
@@ -291,6 +317,18 @@ export default function Dashboard() {
       document.removeEventListener('scroll', update, true);
     };
   }, []);
+
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    saveFilterHighlight(filterHighlight);
+  }, [filterHighlight, layerPrefsHydrated]);
+
+  const filterActive = hasActiveFilter(activeFilters);
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    setLiveDataFilterActive(filterActive);
+    window.dispatchEvent(new CustomEvent(VIEWPORT_COMMITTED_EVENT));
+  }, [filterActive, layerPrefsHydrated]);
 
   useEffect(() => {
     if (!layerPrefsHydrated) return;
@@ -373,8 +411,9 @@ export default function Dashboard() {
       if (shortcutsOpen) { setShortcutsOpen(false); return; }
       if (settingsOpen) { setSettingsOpen(false); return; }
       if (legendOpen) { setLegendOpen(false); return; }
-      setSelectedEntity(null);
+      trackSelectionActions.clear();
     },
+    swapSelection: trackSelectionActions.swap,
     focusSearch: () => {
       const el = document.querySelector<HTMLInputElement>('[data-search-input]');
       el?.focus();
@@ -483,7 +522,6 @@ export default function Dashboard() {
   );
 
   // Right panel: which panel is "focused" (expanded). null = none focused, all normal.
-  const [rightFocusedPanel, setRightFocusedPanel] = useState<string | null>(null);
 
   // Auto-expand Data Layers when user starts tracking an SDR/Scanner
   useEffect(() => {
@@ -536,6 +574,13 @@ export default function Dashboard() {
     [effects, activeStyle],
   );
 
+  const [pinSelectRequest, setPinSelectRequest] = useState<{ id: string; ts: number } | null>(null);
+  const [pinsVersion, setPinsVersion] = useState(0);
+  const handlePinsChanged = useCallback(() => setPinsVersion((v) => v + 1), []);
+  const handleSelectPin = useCallback((id: string) => {
+    setSelectedEntity(null);
+    setPinSelectRequest({ id, ts: Date.now() });
+  }, []);
   const [flyToLocation, setFlyToLocation] = useState<{
     lat: number;
     lng: number;
@@ -611,9 +656,10 @@ export default function Dashboard() {
   // Agent fly_to handler (sar_focus_aoi etc.) — wired here now that
   // setFlyToLocation is in scope.  show_image is routed through
   // useAgentActions at the top of Dashboard.
+  const operatorSession = useOperatorSession();
   useAgentActions(handleMapRightClick, ({ lat, lng, zoom }) => {
     setFlyToLocation({ lat, lng, zoom, ts: Date.now() });
-  }, secondaryBootReady, (reference) => {
+  }, secondaryBootReady && operatorSession, (reference) => {
     const article = findNewsArticle(reference);
     if (article) setSelectedEntity({ id: article.id, type: 'news', name: article.title });
   });
@@ -638,7 +684,14 @@ export default function Dashboard() {
       setActiveLayers((l) => ({ ...l, highres_satellite: style === 'SATELLITE' }));
       return style;
     },
-    setFilter: (filterKey, values) => setActiveFilters((prev) => ({ ...prev, [filterKey]: values })),
+    setFilter: (filterKey, values) => {
+      setActiveFilters((prev) => {
+        const next = { ...prev, [filterKey]: values };
+        setLiveDataFilterActive(hasActiveFilter(next));
+        return next;
+      });
+      setFilterFitRevision((revision) => revision + 1);
+    },
     setSelectedEntity,
     // §2.6 selectedEntity regen trigger (U6): page-local selection widened
     // into the hook bindings; only its identity is read.
@@ -669,10 +722,18 @@ export default function Dashboard() {
             activeLayers={firstPaintActiveLayers}
             activeStyle={activeStyle}
             activeFilters={activeFilters}
+            filterFitRevision={filterFitRevision}
+            filterHighlightEnabled={filterHighlight}
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
+            secondaryEntity={secondaryEntity}
+            onSecondaryEntityClick={trackSelectionActions.toggleSecondary}
+            onSecondaryClear={() => trackSelectionActions.setSecondary(null)}
+            onSwapSelection={trackSelectionActions.swap}
             flyToLocation={flyToLocation}
+            pinSelectRequest={pinSelectRequest}
+            pinsVersion={pinsVersion}
             gibsDate={gibsDate}
             gibsOpacity={gibsOpacity}
             sentinelDate={sentinelDate}
@@ -717,12 +778,19 @@ export default function Dashboard() {
               transition={{ duration: 1 }}
               className="absolute top-6 left-6 z-[200] pointer-events-none flex items-center gap-4 hud-zone"
             >
-              {/* Brand mark — same artwork as the website */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/sb-mark-72.webp" alt="" width={40} height={33} className="sb-brand-mark" />
+              <img
+                src="/brand-fork/emblem-64.webp"
+                srcSet="/brand-fork/emblem-48.webp 48w, /brand-fork/emblem-96.webp 96w, /brand-fork/emblem-128.webp 128w"
+                sizes="44px"
+                alt=""
+                width={44}
+                height={44}
+                className="sb-brand-mark"
+              />
               <div className="flex flex-col">
-                <h1 className="sb-wordmark" aria-label="ShadowBroker">
-                  SHADOW<span className="sb-wordmark-accent">BROKER</span>
+                <h1 className="sb-wordmark" aria-label="ShadowBroker C2">
+                  SHADOW<span className="sb-wordmark-accent">BROKER C2</span>
                 </h1>
                 <span className="sb-wordmark-sub">
                   {t('brand.subtitle')}
@@ -845,6 +913,8 @@ export default function Dashboard() {
                         <AIIntelPanel
                           embedded
                           onFlyTo={handleFlyTo}
+                          onSelectPin={handleSelectPin}
+                          onPinsChanged={handlePinsChanged}
                           pinPlacementMode={pinPlacementMode}
                           onPinPlacementModeChange={setPinPlacementMode}
                         />
@@ -933,7 +1003,7 @@ export default function Dashboard() {
 
               {/* EVENT TIMELINE */}
               {secondaryBootReady && (
-                <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'predictions' ? 'hidden' : ''}`}>
+                <div className="flex-shrink-0">
                   <ErrorBoundary name="TimelinePanel">
                     <TimelinePanel />
                   </ErrorBoundary>
@@ -941,11 +1011,13 @@ export default function Dashboard() {
               )}
 
               {/* DATA FILTERS */}
-              <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'filters' ? 'hidden' : ''}`}>
+              <div className="flex-shrink-0">
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
-                    setActiveFilters={setActiveFilters}
+                    setActiveFilters={changeActiveFilters}
+                    highlightEnabled={filterHighlight}
+                    onHighlightChange={setFilterHighlight}
                     activeLayers={activeLayers}
                     onEnableLayers={enableLayers}
                   />
@@ -953,7 +1025,7 @@ export default function Dashboard() {
               </div>
 
               {/* BOTTOM RIGHT - NEWS FEED (fills remaining space) */}
-              <div className={`flex-1 min-h-[300px] flex flex-col ${rightFocusedPanel ? 'hidden' : ''}`}>
+              <div className="flex-1 min-h-[300px] flex flex-col">
                 <ErrorBoundary name="NewsFeed">
                   <NewsFeed
                     selectedEntity={selectedEntity}
@@ -1266,7 +1338,6 @@ export default function Dashboard() {
         {/* MESH TERMINAL */}
         <MeshTerminal
           isOpen={terminalOpen}
-          launchToken={terminalLaunchToken}
           onClose={() => setTerminalOpen(false)}
           onDmCount={setDmCount}
           onSettingsClick={() => setSettingsOpen(true)}

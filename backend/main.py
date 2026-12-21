@@ -398,6 +398,7 @@ if _MESH_ONLY:
     radio_router = APIRouter()
     sigint_router = APIRouter()
     tools_router = APIRouter()
+    memory_profile_router = APIRouter()
     admin_router = APIRouter()
     data_router = APIRouter()
     ai_intel_router = APIRouter()
@@ -406,6 +407,7 @@ if _MESH_ONLY:
     route_report_router = APIRouter()
     osint_router = APIRouter()
     scm_router = APIRouter()
+    tracked_router = APIRouter()
     entity_graph_router = APIRouter()
     intel_feeds_router = APIRouter()
     analytics_router = APIRouter()
@@ -416,6 +418,7 @@ else:
     radio_router = _load_optional_router("routers.radio")
     sigint_router = _load_optional_router("routers.sigint")
     tools_router = _load_optional_router("routers.tools")
+    memory_profile_router = _load_optional_router("routers.memory_profile")
     admin_router = _load_optional_router("routers.admin")
     data_router = _load_optional_router("routers.data")
     ai_intel_router = _load_optional_router("routers.ai_intel")
@@ -424,6 +427,7 @@ else:
     route_report_router = _load_optional_router("routers.route_report")
     osint_router = _load_optional_router("routers.osint")
     scm_router = _load_optional_router("routers.scm")
+    tracked_router = _load_optional_router("routers.tracked")
     entity_graph_router = _load_optional_router("routers.entity_graph")
     intel_feeds_router = _load_optional_router("routers.intel_feeds")
     analytics_router = _load_optional_router("routers.analytics")
@@ -2916,12 +2920,11 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=_prime_route_database, daemon=True).start()
 
-        # Prime the OpenSky aircraft metadata DB so hex24 -> aircraft type
-        # lookups work on the first flight cycle (and emissions get populated
-        # for OpenSky-sourced flights that arrive with no t field).
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
+                from services.fetchers.aircraft_types import refresh_aircraft_types
+                refresh_aircraft_types(force=True)
                 refresh_aircraft_database(force=True)
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")
@@ -3925,6 +3928,7 @@ app.include_router(cctv_router)
 app.include_router(radio_router)
 app.include_router(sigint_router)
 app.include_router(tools_router)
+app.include_router(memory_profile_router)
 app.include_router(admin_router)
 app.include_router(data_router)
 app.include_router(mesh_peer_sync_router)
@@ -3940,6 +3944,7 @@ app.include_router(road_corridors_router)
 app.include_router(route_report_router)
 app.include_router(osint_router)
 app.include_router(scm_router)
+app.include_router(tracked_router)
 app.include_router(entity_graph_router)
 app.include_router(intel_feeds_router)
 app.include_router(analytics_router)
@@ -9114,6 +9119,7 @@ _sh_token_cache: dict = {"token": None, "expiry": 0, "client_id": ""}
 # API Settings â€” key registry & management
 # ---------------------------------------------------------------------------
 from services.api_settings import get_api_keys, get_basemap_config, get_env_path_info
+from services.filter_emphasis import get_filter_emphasis_config
 from services.shodan_connector import (
     ShodanConnectorError,
     count_shodan,
@@ -9156,6 +9162,12 @@ async def api_get_keys_meta(request: Request):
 @limiter.limit("60/minute")
 async def api_basemap_config(request: Request):
     return get_basemap_config()
+
+
+@app.get("/api/filter-emphasis-config")
+@limiter.limit("60/minute")
+async def api_filter_emphasis_config(request: Request):
+    return get_filter_emphasis_config()
 
 
 @app.get("/api/tools/shodan/status", dependencies=[Depends(require_local_operator)])

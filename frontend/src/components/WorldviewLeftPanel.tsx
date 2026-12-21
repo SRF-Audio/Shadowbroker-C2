@@ -57,6 +57,7 @@ import DisplayMenu, { SENSOR_CODE } from '@/components/DisplayMenu';
 import type { MapStyle } from '@/lib/layerPreferences';
 import { useTranslation } from '@/i18n';
 import SarModeChooserModal from './SarModeChooserModal';
+import { fetchSarModeBActive, storeSarChoice } from './sarModeStatus';
 import KiwiSdrConsentDialog from './ui/KiwiSdrConsentDialog';
 import { extractGtAlerts } from '@/lib/gtAlerts';
 import { malwareSourceLabel } from '@/lib/malwareFeedLabel';
@@ -129,23 +130,6 @@ const FRESHNESS_MAP: Record<string, string> = {
   gt_risk: 'gt_risk',
 };
 
-// POTUS fleet ICAO hex codes for client-side filtering
-const POTUS_ICAOS: Record<string, { label: string; type: string }> = {
-  ADFDF8: { label: 'Air Force One (82-8000)', type: 'AF1' },
-  ADFDF9: { label: 'Air Force One (92-9000)', type: 'AF1' },
-  ADFEB7: { label: 'Air Force Two (98-0001)', type: 'AF2' },
-  ADFEB8: { label: 'Air Force Two (98-0002)', type: 'AF2' },
-  ADFEB9: { label: 'Air Force Two (99-0003)', type: 'AF2' },
-  ADFEBA: { label: 'Air Force Two (99-0004)', type: 'AF2' },
-  AE4AE6: { label: 'Air Force Two (09-0015)', type: 'AF2' },
-  AE4AE8: { label: 'Air Force Two (09-0016)', type: 'AF2' },
-  AE4AEA: { label: 'Air Force Two (09-0017)', type: 'AF2' },
-  AE4AEC: { label: 'Air Force Two (19-0018)', type: 'AF2' },
-  AE0865: { label: 'Marine One (VH-3D)', type: 'M1' },
-  AE5E76: { label: 'Marine One (VH-92A)', type: 'M1' },
-  AE5E77: { label: 'Marine One (VH-92A)', type: 'M1' },
-  AE5E79: { label: 'Marine One (VH-92A)', type: 'M1' },
-};
 import type {
   ActiveLayers,
   SelectedEntity,
@@ -863,33 +847,14 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/sar/status`, {
-          credentials: 'include',
-        });
-        if (!res.ok || cancelled) return;
-        const body = await res.json();
-        const modeBOn = Boolean(
-          body?.products?.fully_configured ?? body?.products?.enabled,
-        );
-        if (cancelled) return;
-        if (modeBOn && sarChoice !== 'b_active') {
-          try {
-            localStorage.setItem('shadowbroker_sar_mode_choice', 'b_active');
-          } catch {
-            // ignore
-          }
-          setSarChoice('b_active');
-        } else if (!modeBOn && sarChoice === 'b_active') {
-          try {
-            localStorage.removeItem('shadowbroker_sar_mode_choice');
-          } catch {
-            // ignore
-          }
-          setSarChoice(null);
-        }
-      } catch {
-        // network error — keep the current choice
+      const modeBOn = await fetchSarModeBActive(API_BASE);
+      if (modeBOn === null || cancelled) return;
+      if (modeBOn && sarChoice !== 'b_active') {
+        storeSarChoice('b_active');
+        setSarChoice('b_active');
+      } else if (!modeBOn && sarChoice === 'b_active') {
+        storeSarChoice(null);
+        setSarChoice(null);
       }
     };
     check();
@@ -1081,9 +1046,12 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
     }[] = [];
     for (let i = 0; i < tracked.length; i++) {
       const f = tracked[i];
-      const icao = (f.icao24 || '').toUpperCase();
-      if (POTUS_ICAOS[icao]) {
-        results.push({ index: i, flight: f, meta: POTUS_ICAOS[icao] });
+      if (f.potus_fleet) {
+        results.push({
+          index: i,
+          flight: f,
+          meta: { label: f.alert_operator || '', type: f.potus_fleet },
+        });
       }
     }
     return results;
@@ -1938,8 +1906,19 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                                       !active &&
                                       sarChoice === null
                                     ) {
-                                      setSarPendingEnable(true);
-                                      setSarModalOpen(true);
+                                      void fetchSarModeBActive(API_BASE).then((modeBOn) => {
+                                        if (modeBOn) {
+                                          storeSarChoice('b_active');
+                                          setSarChoice('b_active');
+                                          setActiveLayers((prev: ActiveLayers) => ({
+                                            ...prev,
+                                            sar: true,
+                                          }));
+                                          return;
+                                        }
+                                        setSarPendingEnable(true);
+                                        setSarModalOpen(true);
+                                      });
                                       return;
                                     }
                                     withGlobalIncidentsConsent(layer.id, !active, () => {

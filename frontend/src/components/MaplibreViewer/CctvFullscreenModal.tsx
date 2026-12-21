@@ -3,6 +3,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { AlertTriangle, Play, Pause } from 'lucide-react';
 import HlsVideo, { type HlsVideoHandle } from '@/components/HlsVideo';
+import ExternalImage from '@/components/ExternalImage';
 
 export interface CctvFullscreenModalProps {
   url: string;
@@ -264,7 +265,7 @@ export function CctvFullscreenModal({
                 />
               )}
               {mediaType === 'mjpeg' && (
-                <img
+                <ExternalImage
                   key={activeUrl}
                   src={activeUrl}
                   alt="MJPEG Feed"
@@ -279,7 +280,7 @@ export function CctvFullscreenModal({
                 />
               )}
               {(mediaType === 'image' || mediaType === 'satellite') && (
-                <img
+                <ExternalImage
                   key={activeUrl}
                   src={activeUrl}
                   alt="CCTV Feed"

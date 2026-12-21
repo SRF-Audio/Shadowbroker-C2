@@ -1,7 +1,7 @@
 {
   "brand": {
     "title": "影子经纪人",
-    "subtitle": "全球威胁拦截系统",
+    "subtitle": "AIR CONTROL OSINT FORK",
     "systemMetrics": "光学 可视:113 源:180 密度:1.42 0.8ms"
   },
   "nav": {
@@ -138,7 +138,8 @@
   "filters": {
     "title": "数据过滤",
     "clear": "清除",
-    "all": "全部"
+    "all": "全部",
+    "highlightMatches": "高亮匹配项"
   },
   "map": {
     "findLocate": "查找/定位",

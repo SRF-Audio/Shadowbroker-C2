@@ -62,6 +62,7 @@ export interface MeshtasticMessage {
   root?: string;
   channel: string;
   timestamp: number | string;
+  kind?: string;
 }
 
 export interface DMMessage {

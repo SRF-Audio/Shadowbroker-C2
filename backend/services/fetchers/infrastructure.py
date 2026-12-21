@@ -287,6 +287,36 @@ def fetch_datacenters():
 # ---------------------------------------------------------------------------
 _MILITARY_BASES_PATH = Path(__file__).parent.parent.parent / "data" / "military_bases.json"
 
+_MILITARY_BRANCH_LABELS = {
+    "air_force": "AIR FORCE",
+    "navy": "NAVY",
+    "marines": "MARINES",
+    "army": "ARMY",
+    "gsdf": "GSDF",
+    "msdf": "MSDF",
+    "asdf": "ASDF",
+    "missile": "MISSILE FORCES",
+    "nuclear": "NUCLEAR FACILITY",
+}
+
+_MILITARY_COUNTRY_COLORS = {
+    "United States": "#3b82f6",
+    "Guam": "#3b82f6",
+    "Hawaii": "#3b82f6",
+    "BIOT": "#3b82f6",
+    "China": "#ef4444",
+    "Japan": "#e5e7eb",
+    "North Korea": "#92400e",
+    "Russia": "#9ca3af",
+    "Iran": "#f97316",
+    "Taiwan": "#22c55e",
+    "Philippines": "#eab308",
+    "Australia": "#14b8a6",
+    "South Korea": "#a855f7",
+    "United Kingdom": "#6366f1",
+}
+_MILITARY_DEFAULT_COLOR = "#ec4899"
+
 
 def fetch_military_bases():
     """Load static military base locations (Western Pacific focus)."""
@@ -303,11 +333,15 @@ def fetch_military_bases():
                 continue
             if not (-90 <= lat <= 90 and -180 <= lng <= 180):
                 continue
+            branch = entry.get("branch", "")
+            country = entry.get("country", "")
             bases.append({
                 "name": entry.get("name", "Unknown"),
-                "country": entry.get("country", ""),
+                "country": country,
                 "operator": entry.get("operator", ""),
-                "branch": entry.get("branch", ""),
+                "branch": branch,
+                "branch_label": _MILITARY_BRANCH_LABELS.get(branch, branch.upper()),
+                "color": _MILITARY_COUNTRY_COLORS.get(country, _MILITARY_DEFAULT_COLOR),
                 "lat": lat, "lng": lng,
             })
         logger.info(f"Military bases: {len(bases)} locations loaded")

@@ -1,6 +1,8 @@
 # ---- Stage 1: Compile privacy-core Rust library ----
 FROM --platform=$BUILDPLATFORM rust:1.100-slim-bookworm AS rust-builder
 
+RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     git \
@@ -21,6 +23,8 @@ RUN cargo build --release --lib \
 FROM python:3.11-slim-bookworm
 
 WORKDIR /app
+
+RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
 
 # Install Node.js (for AIS WebSocket proxy), curl (for network fallback), and
 # Tor (for Wormhole/remote-agent .onion transport; hides the node's IP).
@@ -89,7 +93,8 @@ ENV PRIVACY_CORE_LIB=/app/libprivacy_core.so
 # Create a non-root user for security
 # Grant write access to /app so the auto-updater can extract files
 # Pre-create /app/data so mounted volumes inherit correct ownership
-RUN adduser --system --uid 1001 --home /app backenduser \
+RUN addgroup --system --gid 1001 backenduser \
+    && adduser --system --uid 1001 --ingroup backenduser --home /app backenduser \
     && mkdir -p /app/data \
     && chown -R backenduser /app \
     && chmod -R u+w /app

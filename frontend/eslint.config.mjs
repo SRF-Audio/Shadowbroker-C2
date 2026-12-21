@@ -50,6 +50,7 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
     'coverage/**',
     'eslint-report.json',
+    'src/mesh/privacyCoreWasm/**',
   ]),
 ]);
 

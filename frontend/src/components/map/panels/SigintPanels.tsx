@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
 import {
@@ -8,6 +8,14 @@ import {
   nextSequence,
   getPublicKeyAlgo,
 } from '@/mesh/meshIdentity';
+import { MeshDateSeparator } from '@/components/MeshChat/MeshDateSeparator';
+import {
+  groupRepeatedMeshMessages,
+  meshAbsoluteTime,
+  meshDayLabel,
+  sortMeshMessages,
+  toEpochSeconds,
+} from '@/components/MeshChat/utils';
 import { PROTOCOL_VERSION } from '@/mesh/meshProtocol';
 import { validateEventPayload } from '@/mesh/meshSchema';
 
@@ -327,7 +335,7 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
 
   const fetchData = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ limit: '20' });
+      const params = new URLSearchParams({ limit: '20', include_packets: '0' });
       if (region) params.set('region', region);
       if (channel) params.set('channel', channel);
       const [msgRes, statsRes] = await Promise.all([
@@ -354,10 +362,13 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
   const regionData = channelStats?.roots?.[region] || channelStats?.regions?.[region];
   const regionChannels = regionData?.channels || {};
   const sortedChannels = Object.entries(regionChannels).sort((a, b) => b[1] - a[1]);
-  const channelMessages = messages.filter((m) => {
-    const target = String(m.to || 'broadcast').trim().toLowerCase();
-    return target === '' || target === 'broadcast' || target === '^all';
-  });
+  const channelMessages = sortMeshMessages(
+    messages.filter((m) => {
+      const target = String(m.to || 'broadcast').trim().toLowerCase();
+      return target === '' || target === 'broadcast' || target === '^all';
+    }),
+  );
+  const channelMessageGroups = groupRepeatedMeshMessages(channelMessages);
 
   if (loading)
     return <div className="text-[11px] text-cyan-400/50 animate-pulse mt-1">Loading...</div>;
@@ -394,13 +405,18 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
       )}
 
       {/* Message feed */}
-      {channelMessages.length > 0 ? (
+      {channelMessageGroups.length > 0 ? (
         <>
           <div className="text-[11px] text-green-400/60 tracking-widest mb-1">
             MESSAGES — {channel} ({region})
           </div>
           <div className="max-h-[140px] overflow-y-auto space-y-0.5 scrollbar-thin">
-            {channelMessages.map((m: MeshtasticMessage, i: number) => {
+            {channelMessageGroups.map((group, i) => {
+              const m: MeshtasticMessage = group.message;
+              const day = meshDayLabel(m.timestamp);
+              const showDay =
+                day !== '' &&
+                (i === 0 || meshDayLabel(channelMessageGroups[i - 1].message.timestamp) !== day);
               const directedToYou =
                 !!publicMeshAddress &&
                 typeof m.to === 'string' &&
@@ -410,8 +426,9 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
                 typeof m.from === 'string' &&
                 m.from.toLowerCase() === publicMeshAddress.toLowerCase();
               return (
+              <React.Fragment key={group.key}>
+              {showDay && <MeshDateSeparator label={day} />}
               <div
-                key={i}
                 className={`text-[12px] font-mono py-0.5 px-1 rounded hover:bg-green-950/20 ${
                   directedToYou ? 'bg-amber-950/20 border border-amber-500/20' : ''
                 }`}
@@ -427,15 +444,19 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
                   <span className="text-amber-300 ml-1">TO YOU</span>
                 )}
                 <span className="text-white/70 ml-1.5">{m.text}</span>
-                {m.timestamp && (
-                  <span className="text-[#444] ml-1">
-                    {new Date(m.timestamp).toLocaleTimeString([], {
+                {group.count > 1 && (
+                  <span className="text-amber-300/80 ml-1">×{group.count}</span>
+                )}
+                {toEpochSeconds(group.latest) !== null && (
+                  <span className="text-[#444] ml-1" title={meshAbsoluteTime(group.latest)}>
+                    {new Date((toEpochSeconds(group.latest) as number) * 1000).toLocaleTimeString([], {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                   </span>
                 )}
               </div>
+              </React.Fragment>
               );
             })}
           </div>

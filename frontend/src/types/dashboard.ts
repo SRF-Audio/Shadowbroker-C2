@@ -7,7 +7,7 @@ import type * as GeoJSON from 'geojson';
 
 export interface FlightBase {
   callsign: string;
-  country: string;
+  country?: string;
   lat: number;
   lng: number;
   alt: number;
@@ -16,6 +16,10 @@ export interface FlightBase {
   speed_knots: number | null;
   registration: string;
   model: string;
+  type_code?: string;
+  type_name?: string;
+  is_military?: boolean;
+  photo_key?: string;
   icao24: string;
   squawk?: string;
   aircraft_category?: string;
@@ -27,7 +31,13 @@ export interface FlightBase {
   dest_name?: string;
   trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
   holding?: boolean;
-  emissions?: { fuel_gph: number; co2_kg_per_hour: number };
+  emissions?: {
+    fuel_gph: number;
+    co2_kg_per_hour: number;
+    observed_seconds?: number;
+    fuel_gallons_burned?: number;
+    co2_kg_emitted?: number;
+  };
 }
 
 export interface CommercialFlight extends FlightBase {
@@ -47,6 +57,7 @@ export interface PrivateJet extends FlightBase {
 
 export interface MilitaryFlight extends FlightBase {
   type: 'military_flight';
+  country: string;
   military_type?: 'heli' | 'fighter' | 'bomber' | 'tanker' | 'cargo' | 'recon' | 'default';
   force?: string;
 }
@@ -55,12 +66,14 @@ export interface TrackedFlight extends FlightBase {
   type: 'tracked_flight';
   alert_category?: string;
   alert_operator?: string;
+  potus_fleet?: string;
   alert_special?: string;
   alert_flag?: string;
   alert_color?: string;
   alert_wiki?: string;
   alert_type?: string;
   alert_tags?: string[];
+  alert_military?: boolean;
   alert_link?: string;
   alert_socials?: { twitter?: string; instagram?: string };
   tracked_name?: string;
@@ -71,6 +84,7 @@ export interface TrackedFlight extends FlightBase {
 
 export interface UAV extends FlightBase {
   type: 'uav';
+  country: string;
   uav_type?: string;
   aircraft_model?: string;
   wiki?: string;
@@ -165,6 +179,8 @@ export interface Satellite {
   id: number;
   name: string;
   mission: SatelliteMission;
+  mission_label: string;
+  color: string;
   sat_type: string;
   country: string;
   wiki?: string;
@@ -413,6 +429,7 @@ export interface InternetOutage {
   severity: number;
   lat: number;
   lng: number;
+  probe_count?: number;
 }
 
 // ─── DATA CENTERS ───────────────────────────────────────────────────────────
@@ -451,6 +468,8 @@ export interface MilitaryBase {
   country: string;
   operator: string;
   branch: string;
+  branch_label: string;
+  color: string;
   lat: number;
   lng: number;
 }
@@ -632,6 +651,10 @@ export interface NewsArticle {
   oracle_score?: number;
   sentiment?: number;
   breaking?: boolean;
+  alertKey?: string;
+  published?: string;
+  articles?: NewsArticle[];
+  cluster_count?: number;
   prediction_odds?: {
     title: string;
     polymarket_pct: number | null;
@@ -1337,10 +1360,18 @@ export interface MaplibreViewerProps {
   activeLayers: ActiveLayers;
   activeStyle?: string;
   activeFilters?: Record<string, string[]>;
+  filterFitRevision?: number;
+  filterHighlightEnabled?: boolean | null;
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;
   selectedEntity: SelectedEntity | null;
+  secondaryEntity?: SelectedEntity | null;
+  onSecondaryEntityClick?: (entity: SelectedEntity) => void;
+  onSecondaryClear?: () => void;
+  onSwapSelection?: () => void;
+  pinSelectRequest?: { id: string; ts: number } | null;
+  pinsVersion?: number;
   onMouseCoords: (coords: { lat: number; lng: number }) => void;
   onRightClick: (coords: { lat: number; lng: number }) => void;
   regionDossier: RegionDossier | null;

@@ -50,14 +50,11 @@ def test_get_entity_trail_aircraft_with_mock_trail(sample_store):
     from services.entity_trail import get_entity_trail
     from services.fetchers import flights
 
-    flights.flight_trails["a0f011"] = {
-        "points": [
+    flights.flight_trails.replace("a0f011", [
             [39.0, -97.0, 35000, 1000.0],
             [39.2, -96.9, 36000, 1060.0],
             [39.24, -96.96, 37000, 1120.0],
-        ],
-        "last_seen": 1120.0,
-    }
+        ], 1120.0)
 
     result = get_entity_trail(registration="N36NE", include_datalink=False)
     assert result["status"] == "trail_available"
@@ -105,10 +102,7 @@ def test_correlate_entity_includes_movement(sample_store, monkeypatch):
     from services import telemetry
     from services.fetchers import flights
 
-    flights.flight_trails["adfdf8"] = {
-        "points": [[38.9, -77.5, 10000, 500.0], [38.95, -77.45, 12000, 560.0]],
-        "last_seen": 560.0,
-    }
+    flights.flight_trails.replace("adfdf8", [[38.9, -77.5, 10000, 500.0], [38.95, -77.45, 12000, 560.0]], 560.0)
 
     result = telemetry.correlate_entity(callsign="AF1", entity_type="aircraft", radius_km=80, limit=5)
     assert result["movement"]["trail_point_count"] == 2
@@ -119,10 +113,7 @@ def test_openclaw_get_entity_trail_command(sample_store, monkeypatch):
     from services.openclaw_channel import _dispatch_command
     from services.fetchers import flights
 
-    flights.flight_trails["a0f011"] = {
-        "points": [[39.0, -97.0, 35000, 1000.0]],
-        "last_seen": 1000.0,
-    }
+    flights.flight_trails.replace("a0f011", [[39.0, -97.0, 35000, 1000.0]], 1000.0)
 
     result = _dispatch_command(
         "get_entity_trail",

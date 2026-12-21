@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+[ "$#" -ge 1 ] || { echo "usage: argo-lint <dir-or-file>..." >&2; exit 2; }
+
+kubeconform -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" \
+  -schema-location default \
+  -schema-location "$root/tooling/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
+  -ignore-filename-pattern '(^|/)\.git/' \
+  "$@"

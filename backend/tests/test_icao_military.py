@@ -68,7 +68,18 @@ class TestClassifyMilitaryType:
         ("C17", "cargo"),
         ("P8", "recon"),
         ("H60", "heli"),
+        ("H64", "heli"),
+        ("EC35", "heli"),
+        ("DH8D", "default"),
+        ("DH8C", "default"),
+        ("SH36", "default"),
+        ("B190", "default"),
         ("K35", "tanker"),
+        ("A33", "tanker"),
+        ("A332", "tanker"),
+        ("A330-MRTT", "tanker"),
+        ("A330MRTT", "tanker"),
+        ("A333", "default"),
         ("Boeing 737", "default"),
         # Russian aircraft
         ("SU-27", "fighter"),
@@ -86,6 +97,22 @@ class TestClassifyMilitaryType:
         ("A-50", "recon"),
         ("Tu-214R", "recon"),
         ("IL-20", "recon"),
+        ("E3CF", "recon"),
+        ("E-3B", "recon"),
+        ("E35L", "default"),
+        ("E55P", "default"),
+        ("C510", "default"),
+        ("C525", "default"),
+        ("A109", "heli"),
+        ("P180", "default"),
     ])
     def test_classification(self, model: str, expected: str):
         assert _classify_military_type(model) == expected
+
+
+class TestEmitterCategory:
+    def test_rotorcraft_category_marks_heli_for_any_type(self):
+        assert _classify_military_type("XYZ1", "A7") == "heli"
+
+    def test_other_category_does_not(self):
+        assert _classify_military_type("DH8D", "A3") == "default"

@@ -2,6 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/hooks/useOperatorSession', () => ({ useOperatorSession: () => true }));
 import AIIntelPanel from '@/components/AIIntelPanel';
 import { PIN_FOCUS_ZOOM } from '@/lib/mapZoom';
 
@@ -43,5 +44,20 @@ describe('AIIntelPanel pin focus', () => {
     await waitFor(() => screen.getByText('Rotterdam'));
     fireEvent.click(screen.getByText('Rotterdam'));
     expect(onFlyTo).toHaveBeenCalledWith(51.9, 4.5, PIN_FOCUS_ZOOM);
+  });
+  it('selects the clicked layer pin on the map', async () => {
+    const onSelectPin = vi.fn();
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} onSelectPin={onSelectPin} />);
+    fireEvent.click(await screen.findByText('Harbours'));
+    fireEvent.click(await screen.findByText('Scheveningen'));
+    expect(onSelectPin).toHaveBeenCalledWith('p1');
+  });
+
+  it('selects the clicked ungrouped pin on the map', async () => {
+    const onSelectPin = vi.fn();
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} onSelectPin={onSelectPin} />);
+    await waitFor(() => screen.getByText('Rotterdam'));
+    fireEvent.click(screen.getByText('Rotterdam'));
+    expect(onSelectPin).toHaveBeenCalledWith('p2');
   });
 });

@@ -101,14 +101,6 @@ function storageGet(key: string): string | null {
   return migratedValue;
 }
 
-function storageSet(key: string, value: string): void {
-  const store = getStore();
-  if (!store) return;
-  store.setItem(key, value);
-  const alternate = getAlternateStore(store);
-  if (alternate) alternate.removeItem(key);
-}
-
 function storageRemove(key: string): void {
   for (const store of [localStorage, sessionStorage]) {
     try {

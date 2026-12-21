@@ -2,7 +2,7 @@ import asyncio
 import logging
 import math
 from typing import Any
-from fastapi import APIRouter, Request, Query, Depends, HTTPException, Response
+from fastapi import APIRouter, Request, Query, Path, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from limiter import limiter
@@ -85,6 +85,18 @@ async def api_geocode_reverse(
     return await asyncio.to_thread(reverse_geocode, lat, lng, local_only)
 
 
+@router.get("/api/magnetic-declination")
+@limiter.limit("120/minute")
+async def api_magnetic_declination(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+):
+    from services.magnetic_declination import get_declination
+
+    return await asyncio.to_thread(get_declination, lat, lng)
+
+
 # ── Wikimedia proxy (#360) — browser calls these instead of wikipedia.org ───
 @router.get("/api/wikipedia/summary")
 @limiter.limit("60/minute")
@@ -99,6 +111,18 @@ def api_wikipedia_summary(
     if summary is None:
         return JSONResponse(status_code=404, content={"detail": "not_found"})
     return summary
+
+
+@router.get("/api/aircraft-photos/{icao24}")
+@limiter.limit("120/minute")
+def api_aircraft_photo(request: Request, icao24: str = Path(..., min_length=6, max_length=6)):
+    """Photo of the exact airframe with this ICAO24 hex, with credit."""
+    from services.aircraft_photos import lookup_photo
+
+    photo = lookup_photo(icao24)
+    if photo is None:
+        return JSONResponse(status_code=404, content={"detail": "not_found"})
+    return photo
 
 
 class WikidataSparqlRequest(BaseModel):

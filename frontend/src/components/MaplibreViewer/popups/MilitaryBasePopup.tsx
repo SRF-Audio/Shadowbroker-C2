@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Popup } from 'react-map-gl/maplibre';
+import { HudAwarePopup as Popup } from '@/components/map/HudAwarePopup';
 import WikiImage from '@/components/WikiImage';
 import type { MilitaryBase } from '@/types/dashboard';
 
@@ -21,37 +21,8 @@ export interface MilitaryBasePopupProps {
   onClose: () => void;
 }
 
-const BRANCH_LABELS: Record<string, string> = {
-  air_force: 'AIR FORCE',
-  navy: 'NAVY',
-  marines: 'MARINES',
-  army: 'ARMY',
-  gsdf: 'GSDF',
-  msdf: 'MSDF',
-  asdf: 'ASDF',
-  missile: 'MISSILE FORCES',
-  nuclear: 'NUCLEAR FACILITY',
-};
-
-const COLOR_MAP: Record<string, string> = {
-  'United States': '#3b82f6',
-  'Guam': '#3b82f6',
-  'Hawaii': '#3b82f6',
-  'BIOT': '#3b82f6',
-  'China': '#ef4444',
-  'Japan': '#e5e7eb',
-  'North Korea': '#92400e',
-  'Russia': '#9ca3af',
-  'Iran': '#f97316',
-  'Taiwan': '#22c55e',
-  'Philippines': '#eab308',
-  'Australia': '#14b8a6',
-  'South Korea': '#a855f7',
-  'United Kingdom': '#6366f1',
-};
-
 export function MilitaryBasePopup({ base, oracleIntel, onClose }: MilitaryBasePopupProps) {
-  const accent = COLOR_MAP[base.country] || '#ec4899';
+  const accent = base.color;
   const wikiSlug = encodeURIComponent(base.name.replace(/ /g, '_'));
   const wikiUrl = `https://en.wikipedia.org/wiki/${wikiSlug}`;
 
@@ -109,7 +80,7 @@ export function MilitaryBasePopup({ base, oracleIntel, onClose }: MilitaryBasePo
         </div>
 
         <div className="mt-1.5 text-[12px] tracking-wider" style={{ color: `${accent}99` }}>
-          MILITARY BASE — {BRANCH_LABELS[base.branch] || base.branch.toUpperCase()}
+          MILITARY BASE — {base.branch_label}
         </div>
 
         {oracleIntel?.found && (

@@ -13,21 +13,17 @@ import {
 } from './meshChatFlyout';
 import { endInfonetTerminalSession } from '@/lib/infonetTerminalSession';
 import { requestInfonetLeave } from '@/lib/infonetLeaveNotice';
-import { motion, AnimatePresence } from '@/lib/motion';
 import {
   Antenna,
   Minus,
   Plus,
   Send,
-  ArrowUp,
-  ArrowDown,
   Radio,
   Shield,
   Terminal,
   SquareTerminal,
   UserPlus,
   Lock,
-  Check,
   X,
   Ban,
   MapPin,
@@ -35,67 +31,21 @@ import {
   Eye,
 } from 'lucide-react';
 import {
-  isEncryptedGateEnvelope,
-  gateEnvelopeState,
-  gateEnvelopeDisplayText,
-} from '@/mesh/gateEnvelope';
-import {
-  getContactTrustSummary,
-  rootWitnessBadgeLabel,
-  rootWitnessContinuityLabel,
 } from '@/mesh/contactTrustSummary';
-import {
-  shortTrustFingerprint,
-} from '@/mesh/meshPrivacyHints';
-import {
-  shouldAllowRequestActions,
-} from '@/mesh/requestSenderRecovery';
 import { useMeshChatController } from './useMeshChatController';
-import { RepBadge } from './RepBadge';
-import { timeAgo } from './utils';
-import { MSG_COLORS } from './types';
+import { MeshDirectTargetChip } from './MeshDirectTargetChip';
+import { MeshMessageText } from './MeshMessageText';
+import { BodyPortal } from './BodyPortal';
+import { MeshDateSeparator } from './MeshDateSeparator';
+import {
+  groupRepeatedMeshMessages,
+  meshAbsoluteTime,
+  meshDayLabel,
+  meshMessageKeys,
+  meshSenderColor,
+  timeAgo,
+} from './utils';
 import type { MeshChatProps, Tab } from './types';
-
-function describeGateCompatConsentPrompt(action: string): string {
-  switch (String(action || '')) {
-    case 'decrypt':
-      return 'Use compatibility mode for this room to read messages on this device.';
-    case 'compose':
-    case 'post':
-      return 'Use compatibility mode for this room to send messages on this device.';
-    default:
-      return 'Use compatibility mode for this room on this device.';
-  }
-}
-
-function describeGateCompatReason(reason: string, gateId: string): string {
-  const normalizedGate = String(gateId || '').trim().toLowerCase();
-  const detail = String(reason || '').trim().toLowerCase();
-  if (!detail || detail === 'browser_local_gate_crypto_unavailable') {
-    return 'Local gate crypto failed on this device.';
-  }
-  if (detail === 'browser_gate_worker_unavailable') {
-    return 'This runtime cannot use the local gate worker.';
-  }
-  if (detail.startsWith('browser_gate_state_resync_required:')) {
-    return normalizedGate
-      ? `Local ${normalizedGate} state needs a resync on this device.`
-      : 'Local gate state needs a resync on this device.';
-  }
-  if (
-    detail.startsWith('browser_gate_state_mapping_missing_group:') ||
-    detail === 'browser_gate_state_active_member_missing'
-  ) {
-    return 'Local gate state is incomplete on this device.';
-  }
-  if (detail === 'worker_gate_wrap_key_missing') {
-    return 'Secure local gate storage is unavailable in this browser.';
-  }
-  if (detail === 'gate_mls_decrypt_failed') {
-    return 'Local gate decrypt failed on this device.';
-  }
-  return 'Local gate crypto failed on this device.';
-}
 
 // ─── Presentational Shell ──────────────────────────────────────────────────
 // Calls the controller hook and renders the full MeshChat UI.
@@ -118,7 +68,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     setActiveTab,
     inputValue,
     setInputValue,
-    busy,
     sendError,
     setSendError,
     identityWizardOpen,
@@ -131,7 +80,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     identityWizardStatus,
     setIdentityWizardStatus,
     meshQuickStatus,
-    meshSessionActive,
     publicMeshAddress,
     activePublicMeshAddress,
     meshView,
@@ -153,7 +101,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     refreshMeshMqttSettings,
     // Identity
     identity,
-    publicIdentity,
     hasStoredPublicLaneIdentity,
     hasPublicLaneIdentity,
     canUsePublicMeshInput,
@@ -162,62 +109,20 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     wormholeEnabled,
     wormholeReadyState,
     wormholeRnsReady,
-    wormholeRnsPeers,
-    wormholeRnsDirectReady,
-    privateInfonetReady,
     publicMeshBlockedByWormhole,
     anonymousModeEnabled,
     anonymousModeReady,
-    anonymousPublicBlocked,
-    anonymousDmBlocked,
-    unresolvedSenderSealCount,
     privacyProfile,
     // Frozen contract items
-    enqueueDmSend,
-    flushDmQueue,
-    secureDmBlocked,
-    selectedGateAccessReady,
-    selectedGateKeyStatus,
     // InfoNet
-    gates,
-    selectedGate,
-    setSelectedGate,
-    filteredInfoMessages,
-    infoVerification,
-    reps,
-    votedOn,
-    gateReplyContext,
-    setGateReplyContext,
-    showCreateGate,
-    setShowCreateGate,
-    newGateId,
-    setNewGateId,
-    newGateName,
-    setNewGateName,
-    newGateMinRep,
-    setNewGateMinRep,
-    gateError,
-    setGateError,
-    gateCompatConsentPrompt,
-    gateResyncTarget,
     gatePersonaBusy,
-    gateKeyBusy,
-    gateResyncBusy,
     gatePersonaPromptOpen,
-    selectedGatePersonaList,
-    selectedGateActivePersona,
-    selectedGateActivePersonaId,
-    selectedGateCompatActive,
-    selectedGateMeta,
-    nativeAuditReport,
-    nativeAuditSummary,
     gatePersonaPromptTitle,
     gatePersonaPromptPersonaList,
     gatePersonaDraftLabel,
     setGatePersonaDraftLabel,
     gatePersonaPromptError,
     setGatePersonaPromptError,
-    gatePersonaPromptGateId,
     // Meshtastic
     meshRegion,
     setMeshRegion,
@@ -228,40 +133,12 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     activeChannels,
     filteredMeshMessages,
     meshInboxMessages,
+    showMeshPackets,
+    setShowMeshPackets,
     // Dead Drop / DM
-    contacts,
-    contactList,
-    selectedContact,
-    setSelectedContact,
-    selectedContactInfo,
-    dmView,
-    setDmView,
-    dmMessages,
-    setDmMessages,
-    dmMaintenanceBusy,
-    lastDmTransport,
-    sasPhrase,
-    showSas,
-    setShowSas,
-    sasConfirmInput,
-    setSasConfirmInput,
-    geoHintEnabled,
-    decoyEnabled,
-    dmUnread,
-    accessRequests,
-    pendingSent,
-    addContactId,
-    setAddContactId,
-    showAddContact,
-    setShowAddContact,
     totalDmNotify,
-    dmTransportMode,
-    dmTransportStatus,
-    dmTrustHint,
-    dmTrustPrimaryAction,
     // Mute
     mutedUsers,
-    mutedArray,
     senderPopup,
     setSenderPopup,
     muteConfirm,
@@ -269,26 +146,13 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     senderPopupContact,
     // Handlers
     handleSend,
-    handleVote,
-    handleCreateGate,
-    handleCreateGatePersona,
-    handleSelectGatePersona,
-    handleRetireGatePersona,
-    handleRotateGateKey,
-    handleResyncGateState,
-    handleApproveGateCompatFallback,
-    handleUnlockEncryptedGate,
-    handleReplyToGateMessage,
     handleReplyToMeshAddress,
     handleSenderClick,
     handleMute,
     handleUnmute,
     handleLocateUser,
     handleRequestAccess,
-    handleAcceptRequest,
-    handleDenyRequest,
     handleBlockDM,
-    handleVouch,
     openChat,
     handleCreatePublicIdentity,
     handleQuickCreatePublicIdentity,
@@ -299,33 +163,23 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     enterInfonetWormholeLane,
     infonetLaunchGate,
     clearInfonetLaunchGate,
-    handleRefreshSelectedContact,
-    handleResetSelectedContact,
-    handleTrustSelectedRemotePrekey,
-    handleConfirmSelectedContactSas,
-    handleRecoverSelectedContactRootContinuity,
     openIdentityWizard,
-    openGatePersonaPrompt,
     closeGatePersonaPrompt,
     submitGatePersonaPrompt,
     selectSavedGatePersona,
     remainAnonymousInGate,
     displayPublicMeshSender,
-    voteScopeKey,
     openTerminal,
-    focusInputComposer,
-    refreshNativeAuditReport,
     // Derived display
     inputDisabled,
+    draftInput,
     privateLaneHint,
     privateInfonetBlockedDetail,
-    privateInfonetTransportReady,
-    dashboardRestrictedTab,
-    dashboardRestrictedTitle,
-    dashboardRestrictedDetail,
     wormholeDescriptor,
     // Refs
     messagesEndRef,
+    hasNewMeshMessages,
+    jumpToLatestMessage,
     inputRef,
     popupRef,
     cursorMirrorRef,
@@ -336,35 +190,16 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     setInputFocused,
     handlePanelClick,
     syncCursorPosition,
-    recentPrivateFallback,
-    recentPrivateFallbackReason,
     onSettingsClick,
   } = ctrl;
+  const channelMessageGroups = groupRepeatedMeshMessages(filteredMeshMessages);
+  const inboxMessageKeys = meshMessageKeys(meshInboxMessages);
 
   useEffect(() => {
     if (activeTab !== 'dms') {
       setShellExpanded(false);
     }
   }, [activeTab]);
-  const selectedContactTrustSummary = selectedContactInfo
-    ? getContactTrustSummary(selectedContactInfo)
-    : null;
-  const dmTrustPrimaryActionRequiresInviteImport =
-    selectedContactTrustSummary?.recommendedAction === 'import_invite';
-  const dmTrustPrimaryButtonLabel =
-    dmTrustPrimaryActionRequiresInviteImport || !showSas ? dmTrustPrimaryAction : 'HIDE SAS';
-  const handleDmTrustPrimaryAction = () => {
-    if (dmTrustPrimaryActionRequiresInviteImport) {
-      openTerminal();
-      return;
-    }
-    setShowSas((prev) => !prev);
-  };
-  const handleRequestComposerAction = () => {
-    const pasted = addContactId.trim();
-    if (!pasted) return;
-    void handleRequestAccess(pasted);
-  };
   const meshActivationText =
     publicMeshBlockedByWormhole
       ? hasStoredPublicLaneIdentity
@@ -811,6 +646,18 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                         MESSAGE
                       </button>
                     </div>
+                    <button
+                      onClick={() => setShowMeshPackets((prev) => !prev)}
+                      aria-pressed={showMeshPackets}
+                      title={showMeshPackets ? 'Hide non-text packets' : 'Show non-text packets'}
+                      className={`ml-auto px-2 py-0.5 text-[11px] font-mono tracking-wider border transition-colors ${
+                        showMeshPackets
+                          ? 'border-slate-500/40 text-slate-300 bg-slate-900/30'
+                          : 'border-[var(--border-primary)]/40 text-[var(--text-muted)] hover:text-slate-300'
+                      }`}
+                    >
+                      PACKETS
+                    </button>
                   </div>
                   <div className="flex-1 overflow-y-auto styled-scrollbar sb-scroll-fade px-3 py-1.5 border-l-2 border-cyan-800/25">
                     {meshView === 'message' && (
@@ -1029,7 +876,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                           </div>
                         )}
                         {meshInboxMessages.map((m, i) => (
-                          <div key={`${m.timestamp}-${i}`} className="py-0.5 leading-[1.65]">
+                          <div key={inboxMessageKeys[i]} className="py-0.5 leading-[1.65]">
                             <div className="flex items-start gap-1.5 text-[12px] font-mono">
                               <button
                                 onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
@@ -1041,11 +888,15 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                                 <div className="text-[10px] text-amber-200/70 mb-0.5">
                                   TO {activePublicMeshAddress.toUpperCase()}
                                 </div>
-                                <div className="break-words whitespace-pre-wrap text-amber-100/90">
-                                  {m.text}
-                                </div>
+                                <MeshMessageText
+                                  text={m.text}
+                                  className="block text-amber-100/90"
+                                />
                               </div>
-                              <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
+                              <span
+                                className="text-[var(--text-muted)] shrink-0 text-[11px]"
+                                title={meshAbsoluteTime(m.timestamp)}
+                              >
                                 {timeAgo(m.timestamp)}
                               </span>
                             </div>
@@ -1054,26 +905,56 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                       </>
                     )}
                     {meshView === 'channel' &&
-                      filteredMeshMessages.map((m, i) => (
-                        <div key={`${m.timestamp}-${i}`} className="py-0.5 leading-[1.65]">
-                          <div className="flex gap-1.5 text-[12px] font-mono">
-                            <button
-                              onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
-                              className="text-green-400 shrink-0 hover:text-green-300 hover:underline cursor-pointer"
+                      channelMessageGroups.map((group, i) => {
+                        const m = group.message;
+                        const day = meshDayLabel(m.timestamp);
+                        const showDay =
+                          day !== '' &&
+                          (i === 0 || meshDayLabel(channelMessageGroups[i - 1].message.timestamp) !== day);
+                        return (
+                          <React.Fragment key={group.key}>
+                            {showDay && <MeshDateSeparator label={day} />}
+                            <div
+                              className={`py-0.5 leading-[1.65] ${m.kind && m.kind !== 'text' ? 'opacity-50 italic' : ''}`}
                             >
-                              {displayPublicMeshSender(m.from)}
-                            </button>
-                            <span
-                              className={`${MSG_COLORS[i % MSG_COLORS.length]} break-words whitespace-pre-wrap flex-1`}
-                            >
-                              {m.text}
-                            </span>
-                            <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
-                              {timeAgo(m.timestamp)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                              <div className="flex gap-1.5 text-[12px] font-mono">
+                                <button
+                                  onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
+                                  className="text-green-400 shrink-0 hover:text-green-300 hover:underline cursor-pointer"
+                                >
+                                  {displayPublicMeshSender(m.from)}
+                                </button>
+                                <MeshMessageText
+                                  text={m.text}
+                                  className={meshSenderColor(m.from)}
+                                />
+                                {group.count > 1 && (
+                                  <span
+                                    className="text-amber-300/80 shrink-0 text-[11px]"
+                                    title={`First ${meshAbsoluteTime(m.timestamp)}, last ${meshAbsoluteTime(group.latest)}`}
+                                  >
+                                    ×{group.count}
+                                  </span>
+                                )}
+                                <span
+                                  className="text-[var(--text-muted)] shrink-0 text-[11px]"
+                                  title={meshAbsoluteTime(group.latest)}
+                                >
+                                  {timeAgo(group.latest)}
+                                </span>
+                              </div>
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                    {meshView === 'channel' && hasNewMeshMessages && (
+                      <button
+                        onClick={jumpToLatestMessage}
+                        className="sticky bottom-1 mx-auto block rounded border border-green-500/40 bg-black/80 px-2 py-0.5 text-[11px] font-mono text-green-300 hover:bg-green-950/60 cursor-pointer"
+                      >
+                        New messages ↓
+                      </button>
+                    )}
                     <div ref={messagesEndRef} />
                   </div>
                 </>
@@ -1134,7 +1015,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                   {meshQuickStatus?.text || meshActivationText}
                 </div>
               )}
-              <div className="flex items-center gap-2 px-3 pb-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
                 {activeTab === 'meshtastic' && !canUsePublicMeshInput ? (
                   <button
                     onClick={handleMeshActivationAction}
@@ -1149,26 +1030,21 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                       {meshActivationSideLabel}
                     </span>
                   </button>
-                ) : activeTab === 'meshtastic' && meshDirectTarget ? (
-                  <button
-                    onClick={() => {
-                      setMeshDirectTarget('');
-                      setMeshAddressDraft('');
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 border border-amber-700/40 bg-amber-950/10 text-amber-200 hover:bg-amber-950/20 hover:border-amber-500/50 transition-colors"
-                  >
-                    <span className="inline-flex items-center gap-2 text-sm font-mono tracking-[0.2em]">
-                      <Send size={11} />
-                      DIRECT TO {meshDirectTarget.toUpperCase()}
-                    </span>
-                    <span className="text-[12px] font-mono text-amber-200/70">RETURN TO CHANNEL</span>
-                  </button>
                 ) : (
                   <>
+                    {activeTab === 'meshtastic' && meshDirectTarget && (
+                      <MeshDirectTargetChip
+                        target={meshDirectTarget}
+                        onClear={() => {
+                          setMeshDirectTarget('');
+                          setMeshAddressDraft('');
+                        }}
+                      />
+                    )}
                     <span className="text-[11px] text-cyan-400 select-none shrink-0 font-mono" style={{ textShadow: '0 0 6px rgba(34,211,238,0.4)' }}>
                       &gt;
                     </span>
-                    <div className="relative flex-1">
+                    <div className="relative flex-1 min-w-[12rem]">
                       <div
                         ref={cursorMirrorRef}
                         aria-hidden="true"
@@ -1204,11 +1080,12 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                           }
                         }}
                         placeholder=""
-                        disabled={inputDisabled}
+                        disabled={draftInput.disabled}
+                        readOnly={draftInput.readOnly}
                         rows={1}
                         className="w-full bg-transparent text-[11px] font-mono text-cyan-400 outline-none border-none resize-none placeholder:text-[var(--text-muted)] disabled:opacity-30 leading-[1.65] caret-transparent min-h-[18px] max-h-24 pr-1"
                       />
-                      {!busy && !inputDisabled && inputFocused && (
+                      {!draftInput.readOnly && !draftInput.disabled && inputFocused && (
                         <span
                           className="absolute pointer-events-none w-[7px] h-[14px] bg-cyan-400/90 animate-[blink_1s_step-end_infinite]"
                           style={{
@@ -1622,6 +1499,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
 
       {/* ─── SENDER POPUP (fixed position) ─── */}
       {senderPopup && (
+        <BodyPortal>
         <div
           ref={popupRef}
           className="fixed z-[500] bg-[var(--bg-primary)]/95 border border-[var(--border-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.4)] backdrop-blur-sm py-1 min-w-[140px]"
@@ -1733,6 +1611,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
             </>
           )}
         </div>
+        </BodyPortal>
       )}
 
       {/* ─── MUTE CONFIRMATION DIALOG ─── */}

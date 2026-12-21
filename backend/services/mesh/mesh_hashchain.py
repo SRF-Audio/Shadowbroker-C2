@@ -1973,7 +1973,6 @@ class Infonet:
         if not hasattr(self, "_cold_segments") or self._cold_segments is None:
             self._cold_segments = []
         seg_no = len(self._cold_segments)
-        # Keeps the historical ".orjson" suffix so segment names stay consistent.
         filename = f"cold_{seg_no:08d}.orjson"
         path = CHAIN_COLD_DIR / filename
         _atomic_write_bytes(path, json_bytes.dumps(cold))

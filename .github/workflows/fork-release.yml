@@ -1,0 +1,81 @@
+name: Fork Release
+
+on:
+  workflow_run:
+    workflows: ["Docker Publish"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: jq
+      - name: Tag the published images and print their pins
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version frontend/package.json)"
+          tag="${version}-c2.${RUN_NUMBER}"
+          short="sha-${SOURCE_SHA:0:12}"
+          built=0
+          pins=""
+          for component in frontend backend; do
+            base="ghcr.io/${GITHUB_REPOSITORY,,}-${component}"
+            if python3 -I tooling/ci/registry.py exists "${base}:${short}"; then
+              source="${base}:${short}"
+              built=1
+              origin="built from this commit"
+            else
+              source="${base}:latest"
+              origin="unchanged, reusing the last published image"
+            fi
+            digest="$(python3 -I tooling/ci/registry.py digest "$source")"
+            pins+="${component}:"$'\n'"  repository: ${base}"$'\n'"  tag: ${tag}@${digest}"$'\n'
+            echo "${component}: ${origin}" >> components.txt
+            echo "${base} ${digest}" >> digests.txt
+          done
+          if [ "$built" -eq 0 ]; then
+            {
+              echo "## No release for ${SOURCE_SHA:0:12}"
+              echo
+              echo "No image was built for this commit, so there is nothing new to pin."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          while read -r base digest; do
+            python3 -I tooling/ci/registry.py tag "${base}@${digest}" "${tag}" "${short}" >/dev/null
+          done < digests.txt
+          {
+            echo "## Fork images for ${SOURCE_SHA:0:12}"
+            echo
+            sed 's/^/- /' components.txt
+            echo
+            echo '```yaml'
+            printf '%s' "$pins"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
