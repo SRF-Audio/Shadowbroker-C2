@@ -18,7 +18,7 @@ concurrency:
 jobs:
   tag:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
     timeout-minutes: 15
     env:
       SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -26,14 +26,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ env.SOURCE_SHA }}
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          python-version: "3.11"
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: jq
       - name: Tag the published images and print their pins
         env:
           RUN_NUMBER: ${{ github.run_number }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           version="$(jq -r .version frontend/package.json)"
@@ -43,7 +46,7 @@ jobs:
           pins=""
           for component in frontend backend; do
             base="ghcr.io/${GITHUB_REPOSITORY,,}-${component}"
-            if docker buildx imagetools inspect "${base}:${short}" >/dev/null 2>&1; then
+            if python3 -I tooling/ci/registry.py exists "${base}:${short}"; then
               source="${base}:${short}"
               built=1
               origin="built from this commit"
@@ -51,7 +54,7 @@ jobs:
               source="${base}:latest"
               origin="unchanged, reusing the last published image"
             fi
-            digest="$(docker buildx imagetools inspect "$source" --format '{{.Manifest.Digest}}')"
+            digest="$(python3 -I tooling/ci/registry.py digest "$source")"
             pins+="${component}:"$'\n'"  repository: ${base}"$'\n'"  tag: ${tag}@${digest}"$'\n'
             echo "${component}: ${origin}" >> components.txt
             echo "${base} ${digest}" >> digests.txt
@@ -65,7 +68,7 @@ jobs:
             exit 0
           fi
           while read -r base digest; do
-            docker buildx imagetools create -t "${base}:${tag}" -t "${base}:${short}" "${base}@${digest}"
+            python3 -I tooling/ci/registry.py tag "${base}@${digest}" "${tag}" "${short}" >/dev/null
           done < digests.txt
           {
             echo "## Fork images for ${SOURCE_SHA:0:12}"

@@ -37,7 +37,7 @@ The workflow authenticates with a classic personal access token with only the `p
 - Pushes to `main` use the same rules on the files of the push. Docs-only and ignored-path pushes skip `ci.yml` and `docker-publish.yml` entirely with a `paths-ignore` list (kept in step with `docs` and `ignored` in `paths.json`), so Docker Publish and Fork Release never run for them. Tags and any change whose files cannot be determined run every job.
 - On a push to `main`, an image is rebuilt only when its inputs changed since the commit recorded in the label of the last published `:latest` image (`tooling/ci/published-revision`), not since the previous push. A commit whose run was superseded therefore cannot be forgotten by the next one.
 - Docker Publish runs one at a time on `main` (`cancel-in-progress: false` keeps only the newest waiting run, which is safe because the next run compares against what was actually published). Every built image also gets an immutable `sha-<12>` tag. Fork Release pins from that tag, never from `:latest`; a component not rebuilt for the commit reuses the last published image, and a commit with no built image produces no release.
-- Registry-facing steps have timeouts, and `setup-buildx-action` is retried once in the build jobs. Merge and release jobs use the preinstalled `docker buildx imagetools` and do not set up a builder. A changed file that no rule claims runs the product jobs (frontend, backend, Windows), so an unknown path never skips a check.
+- Registry-facing steps have timeouts. A changed file that no rule claims runs the product jobs (frontend, backend, Windows), so an unknown path never skips a check.
 - Always run on pull requests: `upstream-clean`, `Secret Scan`, `Detect changed paths`. Docs-only changes run only `docs` (codespell and Prettier on the changed Markdown files; `.github/README.md` is generated and `README.md` is upstream's file and not Prettier-formatted, so both are excluded from Prettier).
 - Backend smoke tests read `.env.example`, `docker-compose*.yml` and `docs/mesh/`, so those paths are in the backend group. When a test starts reading another path outside its own directory, add that path to the group in `paths.json`.
 - Image builds on pull requests run only when frontend or backend inputs change.
@@ -50,6 +50,13 @@ The workflow authenticates with a classic personal access token with only the `p
 - Only GitHub-owned actions are allowed by the repository's Actions policy. Do not add third-party actions; install the tool through `tooling/bin/setup` instead.
 - Never use `pull_request_target` or `workflow_run` with a checkout of untrusted code.
 - Runner configuration is fork-only and never reaches upstream. `tooling/upstream/fork_paths.txt` lists `.github/workflows/` and `.github/actions/`, so the `upstream-clean` check fails any upstream-bound clean branch whose diff against `upstream-main` touches a workflow or local action, whatever it contains. A fix that truly needs an upstream workflow change is a separate decision made by the owner, not a `fix/` branch.
+
+## Image builds
+
+- No workflow uses a `docker/*` action. Images build through `tooling/ci/image-build` with an explicit engine: Buildah on the `rainsong-shadowbroker-build` runner for amd64 on pushes to `main` and tags, and the Docker CLI on hosted runners for arm64 and for pull request builds, which never push.
+- Each platform image is pushed as `sha-<12>-<arch>` and its digest is recorded. `tooling/ci/image-merge` creates the multi-platform index (`latest` and `sha-<12>` on `main`, the version and `major.minor` on version tags) and `tooling/ci/registry.py` reads and retags manifests over the registry HTTP API, so merge and release jobs need no container engine and run on `rainsong-shadowbroker`.
+- The build runner is for trusted triggers only. Never point a `pull_request` job at `rainsong-shadowbroker-build`; pull request image builds use a hosted runner.
+- `status-image-smoke` starts a container, so it stays on a hosted runner; the build runner has no container runtime to run one.
 
 ## Generated privacy core wasm
 

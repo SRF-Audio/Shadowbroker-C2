@@ -124,18 +124,25 @@ jobs:
   toolchain-image:
     needs: changes
     if: needs.changes.outputs.toolchain == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'push' && 'rainsong-shadowbroker-build' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
+    env:
+      IMAGE: ghcr.io/srf-audio/shadowbroker-toolchain
+      TOOLCHAIN_ENGINE: ${{ github.event_name == 'push' && 'buildah' || 'docker' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build
-        run: bash tooling/bin/build-toolchain ghcr.io/srf-audio/shadowbroker-toolchain:${{ github.sha }}
+        run: bash tooling/bin/build-toolchain "${IMAGE}:${{ github.sha }}"
       - name: Publish
         if: github.event_name == 'push'
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/auth.json
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push ghcr.io/srf-audio/shadowbroker-toolchain:${{ github.sha }}
-          docker tag ghcr.io/srf-audio/shadowbroker-toolchain:${{ github.sha }} ghcr.io/srf-audio/shadowbroker-toolchain:latest
-          docker push ghcr.io/srf-audio/shadowbroker-toolchain:latest
+          printf '%s' "$REGISTRY_TOKEN" | buildah login -u "$REGISTRY_USER" --password-stdin ghcr.io
+          buildah push "${IMAGE}:${{ github.sha }}" "docker://${IMAGE}:${{ github.sha }}"
+          buildah push "${IMAGE}:${{ github.sha }}" "docker://${IMAGE}:latest"

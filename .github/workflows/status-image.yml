@@ -13,9 +13,6 @@ concurrency:
   group: status-image
   cancel-in-progress: false
 
-env:
-  REGISTRY: ghcr.io
-
 jobs:
   build:
     runs-on: ${{ matrix.runner }}
@@ -25,68 +22,43 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ubuntu-latest
+            runner: rainsong-shadowbroker-build
+            engine: buildah
             name: amd64
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
+            engine: docker
             name: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Lowercase the image name
-        run: echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}-status" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
-        with:
-          context: .
-          file: tooling/status/Dockerfile
-          platforms: ${{ matrix.platform }}
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
-      - name: Export the digest
-        run: |
-          mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          touch "/tmp/digests/${digest#sha256:}"
+      - name: Build the image and push it
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tooling/ci/image-build status "${{ matrix.platform }}" "${{ matrix.engine }}" true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: digests-status-${{ matrix.name }}
-          path: /tmp/digests/*
+          path: /tmp/digests/status/*
           if-no-files-found: error
           retention-days: 1
 
   merge:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: rainsong-shadowbroker
     timeout-minutes: 10
     steps:
-      - name: Lowercase the image name and name the commit tag
-        run: |
-          echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}-status" >> "$GITHUB_ENV"
-          echo "COMMIT_TAG=sha-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          path: /tmp/digests
+          path: /tmp/digests/status
           pattern: digests-status-*
           merge-multiple: true
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Create the manifest and print the pin
-        working-directory: /tmp/digests
-        run: |
-          set -euo pipefail
-          image="${REGISTRY}/${IMAGE_NAME}"
-          docker buildx imagetools create -t "${image}:${COMMIT_TAG}" -t "${image}:latest" $(printf "${image}@sha256:%s " *)
-          digest="$(docker buildx imagetools inspect "${image}:${COMMIT_TAG}" --format '{{.Manifest.Digest}}')"
-          echo "${image}:${COMMIT_TAG}@${digest}"
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tooling/ci/image-merge status
