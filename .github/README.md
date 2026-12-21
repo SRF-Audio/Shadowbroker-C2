@@ -29,6 +29,8 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 ### Open pull requests
 
 - [#326](https://github.com/SRF-Audio/ShadowBroker-C2/pull/326) Sync fork with upstream b6d9fa9 (ready for review)
+- [#328](https://github.com/SRF-Audio/ShadowBroker-C2/pull/328) Draw the secondary ring dashed magenta (ready for review)
+- [#329](https://github.com/SRF-Audio/ShadowBroker-C2/pull/329) Add BRAA line between selected tracks (ready for review)
 
 ### Epics
 
@@ -141,7 +143,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 | 18 | [#55](https://github.com/SRF-Audio/ShadowBroker-C2/issues/55) | closed | [#282](https://github.com/SRF-Audio/ShadowBroker-C2/issues/282) merged | none | none | not opened | none | none |
 | 19 | [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105) | open | [#288](https://github.com/SRF-Audio/ShadowBroker-C2/issues/288) closed | none | none | not opened | [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298) | none |
 | 20 | [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48) | closed | [#285](https://github.com/SRF-Audio/ShadowBroker-C2/issues/285) merged | none | none | not opened | none | none |
-| 21 | [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) | open | none | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47), [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48) | none |
+| 21 | [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) | open | [#329](https://github.com/SRF-Audio/ShadowBroker-C2/issues/329) open | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47), [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48) | none |
 | 22 | [#50](https://github.com/SRF-Audio/ShadowBroker-C2/issues/50) | open | none | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47) | none |
 | 23 | [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) | open | none | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47), [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) | none |
 | 24 | [#52](https://github.com/SRF-Audio/ShadowBroker-C2/issues/52) | open | none | none | none | not opened | [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) | none |
