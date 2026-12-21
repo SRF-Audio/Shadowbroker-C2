@@ -208,7 +208,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 119 changes, 7 of which are integrated upstream.
+This variant adds 120 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -343,6 +343,7 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Serve military base label and color from the backend | [#315](https://github.com/SRF-Audio/ShadowBroker-C2/pull/315) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d3fa1fb317c595c35d0227f43030419ea13627b7...db18cc9e737f59258dd792e0acd6807b93548a1b) | Fork only |
 | Resolve aircraft type, name and military flag in the backend | [#313](https://github.com/SRF-Audio/ShadowBroker-C2/pull/313) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d3fa1fb317c595c35d0227f43030419ea13627b7...ab6d0d2102293f76a27db4e165238ad9eec7c66d) | Fork only |
 | Serve satellite mission label and color from the backend | [#317](https://github.com/SRF-Audio/ShadowBroker-C2/pull/317) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6c4c630a3a044ba1410f6506f9c7ff5ace76de5d...dba90ab4fb17911b19756810d51dd57dd10752d0) | Fork only |
+| Build and publish images on the Buildah runner | [#319](https://github.com/SRF-Audio/ShadowBroker-C2/pull/319) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/175ba083b83e31a217f4c774bd9300263dc93cda...42c13b8c2a0b000ef0a30fe16ee0bd0c36dbd1cc) | Fork only |
 
 </details>
 
