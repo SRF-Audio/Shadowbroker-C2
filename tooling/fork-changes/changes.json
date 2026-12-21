@@ -123,6 +123,7 @@
     {"title": "Serve military base label and color from the backend", "kind": "unclassified", "pr": 315, "fork_issues": []},
     {"title": "Resolve aircraft type, name and military flag in the backend", "kind": "unclassified", "pr": 313, "fork_issues": []},
     {"title": "Serve satellite mission label and color from the backend", "kind": "unclassified", "pr": 317, "fork_issues": []},
-    {"title": "Build and publish images on the Buildah runner", "kind": "unclassified", "pr": 319, "fork_issues": []}
+    {"title": "Build and publish images on the Buildah runner", "kind": "unclassified", "pr": 319, "fork_issues": []},
+    {"title": "Fix Buildah image builds that fail at apt-get", "kind": "unclassified", "pr": 321, "fork_issues": []}
   ]
 }
