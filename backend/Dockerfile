@@ -1,6 +1,8 @@
 # ---- Stage 1: Compile privacy-core Rust library ----
 FROM --platform=$BUILDPLATFORM rust:1.100-slim-bookworm AS rust-builder
 
+RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     git \
@@ -23,6 +25,8 @@ FROM python:3.11-slim-bookworm
 WORKDIR /app
 
 # Install Node.js (for AIS WebSocket proxy), curl (for network fallback), and
+RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
+
 # Tor (for Wormhole/remote-agent .onion transport; hides the node's IP).
 # Reticulum (rns) comes in with the Python dependencies below; it has its own
 # license, see backend/third_party/reticulum/NOTICE.md.
