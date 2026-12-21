@@ -9,6 +9,12 @@ jobs:
     runs-on: rainsong-shadowbroker-build
     steps:
       - run: |
+          set -euo pipefail
+          src="$(ls /etc/containers/storage.conf /usr/share/containers/storage.conf 2>/dev/null | head -n1)"
+          echo "storage config: $src"
+          grep -n -E '^[[:space:]]*(driver|runroot|graphroot|mount_program|mountopt)' "$src" || true
+          sed -E '/^[[:space:]]*mount_program/d' "$src" > "$RUNNER_TEMP/storage.conf"
+          export CONTAINERS_STORAGE_CONF="$RUNNER_TEMP/storage.conf"
           printf 'FROM docker.io/library/alpine:3.22\nRUN adduser -D x && chown x /tmp && chroot / true\n' > Dockerfile
           buildah bud -t proof .
 
