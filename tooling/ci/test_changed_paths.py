@@ -20,6 +20,12 @@ class Classify(unittest.TestCase):
     def test_frontend_only(self):
         self.assertEqual(on("frontend/src/app/page.tsx"), {"frontend", "image_frontend", "code"})
 
+    def test_privacy_core_change_runs_frontend_and_backend(self):
+        self.assertEqual(
+            on("privacy-core/src/lib.rs"),
+            {"frontend", "backend", "windows", "image_frontend", "image_backend", "code"},
+        )
+
     def test_backend_only(self):
         self.assertEqual(
             on("backend/services/x.py"),

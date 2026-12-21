@@ -16,6 +16,10 @@ export interface FlightBase {
   speed_knots: number | null;
   registration: string;
   model: string;
+  type_code?: string;
+  type_name?: string;
+  is_military?: boolean;
+  photo_key?: string;
   icao24: string;
   squawk?: string;
   aircraft_category?: string;
@@ -62,12 +66,14 @@ export interface TrackedFlight extends FlightBase {
   type: 'tracked_flight';
   alert_category?: string;
   alert_operator?: string;
+  potus_fleet?: string;
   alert_special?: string;
   alert_flag?: string;
   alert_color?: string;
   alert_wiki?: string;
   alert_type?: string;
   alert_tags?: string[];
+  alert_military?: boolean;
   alert_link?: string;
   alert_socials?: { twitter?: string; instagram?: string };
   tracked_name?: string;
@@ -173,6 +179,8 @@ export interface Satellite {
   id: number;
   name: string;
   mission: SatelliteMission;
+  mission_label: string;
+  color: string;
   sat_type: string;
   country: string;
   wiki?: string;
@@ -460,6 +468,8 @@ export interface MilitaryBase {
   country: string;
   operator: string;
   branch: string;
+  branch_label: string;
+  color: string;
   lat: number;
   lng: number;
 }
@@ -1350,10 +1360,16 @@ export interface MaplibreViewerProps {
   activeLayers: ActiveLayers;
   activeStyle?: string;
   activeFilters?: Record<string, string[]>;
+  filterFitRevision?: number;
+  filterHighlightEnabled?: boolean | null;
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;
   selectedEntity: SelectedEntity | null;
+  secondaryEntity?: SelectedEntity | null;
+  onSecondaryEntityClick?: (entity: SelectedEntity) => void;
+  onSecondaryClear?: () => void;
+  onSwapSelection?: () => void;
   pinSelectRequest?: { id: string; ts: number } | null;
   pinsVersion?: number;
   onMouseCoords: (coords: { lat: number; lng: number }) => void;

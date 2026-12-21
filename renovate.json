@@ -18,6 +18,28 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["GH_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "cli/cli",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["JQ_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "jqlang/jq",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^jq-(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["RUSTUP_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "rust-lang/rustup",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
       "matchStrings": ["HELM_VERSION=(?<currentValue>\\S+)"],
       "depNameTemplate": "helm/helm",
       "datasourceTemplate": "github-releases"

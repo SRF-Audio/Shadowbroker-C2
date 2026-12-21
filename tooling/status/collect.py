@@ -111,7 +111,6 @@ query($owner:String!,$name:String!,$after:String){
     pageInfo{hasNextPage endCursor}
     nodes{
       number state isDraft merged headRefName headRefOid reviewDecision
-      latestReviews(first:20){nodes{state commit{oid}}}
       headRepositoryOwner{login}
       closingIssuesReferences(first:10){nodes{number}}
     }}}}
@@ -191,14 +190,60 @@ def review_state(node):
     return (node["reviewDecision"] or "").lower()
 
 
+def latest_reviews(reviews):
+    latest = {}
+    for review in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
+        login = (review.get("user") or {}).get("login")
+        if review["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED") and login:
+            latest[login] = review
+    return [
+        {"state": r["state"], "commit": {"oid": r["commit_id"]} if r.get("commit_id") else None}
+        for r in latest.values()
+        if r["state"] != "DISMISSED"
+    ]
+
+
+MAINTAINER_ROLES = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def maintainer_comment_after_head(comments, head_time, fork_owner):
+    for comment in comments:
+        author = (comment.get("user") or {}).get("login", "")
+        if (
+            comment.get("author_association") in MAINTAINER_ROLES
+            and author.lower() != fork_owner.lower()
+            and comment["created_at"] > head_time
+        ):
+            return True
+    return False
+
+
+def open_pr_facts(client, upstream, node, fork_owner):
+    number = node["number"]
+    pull = client.get(f"repos/{upstream}/pulls/{number}")
+    comments = client.pages(f"repos/{upstream}/issues/{number}/comments")
+    head = client.get(f"repos/{upstream}/commits/{node['headRefOid']}")
+    head_time = head["commit"]["committer"]["date"]
+    return {
+        "conflict": pull.get("mergeable_state") == "dirty",
+        "maintainer_commented_after_head": maintainer_comment_after_head(comments, head_time, fork_owner),
+    }
+
+
 def upstream_prs(client, upstream, fork_owner):
     owner, name = upstream.split("/")
     nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    nodes = [
+        n for n in nodes
+        if n["headRepositoryOwner"] and n["headRepositoryOwner"]["login"].lower() == fork_owner.lower()
+    ]
+    reviews = parallel(lambda n: client.pages(f"repos/{upstream}/pulls/{n['number']}/reviews"), nodes)
+    for node, fetched in zip(nodes, reviews):
+        node["latestReviews"] = {"nodes": latest_reviews(fetched)}
+    open_nodes = [n for n in nodes if n["state"] == "OPEN"]
+    facts = dict(zip((n["number"] for n in open_nodes), parallel(lambda n: open_pr_facts(client, upstream, n, fork_owner), open_nodes)))
     result = {}
     for node in nodes:
-        head_owner = node["headRepositoryOwner"]
-        if not head_owner or head_owner["login"].lower() != fork_owner.lower():
-            continue
         asking = [r for r in node["latestReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
         result[node["number"]] = {
             "state": node["state"].lower(),
@@ -209,6 +254,8 @@ def upstream_prs(client, upstream, fork_owner):
             "review": review_state(node),
             "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
             "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
+            "conflict": facts.get(node["number"], {}).get("conflict", False),
+            "maintainer_commented_after_head": facts.get(node["number"], {}).get("maintainer_commented_after_head", False),
             "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
         }
     return result

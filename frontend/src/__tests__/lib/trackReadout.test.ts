@@ -5,7 +5,6 @@ import {
   buildTrackReadout,
   formatFlightLevel,
   formatHeading,
-  formatSpeed,
   formatVectorTip,
 } from '@/lib/trackReadout';
 
@@ -18,12 +17,6 @@ describe('track readout formatting', () => {
     expect(formatHeading(null)).toBe('---');
   });
 
-  it('follows the global distance unit for speed', () => {
-    expect(formatSpeed(450, 'mi')).toBe('518 mph');
-    expect(formatSpeed(450, 'km')).toBe('833 km/h');
-    expect(formatSpeed(null, 'mi')).toBe('---');
-  });
-
   it('shows altitude as a three digit flight level', () => {
     expect(formatFlightLevel(10668)).toBe('350');
     expect(formatFlightLevel(914.4)).toBe('030');
@@ -32,9 +25,9 @@ describe('track readout formatting', () => {
   });
 
   it('labels the vector tip with minutes and distance in the chosen unit', () => {
-    expect(formatVectorTip(37.5, 5, 'mi')).toBe('5 min · 43.2 mi');
-    expect(formatVectorTip(37.5, 5, 'km')).toBe('5 min · 69.5 km');
-    expect(formatVectorTip(120, 5, 'km')).toBe('5 min · 222 km');
+    expect(formatVectorTip(37.5, 5, 'imperial')).toBe('5 min · 43.2 mi');
+    expect(formatVectorTip(37.5, 5, 'metric')).toBe('5 min · 69.5 km');
+    expect(formatVectorTip(120, 5, 'metric')).toBe('5 min · 222 km');
   });
 });
 

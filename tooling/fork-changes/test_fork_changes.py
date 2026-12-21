@@ -130,7 +130,8 @@ class Summary(unittest.TestCase):
     def test_counts_merged(self):
         text = self.render([described("A"), described("B", merged_at="f" * 40)])
         self.assertIn("adds 2 changes, 1 of which are integrated upstream.", text)
-        self.assertIn("## Merged into upstream", text)
+        self.assertIn("<summary><h2>Merged into upstream</h2></summary>", text)
+        self.assertEqual(text.count("<details>"), text.count("</details>"))
 
     def test_none_merged(self):
         self.assertIn(

@@ -11,21 +11,6 @@ export interface SatellitePopupProps {
   onClose: () => void;
 }
 
-const MISSION_LABELS: Record<string, string> = {
-  military_recon: '🔴 MILITARY RECON',
-  military_sar: '🔴 MILITARY SAR',
-  military_comms: '🔴 MILITARY COMMS',
-  sar: '🔷 SAR IMAGING',
-  sigint: '🟠 SIGINT / ELINT',
-  navigation: '🔵 NAVIGATION',
-  early_warning: '🟣 EARLY WARNING',
-  commercial_imaging: '🟢 COMMERCIAL IMAGING',
-  space_station: '🏠 SPACE STATION',
-  starlink: '🌐 STARLINK',
-  constellation: '🌐 CONSTELLATION',
-  communication: '📡 COMMUNICATION',
-};
-
 export function SatellitePopup({ sat, maneuverAlert, onClose }: SatellitePopupProps) {
   const isISS = sat.mission === 'space_station' && sat.name?.includes('ISS');
 
@@ -64,7 +49,7 @@ export function SatellitePopup({ sat, maneuverAlert, onClose }: SatellitePopupPr
         )}
         {sat.mission && (
           <div className="map-popup-row font-semibold">
-            {MISSION_LABELS[sat.mission] || `⚪ ${sat.mission.toUpperCase()}`}
+            {sat.mission_label}
           </div>
         )}
         <div className="map-popup-row">

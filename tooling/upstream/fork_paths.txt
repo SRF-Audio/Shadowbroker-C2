@@ -3,7 +3,7 @@ AGENTS.md
 .github/README.md
 .github/ISSUE_TEMPLATE/
 .github/pull_request_template.md
-.github/workflows/tooling.yml
-.github/workflows/upstream-pr.yml
-.github/workflows/fork-release.yml
+.github/workflows/
+.github/actions/
 renovate.json
+frontend/public/brand-fork/

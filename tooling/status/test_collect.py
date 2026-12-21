@@ -108,6 +108,57 @@ class Parsing(unittest.TestCase):
         self.assertEqual(issues[5]["blocked_by"], [9])
         self.assertEqual(issues[9]["state"], "closed")
 
+    def test_newer_maintainer_comment_comes_from_structured_fields(self):
+        def comment(when, role, login):
+            return {"created_at": when, "author_association": role, "user": {"login": login}}
+
+        head = "2026-12-14T10:00:00Z"
+        after = "2026-12-15T10:00:00Z"
+        before = "2026-12-13T10:00:00Z"
+        check = collect.maintainer_comment_after_head
+        self.assertTrue(check([comment(after, "OWNER", "maint")], head, "fork"))
+        self.assertFalse(check([comment(before, "OWNER", "maint")], head, "fork"))
+        self.assertFalse(check([comment(after, "CONTRIBUTOR", "other")], head, "fork"))
+        self.assertFalse(check([comment(after, "OWNER", "Fork")], head, "fork"))
+        self.assertFalse(check([], head, "fork"))
+
+    def test_upstream_prs_read_reviews_from_the_reviews_endpoint(self):
+        node = {
+            "number": 795, "state": "OPEN", "isDraft": False, "merged": False, "headRefName": "b",
+            "headRefOid": "new", "reviewDecision": "CHANGES_REQUESTED",
+            "headRepositoryOwner": {"login": "Fork"}, "closingIssuesReferences": {"nodes": []},
+        }
+        other = dict(node, number=1, headRepositoryOwner={"login": "someone"})
+        reviews = [
+            {"state": "CHANGES_REQUESTED", "commit_id": "old", "submitted_at": "2026-12-12T10:00:00Z", "user": {"login": "m"}},
+            {"state": "COMMENTED", "commit_id": "newer", "submitted_at": "2026-12-13T10:00:00Z", "user": {"login": "m"}},
+        ]
+
+        class Fake:
+            def graphql(self, query, **variables):
+                return {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": [node, other]}}}
+
+            def pages(self, path):
+                if path.endswith("/comments"):
+                    return [{"created_at": "2026-12-15T10:00:00Z", "author_association": "OWNER", "user": {"login": "maint"}}]
+                self.path = path
+                return reviews
+
+            def get(self, path):
+                if "/commits/" in path:
+                    return {"commit": {"committer": {"date": "2026-12-14T10:00:00Z"}}}
+                return {"mergeable_state": "dirty"}
+
+        client = Fake()
+        result = collect.upstream_prs(client, "up/stream", "fork")
+        self.assertEqual(list(result), [795])
+        self.assertEqual(client.path, "repos/up/stream/pulls/795/reviews")
+        self.assertEqual(result[795]["review"], "changes_requested")
+        self.assertEqual(result[795]["review_commit"], "old")
+        self.assertTrue(result[795]["review_stale"])
+        self.assertTrue(result[795]["conflict"])
+        self.assertTrue(result[795]["maintainer_commented_after_head"])
+
     def test_ancestry_uses_compare_status_and_caches(self):
         calls = []
 

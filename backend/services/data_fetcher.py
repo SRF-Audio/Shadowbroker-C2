@@ -811,6 +811,18 @@ def start_scheduler():
         misfire_grace_time=30,
     )
 
+    from services.fetchers.plane_alert import refresh_plane_alert_db as _refresh_plane_alert_db
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(_refresh_plane_alert_db, "plane_alert_refresh"),
+        "interval",
+        hours=24,
+        id="plane_alert_refresh",
+        max_instances=1,
+        misfire_grace_time=3600,
+        next_run_time=datetime.utcnow() + timedelta(seconds=20),
+    )
+
     # Slow tier — every 5 minutes
     _scheduler.add_job(
         lambda: _run_task_with_health(update_slow_data, "update_slow_data"),
@@ -1010,20 +1022,46 @@ def start_scheduler():
         misfire_grace_time=3600,
     )
 
-    # Aircraft metadata database — bulk refresh from OpenSky's public S3
-    # bucket every 5 days. Provides hex24 -> ICAO type so OpenSky-sourced
-    # flights (which lack 't' in /states/all) get aircraft category and
-    # fuel/CO2 emissions populated. Snapshots are monthly; 5 days catches
-    # newer drops without hammering the bucket.
     from services.fetchers.aircraft_database import refresh_aircraft_database
+    from services.fetchers.aircraft_types import refresh_aircraft_types
 
     _scheduler.add_job(
         lambda: _run_task_with_health(refresh_aircraft_database, "refresh_aircraft_database"),
         "interval",
-        days=5,
+        days=1,
         id="aircraft_database",
         max_instances=1,
         misfire_grace_time=3600,
+    )
+    _scheduler.add_job(
+        lambda: _run_task_with_health(refresh_aircraft_types, "refresh_aircraft_types"),
+        "interval",
+        days=1,
+        id="aircraft_types",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+
+    from services.memory_profile import log_memory_summary
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(log_memory_summary, "log_memory_summary"),
+        "interval",
+        minutes=5,
+        id="memory_profile_log",
+        max_instances=1,
+        misfire_grace_time=300,
+    )
+
+    from services.periodic_trim import trim_and_log
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(trim_and_log, "heap_trim"),
+        "interval",
+        minutes=5,
+        id="heap_trim",
+        max_instances=1,
+        misfire_grace_time=300,
     )
 
     # GDELT — every 30 minutes (downloads 32 ZIP files per call, avoid rate limits)
