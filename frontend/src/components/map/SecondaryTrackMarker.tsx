@@ -3,7 +3,7 @@
 import React from 'react';
 import { Marker } from 'react-map-gl/maplibre';
 
-export const SECONDARY_OVERLAY_COLOR = '#22d3ee';
+export const SECONDARY_OVERLAY_COLOR = '#f0abfc';
 
 type Props = {
   position: [number, number] | null;
@@ -19,7 +19,7 @@ function SecondaryTrackMarker({ position, label, canSwap, onSwap }: Props) {
         <Marker longitude={position[0]} latitude={position[1]} anchor="center" style={{ zIndex: 8 }}>
           <div
             data-testid="secondary-track-ring"
-            className="pointer-events-none relative h-7 w-7 rounded-full border-2"
+            className="pointer-events-none relative h-7 w-7 rounded-full border-2 border-dashed"
             style={{ borderColor: SECONDARY_OVERLAY_COLOR, boxShadow: '0 0 6px #000' }}
           >
             <span
