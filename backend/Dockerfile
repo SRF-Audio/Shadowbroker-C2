@@ -93,7 +93,8 @@ ENV PRIVACY_CORE_LIB=/app/libprivacy_core.so
 # Create a non-root user for security
 # Grant write access to /app so the auto-updater can extract files
 # Pre-create /app/data so mounted volumes inherit correct ownership
-RUN adduser --system --uid 1001 --home /app backenduser \
+RUN addgroup --system --gid 1001 backenduser \
+    && adduser --system --uid 1001 --ingroup backenduser --home /app backenduser \
     && mkdir -p /app/data \
     && chown -R backenduser /app \
     && chmod -R u+w /app
