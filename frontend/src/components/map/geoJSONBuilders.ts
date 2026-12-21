@@ -44,7 +44,7 @@ import type {
   SarAoi,
 } from '@/types/dashboard';
 import { classifyAircraft } from '@/utils/aircraftClassification';
-import { MISSION_COLORS, MISSION_ICON_MAP } from '@/components/map/icons/SatelliteIcons';
+import { MISSION_ICON_MAP } from '@/components/map/icons/SatelliteIcons';
 import { weatherIconId } from '@/components/map/icons/AircraftIcons';
 import { interpolatePosition, projectPoint } from '@/utils/positioning';
 import type { ShodanSearchMatch } from '@/types/shodan';
@@ -867,7 +867,7 @@ export function buildSatellitesGeoJSON(
             country: s.country || '',
             alt_km: s.alt_km || 0,
             wiki: s.wiki || '',
-            color: MISSION_COLORS[s.mission] || '#aaaaaa',
+            color: s.color,
             iconId:
               s.mission === 'space_station' && s.name?.includes('ISS')
                 ? 'sat-iss'
