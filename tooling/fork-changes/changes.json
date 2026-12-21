@@ -121,6 +121,7 @@
     {"title": "Run CI on the rainsong self-hosted runners", "kind": "unclassified", "pr": 311, "fork_issues": []},
     {"title": "Load unscoped live data while a data filter is set", "kind": "unclassified", "pr": 308, "fork_issues": []},
     {"title": "Serve military base label and color from the backend", "kind": "unclassified", "pr": 315, "fork_issues": []},
-    {"title": "Resolve aircraft type, name and military flag in the backend", "kind": "unclassified", "pr": 313, "fork_issues": []}
+    {"title": "Resolve aircraft type, name and military flag in the backend", "kind": "unclassified", "pr": 313, "fork_issues": []},
+    {"title": "Serve satellite mission label and color from the backend", "kind": "unclassified", "pr": 317, "fork_issues": []}
   ]
 }
