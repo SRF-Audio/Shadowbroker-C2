@@ -13,20 +13,6 @@ export const makeSatSvg = (color: string) => {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 };
 
-export const MISSION_COLORS: Record<string, string> = {
-  military_recon: '#ff3333',
-  military_sar: '#ff3333',
-  military_comms: '#ff6644',
-  sar: '#00e5ff',
-  sigint: '#ffffff',
-  navigation: '#4488ff',
-  early_warning: '#ff00ff',
-  commercial_imaging: '#44ff44',
-  space_station: '#ffdd00',
-  starlink: '#8899bb',
-  constellation: '#7799cc',
-};
-
 /** Special ISS icon — larger with built-in golden dashed halo ring */
 export const makeISSSvg = () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
