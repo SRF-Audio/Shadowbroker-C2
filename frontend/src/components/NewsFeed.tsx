@@ -780,7 +780,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                 <span className="text-[var(--text-primary)] text-xs font-bold">{airline}</span>
                             )}
                         </div>
-                        {/* Commercial: Airline company Wikipedia image */}
                         {airlineHasArticle && (
                             <div className="border-b border-[var(--border-primary)] pb-2">
                                 <WikiImage
