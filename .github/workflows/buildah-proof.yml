@@ -1,0 +1,11 @@
+name: buildah-proof
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: rainsong-shadowbroker-build
+    steps:
+      - run: |
+          printf 'FROM docker.io/library/alpine:3.22\nRUN adduser -D x && chown x /tmp && chroot / true\n' > Dockerfile
+          buildah bud -t proof .
