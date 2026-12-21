@@ -148,6 +148,25 @@ class Cleanliness(GitFixture):
         self.assertEqual(len(found), 1)
         self.assertIn("frontend/public/brand-fork/emblem-64.webp", found[0])
 
+    def test_runner_configuration_is_fork_owned(self):
+        patterns = clean.load_fork_paths()
+        for path in (
+            ".github/workflows/ci.yml",
+            ".github/workflows/docker-publish.yml",
+            ".github/workflows/new-job.yml",
+            ".github/actions/toolchain/action.yml",
+        ):
+            self.assertTrue(clean.is_fork_path(path, patterns), path)
+
+    def test_touching_a_workflow_fails(self):
+        self.run_git("checkout", "-q", "-b", "fix/w-upstream", "upstream-main")
+        self.commit(".github/workflows/ci.yml", "jobs: {}")
+        found = clean.problems(
+            "fix/w-upstream", "HEAD", "upstream-main", "main", clean.load_fork_paths(), ""
+        )
+        self.assertEqual(len(found), 1)
+        self.assertIn(".github/workflows/ci.yml", found[0])
+
     def test_non_upstream_branch_is_not_checked(self):
         self.run_git("checkout", "-q", "main")
         self.commit("fork.txt", "fork only")

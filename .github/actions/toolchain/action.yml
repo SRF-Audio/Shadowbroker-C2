@@ -1,0 +1,17 @@
+name: Install pinned tools
+description: Installs checksummed tools from tooling/versions.env into the runner user's home and puts them on PATH.
+inputs:
+  tools:
+    description: Space-separated tool names accepted by tooling/bin/setup.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_WORKSPACE/tooling/bin/setup" --install $TOOLS
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"

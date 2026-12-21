@@ -21,7 +21,7 @@ Every change follows the same steps. Nothing is opened on upstream by hand and n
 5. No fork PR edits the fork changes register, the work status table, `docs/fork-status.json` or `tooling/fork-changes/changes.json`. The Register workflow regenerates them on `main` and merges its own pull request.
 6. All required checks pass, then the PR merges with a merge commit. Squash and rebase are disabled because the register relies on the branch head being an ancestor of `main`.
 7. Never delete a clean `fix/*-upstream` branch while its upstream PR is open. The upstream PR is opened from it.
-8. Merging a fork PR never starts an upstream submission. After the owner confirms the change works on the live deployment, start Actions, Upstream PR, Run workflow with `fork_pr` set to the merged fork PR number and `verified_live` ticked. The run waits at the `upstream` environment for the owner's approval, so every waiting run is one that is ready. On approval it opens `SRF-Audio:<clean branch>` against `BigBodyCobain/Shadowbroker:main` with `maintainer_can_modify` false, comments the upstream PR link on the fork issue, and opens a bookkeeping PR that records `upstream_branch` and `upstream_pr` and regenerates the README register. Merge that PR.
+8. Merging a fork PR never starts an upstream submission. After the owner confirms the change works on the live deployment, start Actions, Upstream PR, Run workflow with `fork_pr` set to the merged fork PR number and `verified_live` ticked. The run waits at the `upstream` environment for the owner's approval, so every waiting run is one that is ready. Before opening anything it runs the same clean check against the clean branch as it stands at that moment, so commits pushed after the fork PR merged cannot go upstream unchecked. On approval it opens `SRF-Audio:<clean branch>` against `BigBodyCobain/Shadowbroker:main` with `maintainer_can_modify` false, comments the upstream PR link on the fork issue, and opens a bookkeeping PR that records `upstream_branch` and `upstream_pr` and regenerates the README register. Merge that PR.
 9. If the Upstream PR run failed, start it again the same way. It is safe to repeat: an existing upstream PR for the branch is reused and the link comment is not duplicated. Do not use Re-run, which replays the old workflow file.
 10. Upstream PR bodies disclose AI assistance. The workflow adds the disclosure line, so do not write one by hand in the fork PR.
 11. When upstream merges, fast-forward `upstream-main` and merge `upstream-main` into `main`. The Register workflow picks the change up on its next run.
@@ -42,6 +42,14 @@ The workflow authenticates with a classic personal access token with only the `p
 - Backend smoke tests read `.env.example`, `docker-compose*.yml` and `docs/mesh/`, so those paths are in the backend group. When a test starts reading another path outside its own directory, add that path to the group in `paths.json`.
 - Image builds on pull requests run only when frontend or backend inputs change.
 - Pinned doc tooling lives in `tooling/ci/docs` (hash-locked); bump versions there.
+
+## Self-hosted runners
+
+- Jobs run on the `rainsong-shadowbroker` scale set: ephemeral Linux x64 pods, no Docker daemon, no sudo, no access to private networks, at most two at once. Jobs that need Docker, Windows or arm64 are the exceptions and are listed in the pull request that moved CI.
+- The runner image has no hosted toolset. Runtimes come from `actions/setup-python` and `actions/setup-node`; every other tool is a pinned, SHA256-checked download in `tooling/versions.env` installed by `tooling/bin/setup`, wired into jobs through `.github/actions/toolchain`. Never use `sudo` or `apt-get`.
+- Only GitHub-owned actions are allowed by the repository's Actions policy. Do not add third-party actions; install the tool through `tooling/bin/setup` instead.
+- Never use `pull_request_target` or `workflow_run` with a checkout of untrusted code.
+- Runner configuration is fork-only and never reaches upstream. `tooling/upstream/fork_paths.txt` lists `.github/workflows/` and `.github/actions/`, so the `upstream-clean` check fails any upstream-bound clean branch whose diff against `upstream-main` touches a workflow or local action, whatever it contains. A fix that truly needs an upstream workflow change is a separate decision made by the owner, not a `fix/` branch.
 
 ## Generated privacy core wasm
 
