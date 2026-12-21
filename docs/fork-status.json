@@ -63,18 +63,6 @@
     "fork_blocked_by": [],
     "fork_pr": null,
     "fork_pr_state": "none",
-    "issue": 40,
-    "issue_state": "open",
-    "priority": 6,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": null,
-    "upstream_pr_state": "not opened"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": null,
-    "fork_pr_state": "none",
     "issue": 19,
     "issue_state": "open",
     "priority": 7,
