@@ -39,12 +39,6 @@ export const metadata: Metadata = {
   description: 'A look-only live map of public aircraft, ship, satellite and incident data from ShadowBroker.',
 };
 
-/**
- * The browser-enforced half of the viewer's network rule (netGuard.ts is the
- * other half). A static host cannot send headers, so the policy rides in a
- * meta tag. It lists the same hosts as VIEWER_CONNECT_HOSTS plus the data
- * host, forbids forms, frames and plugins, and never allows eval.
- */
 function contentSecurityPolicy(): string {
   const dataOrigin = /^https?:\/\//i.test(VIEWER_DATA_BASE) ? new URL(VIEWER_DATA_BASE).origin : '';
   const chatOrigin = VIEWER_CHAT.url ? new URL(VIEWER_CHAT.url).origin : '';
@@ -62,7 +56,7 @@ function contentSecurityPolicy(): string {
     "worker-src 'self' blob:",
     // Camera clips play straight from the camera's own https address.
     "media-src 'self' blob: https:",
-    "frame-src 'none'",
+    "frame-src 'self'",
     "object-src 'none'",
     "form-action 'none'",
     "base-uri 'self'",

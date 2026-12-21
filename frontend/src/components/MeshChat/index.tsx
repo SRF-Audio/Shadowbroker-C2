@@ -43,6 +43,7 @@ import {
   meshDayLabel,
   meshMessageKeys,
   meshSenderColor,
+  normalizeMeshDirectAddress,
   timeAgo,
 } from './utils';
 import type { MeshChatProps, Tab } from './types';
@@ -219,10 +220,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     }
     void handleQuickCreatePublicIdentity();
   };
-  const normalizeMeshDirectAddress = (value: string) => {
-    const compact = value.trim().replace(/^!/, '').toLowerCase();
-    return /^[0-9a-f]{8}$/.test(compact) ? `!${compact}` : '';
-  };
   const handleMeshDirectTargetSubmit = () => {
     const target = normalizeMeshDirectAddress(meshAddressDraft);
     if (!target) {
@@ -361,7 +358,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
   return (
     <div
       onClick={handlePanelClick}
-      className={`pointer-events-auto flex flex-col ${expanded ? 'flex-1 min-h-[236px]' : 'flex-shrink-0'}`}
+      className={`pointer-events-auto flex flex-col ${expanded ? 'flex-[3_1_0%] min-h-[340px]' : 'flex-shrink-0'}`}
     >
       {panelFlyout && panelDockHeight > 0 && (
         <div aria-hidden className="pointer-events-none shrink-0" style={{ height: panelDockHeight }} />

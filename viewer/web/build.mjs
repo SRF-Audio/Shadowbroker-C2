@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build the public viewer.
- *
- * The viewer is the full app's frontend with the owner-only parts taken out,
- * built as a plain static site. Nothing in frontend/ is edited. Instead:
- *
- *   1. frontend/ is copied to viewer/web/.build/ (no API routes, no proxy);
- *   2. viewer/web/overlay/ is copied on top: the viewer's own page, layout,
- *      data loader, network guard and inert stand-ins for owner-only modules;
- *   3. the cuts in viewer/web/cuts.json are applied. Each cut must match
- *      exactly as many times as it says, so if the app changes underneath it
- *      the build stops instead of quietly shipping a control;
- *   4. Next builds the copy as a static export into viewer/web/dist/;
- *   5. check-dist.mjs inspects the result and fails the build if any
- *      owner-only route or secret name made it into the public files.
- *
- * Usage:
- *   node viewer/web/build.mjs                 # build + checks
- *   NEXT_PUBLIC_SB_DATA_BASE=https://data.example.org node viewer/web/build.mjs
- *   NEXT_PUBLIC_SB_BASE_PATH=/map ...        publish under a sub-folder of another site
- *   NEXT_PUBLIC_SB_STALE_AFTER_S=1500 ...    data older than this is shown as stale (default 240)
- *   node viewer/web/build.mjs --prepare-only  # stop after step 3
- */
 
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -57,6 +34,16 @@ const REMOVE = ['src/app/api', 'src/proxy.ts', 'src/__tests__'];
 function fail(message) {
   console.error(`\n[viewer build] ${message}`);
   process.exit(1);
+}
+
+function walkFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkFiles(full));
+    else out.push(full);
+  }
+  return out;
 }
 
 function rmrf(target) {
@@ -252,6 +239,30 @@ function prepare() {
   for (const entry of REMOVE) rmrf(path.join(buildDir, entry));
   checkOverlay();
   copyTree(overlayDir, buildDir);
+
+if (process.env.SB_VIEWER_BROADCAST_DIR) {
+  const from = path.resolve(process.env.SB_VIEWER_BROADCAST_DIR);
+  const names = walkFiles(from).map((file) => path.relative(from, file).replaceAll(path.sep, '/'));
+  const odd = names.filter((name) => !/^(tv|radio\/(countries|map|[A-Z]{2}))\.json$/.test(name));
+  if (odd.length || !names.includes('tv.json')) fail(`not a folder of broadcast lists: ${from}`);
+  copyTree(from, path.join(buildDir, 'public', 'broadcast'));
+  console.log(`[viewer build] included ${names.length} TV and radio list(s) as a fallback`);
+}
+
+{
+  const hlsJs = fs.readFileSync(path.join(nodeModules, 'hls.js', 'dist', 'hls.min.js'), 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '');
+  const playerJs = fs.readFileSync(path.join(here, 'tv-player', 'player.js'), 'utf8');
+  const scripts = [hlsJs, playerJs].map((code) => code.replace(/\r\n?/g, '\n'));
+  if (scripts.some((code) => /<\/script/i.test(code))) fail('a TV player script cannot be put inline');
+  const hashes = scripts.map((code) => `'sha256-${crypto.createHash('sha256').update(code).digest('base64')}'`);
+  const policy = `default-src 'none'; script-src ${hashes.join(' ')}; style-src 'unsafe-inline'; connect-src https:; media-src https: blob:; worker-src blob:; base-uri 'none'; form-action 'none'`;
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Live TV</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{width:100%;height:100%;object-fit:contain;background:#000;display:block}</style></head>
+<body><video playsinline autoplay></video><script>${scripts[0]}</script><script>${scripts[1]}</script></body></html>
+`;
+  fs.writeFileSync(path.join(buildDir, 'public', 'tv-player.html'), html);
+}
   applyCuts();
   pruneUnreachable();
 
@@ -347,5 +358,18 @@ run(process.execPath, [next, 'build', '--webpack'], { cwd: buildDir, env });
 rmrf(distDir);
 fs.cpSync(path.join(buildDir, 'out'), distDir, { recursive: true });
 console.log(`[viewer build] static site written to ${path.relative(repo, distDir)}`);
+
+const LOCAL_FILE_URL = /file:\/\/\/(?:[A-Za-z]:\/|(?:home|Users)\/)[^"'`\s)]*?\/node_modules\//g;
+let scrubbed = 0;
+for (const file of walkFiles(distDir)) {
+  if (!/\.(m?js|html|css|json|txt)$/i.test(file)) continue;
+  const text = fs.readFileSync(file, 'utf8');
+  const clean = text.replace(LOCAL_FILE_URL, () => {
+    scrubbed += 1;
+    return 'file:///node_modules/';
+  });
+  if (clean !== text) fs.writeFileSync(file, clean);
+}
+if (scrubbed) console.log(`[viewer build] removed ${scrubbed} build-folder path(s) from bundled libraries`);
 
 run(process.execPath, [path.join(here, 'check-dist.mjs'), distDir]);

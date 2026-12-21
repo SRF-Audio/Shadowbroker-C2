@@ -12,6 +12,7 @@ from services.fetchers.flight_observations import record_observation as _record_
 from services.fetchers.plane_alert import enrich_with_plane_alert
 from services.fetchers.flights import _HELI_TYPES_BACKEND
 from services.fetchers.aircraft_types import describe_aircraft
+from services.fetchers.ground_elevation import ground_for
 
 logger = logging.getLogger("services.data_fetcher")
 
@@ -107,7 +108,7 @@ _RECON_TYPES = _type_pattern(
 
 
 _ROTORCRAFT_EMITTER_CATEGORY = "A7"
-_MILITARY_HELI_DESIGNATOR = re.compile(r"^H\d")
+_MILITARY_HELI_DESIGNATOR = re.compile(r"^H(?!25)\d")
 
 
 def _is_helicopter(model: str, emitter_category: str) -> bool:
@@ -274,6 +275,7 @@ def fetch_military_flights():
                         "lng": float(lng),
                         "lat": float(lat),
                         "alt": alt_value,
+                        "gnd": ground_for(lat, lng, alt_value, speed_knots),
                         "heading": heading,
                         "type": "military_flight",
                         "military_type": mil_cat,
