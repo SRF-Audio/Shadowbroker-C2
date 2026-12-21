@@ -2,7 +2,7 @@ import asyncio
 import logging
 import math
 from typing import Any
-from fastapi import APIRouter, Request, Query, Depends, HTTPException, Response
+from fastapi import APIRouter, Request, Query, Path, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from limiter import limiter
@@ -111,6 +111,18 @@ def api_wikipedia_summary(
     if summary is None:
         return JSONResponse(status_code=404, content={"detail": "not_found"})
     return summary
+
+
+@router.get("/api/aircraft-photos/{icao24}")
+@limiter.limit("120/minute")
+def api_aircraft_photo(request: Request, icao24: str = Path(..., min_length=6, max_length=6)):
+    """Photo of the exact airframe with this ICAO24 hex, with credit."""
+    from services.aircraft_photos import lookup_photo
+
+    photo = lookup_photo(icao24)
+    if photo is None:
+        return JSONResponse(status_code=404, content={"detail": "not_found"})
+    return photo
 
 
 class WikidataSparqlRequest(BaseModel):

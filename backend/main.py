@@ -2920,12 +2920,11 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=_prime_route_database, daemon=True).start()
 
-        # Prime the OpenSky aircraft metadata DB so hex24 -> aircraft type
-        # lookups work on the first flight cycle (and emissions get populated
-        # for OpenSky-sourced flights that arrive with no t field).
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
+                from services.fetchers.aircraft_types import refresh_aircraft_types
+                refresh_aircraft_types(force=True)
                 refresh_aircraft_database(force=True)
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")

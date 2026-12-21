@@ -1,79 +1,43 @@
-"""OpenSky aircraft metadata: ICAO24 hex -> ICAO type code + friendly model.
+"""Airframe database: ICAO24 hex -> ICAO type code, registration, military flag.
 
-OpenSky's /states/all does not include aircraft type, so OpenSky-sourced
-flights arrive with ``t`` field empty. This module bulk-loads the public
-OpenSky aircraft database (one snapshot CSV per month, ~108 MB uncompressed,
-~600k aircraft) once every 5 days and exposes a fast in-memory hex lookup.
-
-The data is also useful when adsb.lol's live API is degraded: even the
-adsb.lol /v2 feed sometimes returns aircraft with empty ``t`` for newly seen
-transponders, and the lookup gracefully fills those in too.
+The tar1090-db aircraft table (maintained by wiedehopf, built on the Mictronics
+aircraft database, published under the Open Data Commons Attribution License)
+is fetched at runtime and never bundled. One semicolon delimited row per
+aircraft: hex, registration, type code, flag characters, long name, year,
+owner. The first flag character marks a military airframe.
 """
 
 from __future__ import annotations
 
-import csv
+import gzip
 import logging
 import threading
 import time
 from typing import Any
 
-import defusedxml.ElementTree as ET
 import requests
 
 from services.heap_trim import release_free_memory
 
 
 def _aircraft_db_user_agent() -> str:
-    """Round 7a: lazy import so the per-install operator handle is included."""
     from services.network_utils import outbound_user_agent
     return outbound_user_agent("aircraft-database")
 
 logger = logging.getLogger(__name__)
 
-_BUCKET_LIST_URL = (
-    "https://s3.opensky-network.org/data-samples?prefix=metadata/&list-type=2"
-)
-_BUCKET_BASE = "https://s3.opensky-network.org/data-samples/"
-_S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
-_REFRESH_INTERVAL_S = 5 * 24 * 3600
-_LIST_TIMEOUT_S = 30
+AIRCRAFT_DB_URL = "https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz"
+_REFRESH_INTERVAL_S = 24 * 3600
 _DOWNLOAD_TIMEOUT_S = 600
+_MILITARY_FLAG_INDEX = 0
 _lock = threading.RLock()
-_aircraft_by_hex: dict[str, tuple[str, str, str, str, str]] = {}
-_FIELDS = ("typecode", "model", "manufacturer", "registration", "operator")
+_aircraft_by_hex: dict[str, tuple[str, str, str, bool]] = {}
+_FIELDS = ("typecode", "model", "registration")
 _last_refresh = 0.0
 _in_progress = False
 
 
-def _latest_snapshot_key() -> str:
-    """Discover the most recent aircraft-database-complete snapshot key."""
-    response = requests.get(
-        _BUCKET_LIST_URL,
-        timeout=_LIST_TIMEOUT_S,
-        headers={"User-Agent": _aircraft_db_user_agent()},
-    )
-    response.raise_for_status()
-    root = ET.fromstring(response.text)
-    keys: list[str] = []
-    for content in root.iter(f"{_S3_NS}Contents"):
-        key_el = content.find(f"{_S3_NS}Key")
-        if key_el is None or not key_el.text:
-            continue
-        if "aircraft-database-complete-" in key_el.text and key_el.text.endswith(".csv"):
-            keys.append(key_el.text)
-    if not keys:
-        raise RuntimeError("no aircraft-database-complete snapshot found in bucket listing")
-    return sorted(keys)[-1]
-
-
-def _stream_csv_index(url: str) -> dict[str, tuple[str, str, str, str, str]]:
-    """Stream-parse the OpenSky aircraft CSV into a hex-keyed index.
-
-    The CSV uses single-quote quoting, so csv.DictReader is configured with
-    ``quotechar="'"``. Rows are processed line-by-line via iter_lines() to
-    keep memory bounded even though the file is ~108 MB.
-    """
+def _stream_csv_index(url: str) -> dict[str, tuple[str, str, str, bool]]:
     with requests.get(
         url,
         timeout=_DOWNLOAD_TIMEOUT_S,
@@ -81,44 +45,42 @@ def _stream_csv_index(url: str) -> dict[str, tuple[str, str, str, str, str]]:
         headers={"User-Agent": _aircraft_db_user_agent()},
     ) as response:
         response.raise_for_status()
-        line_iter = (
-            line.decode("utf-8", errors="replace")
-            for line in response.iter_lines(decode_unicode=False)
-            if line
-        )
-        reader = csv.DictReader(line_iter, quotechar="'")
-        index: dict[str, tuple[str, str, str, str, str]] = {}
+        response.raw.decode_content = False
+        index: dict[str, tuple[str, str, str, bool]] = {}
         pool: dict[str, str] = {}
 
         def shared(value: str) -> str:
             return pool.setdefault(value, value)
 
-        for row in reader:
-            hex_code = (row.get("icao24") or "").strip().lower()
-            if not hex_code or hex_code == "000000":
-                continue
-            typecode = (row.get("typecode") or "").strip().upper()
-            model = (row.get("model") or "").strip()
-            mfr = (row.get("manufacturerName") or "").strip()
-            registration = (row.get("registration") or "").strip().upper()
-            operator = (row.get("operator") or "").strip()
-            if not (typecode or model):
-                continue
-            index[hex_code] = (
-                shared(typecode),
-                shared(model),
-                shared(mfr),
-                registration,
-                shared(operator),
-            )
+        with gzip.GzipFile(fileobj=response.raw) as handle:
+            for raw_line in handle:
+                columns = raw_line.decode("utf-8", errors="replace").rstrip("\r\n").split(";")
+                if len(columns) < 5:
+                    continue
+                hex_code = columns[0].strip().lower()
+                if not hex_code or hex_code == "000000":
+                    continue
+                typecode = columns[2].strip().upper()
+                model = columns[4].strip()
+                if not (typecode or model):
+                    continue
+                flags = columns[3].strip()
+                military = len(flags) > _MILITARY_FLAG_INDEX and flags[_MILITARY_FLAG_INDEX] == "1"
+                index[hex_code] = (
+                    shared(typecode),
+                    shared(model),
+                    columns[1].strip().upper(),
+                    military,
+                )
     return index
 
 
 def refresh_aircraft_database(force: bool = False) -> bool:
-    """Download the latest OpenSky aircraft snapshot and rebuild the index.
+    """Download the tar1090-db aircraft table and rebuild the index.
 
-    Returns True if a refresh was performed (success or attempted), False if
-    skipped because the cache is still fresh or another refresh is in flight.
+    Returns True if a refresh was attempted, False if skipped because the cache
+    is still fresh or another refresh is in flight. A failed refresh keeps the
+    last good index.
     """
     global _aircraft_by_hex, _last_refresh, _in_progress
 
@@ -132,8 +94,7 @@ def refresh_aircraft_database(force: bool = False) -> bool:
 
     try:
         started = time.time()
-        key = _latest_snapshot_key()
-        index = _stream_csv_index(_BUCKET_BASE + key)
+        index = _stream_csv_index(AIRCRAFT_DB_URL)
         with _lock:
             _aircraft_by_hex = index
             _last_refresh = time.time()
@@ -141,13 +102,12 @@ def refresh_aircraft_database(force: bool = False) -> bool:
         del index
         release_free_memory()
         logger.info(
-            "aircraft database refreshed in %.1fs from %s: %d aircraft",
+            "aircraft database refreshed in %.1fs: %d aircraft",
             time.time() - started,
-            key,
             count,
         )
         return True
-    except (requests.RequestException, OSError, ValueError, EOFError, ET.ParseError) as exc:
+    except (requests.RequestException, OSError, ValueError, EOFError) as exc:
         logger.warning("aircraft database refresh failed: %s", exc)
         return True
     finally:
@@ -155,7 +115,7 @@ def refresh_aircraft_database(force: bool = False) -> bool:
             _in_progress = False
 
 
-def lookup_aircraft(icao24: str) -> dict[str, str] | None:
+def lookup_aircraft(icao24: str) -> dict[str, Any] | None:
     """Return the metadata record for an ICAO24 hex code, or None."""
     key = (icao24 or "").strip().lower()
     if not key:
@@ -164,7 +124,9 @@ def lookup_aircraft(icao24: str) -> dict[str, str] | None:
         entry = _aircraft_by_hex.get(key)
     if not entry:
         return None
-    return {field: value for field, value in zip(_FIELDS, entry) if value}
+    record = {field: value for field, value in zip(_FIELDS, entry) if value}
+    record["military"] = entry[3]
+    return record
 
 
 def lookup_aircraft_type(icao24: str) -> str:

@@ -11,6 +11,7 @@ from services.fetchers.emissions import get_emissions_info
 from services.fetchers.flight_observations import record_observation as _record_flight_observation
 from services.fetchers.plane_alert import enrich_with_plane_alert
 from services.fetchers.flights import _HELI_TYPES_BACKEND
+from services.fetchers.aircraft_types import describe_aircraft
 
 logger = logging.getLogger("services.data_fetcher")
 
@@ -263,6 +264,8 @@ def fetch_military_flights():
 
                     mil_country, mil_force = _enrich_country(icao_hex, f.get("flag", ""))
                     mil_cat = _classify_military_type(f.get("t", "UNKNOWN"), f.get("category", ""))
+                    identity = describe_aircraft(icao_hex, f.get("t", ""), f.get("dbFlags"), f.get("r", ""))
+                    identity["is_military"] = True
 
                     military_flights.append({
                         "callsign": callsign,
@@ -284,6 +287,7 @@ def fetch_military_flights():
                         "speed_knots": speed_knots,
                         "squawk": f.get("squawk", ""),
                         "source": f.get("source") or "adsb.lol",
+                        **identity,
                     })
                 except Exception as loop_e:
                     logger.error(f"Mil flight interpolation error: {loop_e}")

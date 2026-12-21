@@ -22,6 +22,7 @@ from services.fetchers.retry import with_retry
 from services.fetchers.route_database import lookup_airline_name, lookup_route
 from services.fetchers.icao_blocks import lookup_country
 from services.fetchers.aircraft_database import lookup_aircraft_type
+from services.fetchers.aircraft_types import describe_aircraft
 from services.constants import (
     FLIGHT_TRAIL_POINTS_PER_FLIGHT,
     GPS_JAMMING_MIN_AIRCRAFT,
@@ -546,6 +547,9 @@ def _classify_and_publish(all_adsb_flights):
                 continue
 
             ac_category = "heli" if model_upper in _HELI_TYPES_BACKEND else "plane"
+            identity = describe_aircraft(
+                f.get("hex", ""), raw_type, f.get("dbFlags"), f.get("r", "")
+            )
 
             # Source attribution: prefer the explicit ``source`` tag stamped
             # at fetch time (adsb.lol, OpenSky). If absent, fall back to the
@@ -582,6 +586,7 @@ def _classify_and_publish(all_adsb_flights):
                     "aircraft_category": ac_category,
                     "nac_p": f.get("nac_p"),
                     "source": source,
+                    **identity,
                 }
             )
         except (ValueError, TypeError, KeyError, AttributeError) as loop_e:
