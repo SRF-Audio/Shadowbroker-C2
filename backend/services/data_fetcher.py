@@ -832,7 +832,7 @@ def start_scheduler():
         id="plane_alert_refresh",
         max_instances=1,
         misfire_grace_time=3600,
-        next_run_time=datetime.utcnow() + timedelta(seconds=20),
+        next_run_time=_now_utc() + timedelta(seconds=20),
     )
 
     # Slow tier — every 5 minutes
