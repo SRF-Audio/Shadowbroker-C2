@@ -10,7 +10,11 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          src="$(ls /etc/containers/storage.conf /usr/share/containers/storage.conf 2>/dev/null | head -n1)"
+          src=""
+          for f in /etc/containers/storage.conf /usr/share/containers/storage.conf; do
+            if [ -f "$f" ]; then src="$f"; break; fi
+          done
+          test -n "$src"
           echo "storage config: $src"
           grep -n -E '^[[:space:]]*(driver|runroot|graphroot|mount_program|mountopt)' "$src" || true
           sed -E '/^[[:space:]]*mount_program/d' "$src" > "$RUNNER_TEMP/storage.conf"
