@@ -26,10 +26,6 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#313](https://github.com/SRF-Audio/ShadowBroker-C2/pull/313) Resolve aircraft type, name and military flag in the backend (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -40,7 +36,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 ### Bugs
 
 - [#19](https://github.com/SRF-Audio/ShadowBroker-C2/issues/19) Meshtastic input freezes with the draft stuck after a failed send
-- [#40](https://github.com/SRF-Audio/ShadowBroker-C2/issues/40) Vessel and satellite tracks flicker and disappear between updates
 
 ### Research spikes
 
@@ -128,7 +123,6 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 | 3 | [#122](https://github.com/SRF-Audio/ShadowBroker-C2/issues/122) | closed | [#211](https://github.com/SRF-Audio/ShadowBroker-C2/issues/211) merged | none | [#824](https://github.com/BigBodyCobain/Shadowbroker/issues/824) | open | none | none |
 | 4 | [#83](https://github.com/SRF-Audio/ShadowBroker-C2/issues/83) | closed | [#214](https://github.com/SRF-Audio/ShadowBroker-C2/issues/214) merged | none | [#822](https://github.com/BigBodyCobain/Shadowbroker/issues/822) | approved | none | none |
 | 5 | [#82](https://github.com/SRF-Audio/ShadowBroker-C2/issues/82) | closed | [#215](https://github.com/SRF-Audio/ShadowBroker-C2/issues/215) merged | none | [#823](https://github.com/BigBodyCobain/Shadowbroker/issues/823) | open | none | none |
-| 6 | [#40](https://github.com/SRF-Audio/ShadowBroker-C2/issues/40) | open | none | none | none | not opened | none | none |
 | 7 | [#19](https://github.com/SRF-Audio/ShadowBroker-C2/issues/19) | open | none | none | none | not opened | none | none |
 | 8 | [#11](https://github.com/SRF-Audio/ShadowBroker-C2/issues/11) | open | none | none | none | not opened | none | none |
 | 9 | [#9](https://github.com/SRF-Audio/ShadowBroker-C2/issues/9) | open | none | none | none | not opened | none | none |
@@ -214,7 +208,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 116 changes, 7 of which are integrated upstream.
+This variant adds 118 changes, 7 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -346,6 +340,8 @@ Compared against upstream `0.9.86` at [`ce4464c`](https://github.com/BigBodyCoba
 | Re-check the clean branch before opening an upstream PR | [#314](https://github.com/SRF-Audio/ShadowBroker-C2/pull/314) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/c5f33601c626b698fdcda0f49db60b09528aca17...1c9b3699206214700248b42e7e8d9c84c712f89e) | Fork only |
 | Run CI on the rainsong self-hosted runners | [#311](https://github.com/SRF-Audio/ShadowBroker-C2/pull/311) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ff669323bc13e9c92f20f880a778ea2b9684d898...f6cf4315147f85eba116c73a19aa2e12308f7458) | Fork only |
 | Load unscoped live data while a data filter is set | [#308](https://github.com/SRF-Audio/ShadowBroker-C2/pull/308) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d17253ccd11a488182b4c830fe85ab4dfaf9f970...884edbe891d60d0677aed239db686a73ff6be243) | Fork only |
+| Serve military base label and color from the backend | [#315](https://github.com/SRF-Audio/ShadowBroker-C2/pull/315) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d3fa1fb317c595c35d0227f43030419ea13627b7...db18cc9e737f59258dd792e0acd6807b93548a1b) | Fork only |
+| Resolve aircraft type, name and military flag in the backend | [#313](https://github.com/SRF-Audio/ShadowBroker-C2/pull/313) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d3fa1fb317c595c35d0227f43030419ea13627b7...ab6d0d2102293f76a27db4e165238ad9eec7c66d) | Fork only |
 
 </details>
 
