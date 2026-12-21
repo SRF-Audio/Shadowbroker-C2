@@ -85,6 +85,20 @@ class TestFetchMilitaryBases:
         assert len(bases) > 0
         assert all("name" in b and "lat" in b and "lng" in b for b in bases)
 
+    def test_bases_carry_display_label_and_color(self):
+        from services.fetchers.infrastructure import fetch_military_bases
+        fetch_military_bases()
+        with _data_lock:
+            bases = latest_data["military_bases"]
+        assert all(b["branch_label"] and b["color"].startswith("#") for b in bases)
+        by_branch = {b["branch"]: b["branch_label"] for b in bases}
+        assert by_branch["air_force"] == "AIR FORCE"
+        assert by_branch["nuclear"] == "NUCLEAR FACILITY"
+        us = next(b for b in bases if b["country"] == "United States")
+        assert us["color"] == "#3b82f6"
+        other = next(b for b in bases if b["country"] == "India")
+        assert other["color"] == "#ec4899"
+
     def test_includes_key_bases(self):
         from services.fetchers.infrastructure import fetch_military_bases
         fetch_military_bases()
