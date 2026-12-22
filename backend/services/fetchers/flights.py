@@ -23,6 +23,7 @@ from services.fetchers.route_database import lookup_airline_name, lookup_route
 from services.fetchers.icao_blocks import lookup_country
 from services.fetchers.aircraft_database import lookup_aircraft_type
 from services.fetchers.aircraft_types import describe_aircraft
+from services.fetchers.ground_elevation import ground_for
 from services.constants import (
     FLIGHT_TRAIL_POINTS_PER_FLIGHT,
     GPS_JAMMING_MIN_AIRCRAFT,
@@ -587,6 +588,8 @@ def _classify_and_publish(all_adsb_flights):
                     "nac_p": f.get("nac_p"),
                     "source": source,
                     **identity,
+                    "pos_ts": f.get("pos_ts") if isinstance(f.get("pos_ts"), (int, float)) else None,
+                    "gnd": ground_for(lat, lng, alt_value, speed_knots),
                 }
             )
         except (ValueError, TypeError, KeyError, AttributeError) as loop_e:
@@ -988,6 +991,7 @@ def _enrich_with_opensky_and_supplemental(adsb_flights):
                                     "t": "Unknown",
                                     "is_opensky": True,
                                     "source": "OpenSky",
+                                    "pos_ts": s[3] or s[4],
                                 }
                             )
                     elif os_res.status_code == 429:

@@ -7,6 +7,7 @@ import logging
 import time
 from urllib.parse import urlencode
 from services import static_datasets
+from services.fetchers.ground_elevation import load_airport_elevations
 from services.network_utils import fetch_with_curl
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.retry import with_retry
@@ -119,10 +120,13 @@ def fetch_airports():
     if not cached_airports:
         try:
             cached_airports.extend(static_datasets.load("airports"))
+            elevations = static_datasets.load("airport_elevations")
         except static_datasets.DatasetError as e:
             logger.error(f"Error loading airports dataset: {e}")
         else:
             logger.info(f"Loaded {len(cached_airports)} large airports from the pinned dataset.")
+
+            logger.info(f"Indexed {load_airport_elevations(elevations)} airports' elevations.")
 
     with _data_lock:
         latest_data["airports"] = cached_airports

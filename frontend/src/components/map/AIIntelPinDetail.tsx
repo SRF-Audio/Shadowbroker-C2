@@ -243,7 +243,7 @@ export const AIIntelPinDetail: React.FC<Props> = ({
     >
       <div
         ref={popupRef}
-        className="relative"
+        className="relative select-text"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={stopKeys}

@@ -55,6 +55,37 @@ def test_text_messages_are_kind_text():
     assert _extract(_message("hello mesh", type="text"))["kind"] == "text"
 
 
+HEX_HASH = "e654f0e1234567890abcdef1234567890abcdef0"
+BITCOIN_ADDRESS = "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"
+
+
+@pytest.mark.parametrize("value", [HEX_HASH, BITCOIN_ADDRESS, "d41d8cd98f00b204e9800998ecf8427e"])
+def test_hash_or_address_sent_as_text_survives(value):
+    assert _extract(_message(value, type="text"))["text"] == value
+
+
+@pytest.mark.parametrize("portnum", ["TEXT_MESSAGE_APP", 1, "1"])
+def test_text_portnum_is_never_dropped_or_rewritten(portnum):
+    blob = "DTwFAAASDwhlHSIiwkAlVjTSPSi8CgQ="
+    result = _extract(_message(blob, portnum=portnum))
+    assert result["text"] == blob
+
+
+def test_plain_text_field_is_not_base64_decoded():
+    encoded = base64.b64encode(b"Copy, direct connection").decode()
+    assert _extract(_message("ignored", text=encoded))["text"] == encoded
+
+
+@pytest.mark.parametrize(
+    "portnum",
+    ["POSITION_APP", "TELEMETRY_APP", "NODEINFO_APP", "NEIGHBORINFO_APP", "MAP_REPORT_APP", 3, 67, "4", 71],
+)
+def test_app_suffixed_and_numeric_portnums_are_labelled_not_shown_as_text(portnum):
+    result = _extract(_message("looks like text", portnum=portnum))
+    assert result["kind"] != "text"
+    assert result["text"] == f"[{result['kind']} packet]"
+
+
 def _bridge_with_packets():
     bridge = MeshtasticBridge()
     bridge.messages.clear()

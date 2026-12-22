@@ -965,6 +965,7 @@ def fetch_satellites():
             logger.error(f"Satellites: Decay detection error: {e}")
 
         now = datetime.utcnow()
+        pos_ts = round((now - datetime(1970, 1, 1)).total_seconds(), 2)
         jd, fr = jday(
             now.year, now.month, now.day, now.hour, now.minute, now.second + now.microsecond / 1e6
         )
@@ -1029,6 +1030,7 @@ def fetch_satellites():
                 lng_deg = math.degrees(lng_rad) % 360
                 s["lng"] = round(lng_deg - 360 if lng_deg > 180 else lng_deg, 4)
                 s["alt_km"] = round(alt_km, 1)
+                s["pos_ts"] = pos_ts
 
                 vx, vy, vz = v
                 omega_e = 7.2921159e-5
