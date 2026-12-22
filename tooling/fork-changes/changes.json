@@ -139,6 +139,8 @@
     {"title": "Add feature demo under README title", "kind": "unclassified", "pr": 343, "fork_issues": []},
     {"title": "Pick the nearest track under the pointer and select in one click", "kind": "feature", "pr": 351, "fork_issues": [41]},
     {"title": "Bound the status service GitHub cache", "kind": "unclassified", "pr": 348, "fork_issues": [347]},
-    {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 350, "fork_issues": [349]}
+    {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 350, "fork_issues": [349]},
+    {"title": "Show the hover quick-view without re-rendering the map", "kind": "feature", "pr": 356, "fork_issues": [42]},
+    {"title": "Store flight trails in compact arrays (re-cut from upstream main)", "kind": "fix", "pr": 353, "fork_issues": [355]}
   ]
 }
