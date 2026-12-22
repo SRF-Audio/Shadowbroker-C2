@@ -26,11 +26,6 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#336](https://github.com/SRF-Audio/ShadowBroker-C2/pull/336) Run short CI jobs on the quick runner pool (ready for review)
-- [#337](https://github.com/SRF-Audio/ShadowBroker-C2/pull/337) Run only the suites a workflow edit can affect (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -200,7 +195,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 128 changes, 23 of which are integrated upstream.
+This variant adds 131 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -328,6 +323,9 @@ Compared against upstream `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCoba
 | Draw the secondary ring dashed magenta | [#328](https://github.com/SRF-Audio/ShadowBroker-C2/pull/328) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/e26af30b52924dde8d327ea6f450d17353158798...024c4885609f712be848e0746693939ea0135187) | Fork only |
 | Add true/magnetic bearing toggle to the BRAA line | [#332](https://github.com/SRF-Audio/ShadowBroker-C2/pull/332) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a0bbb6cf693cd687e9c8543f1e939477859c5b57...18ac970760619a4b617cea6100bef7ce13558875) | Fork only |
 | Sync fork with upstream b6d9fa9 | [#326](https://github.com/SRF-Audio/ShadowBroker-C2/pull/326) | none | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a0bbb6cf693cd687e9c8543f1e939477859c5b57...0438632fad379a65e4cda6ba5e2a13bbd01c0d2c) | Fork only |
+| Show closure rate and altitude on the BRAA line | [#339](https://github.com/SRF-Audio/ShadowBroker-C2/pull/339) | none | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/880d8f7716964d12f545ea50bad402ac312b860b...46e3d84f9ace8755fcf8c30f02b16ab46b288dcf) | Fork only |
+| Run only the suites a workflow edit can affect | [#337](https://github.com/SRF-Audio/ShadowBroker-C2/pull/337) | none | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/410024d4c4dbe52dd647c50ab825b14153396983...28b42f80783020896bb25dcdbdbd4d17f8bdaebf) | Fork only |
+| Run short CI jobs on the quick runner pool | [#336](https://github.com/SRF-Audio/ShadowBroker-C2/pull/336) | none | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/410024d4c4dbe52dd647c50ab825b14153396983...ac14fcb8b50c52af5820daeb9c3e42c3c7b2bcf0) | Fork only |
 
 </details>
 
