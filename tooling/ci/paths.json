@@ -72,6 +72,33 @@
       ".github/workflows/tooling.yml"
     ]
   },
+  "workflow_ignored_job_keys": ["runs-on"],
+  "workflow_jobs": {
+    ".github/workflows/ci.yml": {
+      "changes": [],
+      "secret-scan": [],
+      "frontend": ["frontend"],
+      "backend": ["backend"],
+      "desktop-runtime-portability": ["windows"]
+    },
+    ".github/workflows/tooling.yml": {
+      "changes": [],
+      "no-comments": [],
+      "upstream-clean": [],
+      "lint": ["helm"],
+      "docs": ["docs"],
+      "status-image-smoke": [],
+      "toolchain-image": ["toolchain"]
+    },
+    ".github/workflows/docker-publish.yml": {
+      "changes": [],
+      "ci-gate": [],
+      "build-frontend": ["image_frontend"],
+      "merge-frontend": ["image_frontend"],
+      "build-backend": ["image_backend"],
+      "merge-backend": ["image_backend"]
+    }
+  },
   "unmatched_triggers": ["frontend", "backend", "windows", "code"],
   "docs_format_exclude": [".github/README.md", "README.md"]
 }

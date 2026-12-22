@@ -72,6 +72,79 @@ class Classify(unittest.TestCase):
         self.assertTrue(cp.matches("docker-compose.e2e.yml", ["docker-compose*.yml"]))
 
 
+class WorkflowJobs(unittest.TestCase):
+    PATH = ".github/workflows/ci.yml"
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.root = Path(self.dir.name)
+        self.original_root = cp.ROOT
+        cp.ROOT = self.root
+        self.addCleanup(setattr, cp, "ROOT", self.original_root)
+        self.git("init", "-q")
+
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def write(self, text):
+        target = self.root / self.PATH
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def workflow(self, changes="a", frontend="a", backend="a", header="push"):
+        return (
+            f"on: {header}\n"
+            "jobs:\n"
+            f"  changes:\n    runs-on: {changes}\n    steps: [one]\n"
+            f"  frontend:\n    runs-on: {frontend}\n    steps: [one]\n"
+            f"  backend:\n    runs-on: {backend}\n    steps: [one]\n"
+        )
+
+    def groups(self, before, after):
+        self.write(before)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        base = self.git("rev-parse", "HEAD")
+        self.write(after)
+        got = cp.classify_change([self.PATH], base, RULES)
+        return {name for name, value in got.items() if value}
+
+    def test_runner_label_change_runs_no_suite(self):
+        got = self.groups(self.workflow(), self.workflow(changes="quick", frontend="b"))
+        self.assertEqual(got, {"code"})
+
+    def test_changed_step_runs_only_its_suite(self):
+        after = self.workflow().replace("backend:\n    runs-on: a\n    steps: [one]", "backend:\n    runs-on: a\n    steps: [two]")
+        self.assertEqual(self.groups(self.workflow(), after), {"code", "backend"})
+
+    def test_changed_trigger_runs_every_suite(self):
+        got = self.groups(self.workflow(), self.workflow(header="pull_request"))
+        self.assertTrue({"frontend", "backend", "windows"} <= got)
+
+    def test_unmapped_job_runs_every_suite(self):
+        after = self.workflow() + "  extra:\n    steps: [one]\n"
+        got = self.groups(self.workflow(), after)
+        self.assertTrue({"frontend", "backend", "windows"} <= got)
+
+    def test_unparseable_workflow_runs_every_suite(self):
+        got = self.groups(self.workflow(), "jobs: [\n")
+        self.assertTrue({"frontend", "backend", "windows"} <= got)
+
+    def test_new_workflow_runs_every_suite(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "base")
+        base = self.git("rev-parse", "HEAD")
+        self.write(self.workflow())
+        got = cp.classify_change([self.PATH], base, RULES)
+        self.assertTrue(got["frontend"] and got["backend"] and got["windows"])
+
+
 class PushRepo(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
