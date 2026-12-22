@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAA_LINE_SEGMENTS, buildBraaLine, trueToMagnetic } from '@/lib/braaLine';
+import { BRAA_LINE_SEGMENTS, buildBraaLine, formatClosure, trueToMagnetic } from '@/lib/braaLine';
 
 describe('buildBraaLine', () => {
   it('returns null without both ends or when they coincide', () => {
@@ -65,5 +65,70 @@ describe('magnetic bearing', () => {
 
   it('keeps the true bearing when true is chosen', () => {
     expect(buildBraaLine([0, 0], [1, 0], 'nautical', 'true', 3)?.label).toBe('BRG 090T · 60.0 nm');
+  });
+});
+
+describe('closure rate and altitude', () => {
+  const head = { speedKnots: 300, headingDeg: 0 };
+
+  it('adds no figures without motion data', () => {
+    const braa = buildBraaLine([0, 0], [0, 1], 'nautical');
+    expect(braa?.closureKnots).toBeNull();
+    expect(braa?.targetAltitudeMeters).toBeNull();
+  });
+
+  it('sums closure for a head-on merge', () => {
+    const braa = buildBraaLine([0, 0], [0, 1], 'nautical', 'true', null, {
+      primary: head,
+      secondary: { speedKnots: 200, headingDeg: 180, altitudeMeters: 10668 },
+    });
+    expect(braa?.closureKnots).toBeCloseTo(500, 3);
+    expect(braa?.label).toBe('BRG 360T · 60.0 nm · CLO +500 kt · FL350');
+  });
+
+  it('reports a negative closure when the target runs away', () => {
+    const braa = buildBraaLine([0, 0], [0, 1], 'nautical', 'true', null, {
+      primary: { speedKnots: 100, headingDeg: 0 },
+      secondary: { speedKnots: 250, headingDeg: 0 },
+    });
+    expect(braa?.closureKnots).toBeCloseTo(-150, 3);
+    expect(braa?.label).toContain('CLO -150 kt');
+  });
+
+  it('is zero for a perpendicular crossing', () => {
+    const braa = buildBraaLine([0, 0], [0, 1], 'nautical', 'true', null, {
+      primary: { speedKnots: 0, headingDeg: null },
+      secondary: { speedKnots: 300, headingDeg: 90 },
+    });
+    expect(braa?.closureKnots).toBeCloseTo(0, 3);
+  });
+
+  it('omits closure when either track has no speed or no heading', () => {
+    const base = { primary: head };
+    expect(
+      buildBraaLine([0, 0], [0, 1], 'nautical', 'true', null, {
+        ...base,
+        secondary: { speedKnots: null, headingDeg: null },
+      })?.closureKnots,
+    ).toBeNull();
+    expect(
+      buildBraaLine([0, 0], [0, 1], 'nautical', 'true', null, {
+        ...base,
+        secondary: { speedKnots: 200, headingDeg: null },
+      })?.closureKnots,
+    ).toBeNull();
+  });
+
+  it('shows closure in the chosen unit system', () => {
+    expect(formatClosure(100, 'metric')).toBe('+185 km/h');
+    expect(formatClosure(-100, 'imperial')).toBe('-115 mph');
+  });
+
+  it('keeps the magnetic bearing alongside the extra figures', () => {
+    const braa = buildBraaLine([0, 0], [1, 0], 'nautical', 'magnetic', 3, {
+      primary: head,
+      secondary: { speedKnots: 0, headingDeg: null, altitudeMeters: 3048 },
+    });
+    expect(braa?.label).toBe('BRG 087M · 60.0 nm · CLO +0 kt · FL100');
   });
 });
