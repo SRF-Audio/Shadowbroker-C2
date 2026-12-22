@@ -3,7 +3,7 @@ import {
   DEFAULT_HIT_RADIUS_PX,
   HIT_RADIUS_PX,
   hitRadiusFor,
-  hasHit,
+  isBlankMapClick,
   maxHitRadius,
   pickNearestFeature,
   type PickableFeature,
@@ -97,11 +97,26 @@ describe('pickNearestFeature', () => {
   });
 });
 
-describe('hasHit', () => {
-  it('is true only when something was hit, so a click on a track selects it in one click', () => {
-    expect(hasHit(undefined)).toBe(false);
-    expect(hasHit(null)).toBe(false);
-    expect(hasHit([])).toBe(false);
-    expect(hasHit([{}])).toBe(true);
+describe('isBlankMapClick', () => {
+  it('is blank only when nothing was hit, so a new track switches selection in one click', () => {
+    expect(isBlankMapClick(undefined)).toBe(true);
+    expect(isBlankMapClick(null)).toBe(true);
+    expect(isBlankMapClick([])).toBe(true);
+    expect(isBlankMapClick([{}])).toBe(false);
+  });
+});
+
+describe('cluster layers', () => {
+  it('gives every cluster circle a radius larger than the default', () => {
+    for (const id of [
+      'eq-clusters-layer',
+      'datacenters-clusters',
+      'power-plants-clusters',
+      'firms-clusters',
+      'air-quality-clusters',
+      'crowdthreat-clusters',
+    ]) {
+      expect(hitRadiusFor(id)).toBeGreaterThan(DEFAULT_HIT_RADIUS_PX);
+    }
   });
 });

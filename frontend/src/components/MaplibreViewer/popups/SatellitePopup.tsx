@@ -10,28 +10,9 @@ export interface SatellitePopupProps {
   sat: Satellite;
   maneuverAlert?: SatManeuverAlert;
   onClose: () => void;
-  /**
-   * Globe view: the satellite is drawn at its orbit height, not on the ground, so the
-   * caller moves the popup's offset every frame to keep it on the model.
-   */
   followModel?: boolean;
   popupRef?: React.Ref<MaplibrePopup>;
 }
-
-const MISSION_LABELS: Record<string, string> = {
-  military_recon: '🔴 MILITARY RECON',
-  military_sar: '🔴 MILITARY SAR',
-  military_comms: '🔴 MILITARY COMMS',
-  sar: '🔷 SAR IMAGING',
-  sigint: '🟠 SIGINT / ELINT',
-  navigation: '🔵 NAVIGATION',
-  early_warning: '🟣 EARLY WARNING',
-  commercial_imaging: '🟢 COMMERCIAL IMAGING',
-  space_station: '🏠 SPACE STATION',
-  starlink: '🌐 STARLINK',
-  constellation: '🌐 CONSTELLATION',
-  communication: '📡 COMMUNICATION',
-};
 
 export function SatellitePopup({ sat, maneuverAlert, onClose, followModel, popupRef }: SatellitePopupProps) {
   const isISS = sat.mission === 'space_station' && sat.name?.includes('ISS');
@@ -72,12 +53,11 @@ export function SatellitePopup({ sat, maneuverAlert, onClose, followModel, popup
         )}
         {sat.mission && (
           <div className="map-popup-row font-semibold">
-            {MISSION_LABELS[sat.mission] || `⚪ ${sat.mission.toUpperCase()}`}
+            {sat.mission_label}
           </div>
         )}
         <div className="map-popup-row">
           Altitude:{' '}
-          {/* Corrupt orbit data can give impossible heights (the map draws those at 550 km). */}
           {Number(sat.alt_km) > 0 && Number(sat.alt_km) <= 60_000 ? (
             <span className="text-[#44ff88]">{Number(sat.alt_km).toLocaleString()} km</span>
           ) : (

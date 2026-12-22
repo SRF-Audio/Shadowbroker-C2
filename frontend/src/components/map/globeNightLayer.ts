@@ -1,16 +1,3 @@
-/**
- * Day and night on the 3D globe, shaded per pixel from the real Sun direction, and a
- * thin atmosphere rim around the planet that is brighter on the sunlit side.
- *
- * The flat map's night polygon has a hard edge that a wide blurred line only half
- * hides, and on a sphere that blur shows up as dark streaks. This layer instead
- * draws a sphere over the planet and darkens each pixel by how far the Sun is
- * below its horizon: full daylight, a soft twilight band, then night. One small
- * mesh, one draw call.
- *
- * It follows MapLibre's globe camera, and its flat camera at close zoom, the same
- * way the 3D satellites and aircraft do.
- */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MaplibreMap } from 'maplibre-gl';
 import { invert4, spherePoint } from '@/components/map/altitudeObjectsLayer';
 
@@ -34,7 +21,6 @@ void main() {
   v_n = a_sphere;
 }`;
 
-// Night shading for a unit surface normal: premultiplied colour and alpha.
 const SHADE_GLSL = `
 vec4 shade(vec3 n) {
   float d = dot(n, u_sun); // sine of the Sun's height above this point's horizon
@@ -68,9 +54,6 @@ void main() {
   fragColor = shade(n);
 }`;
 
-// Fully flat (zoom 12+), the sphere mesh's big triangles reach behind the camera and are
-// clipped away. Instead one full-screen triangle works out, per pixel, the ground point
-// under it from the inverse flat camera, and shades that.
 const FLAT_VS = `#version 300 es
 void main() {
   vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
@@ -99,9 +82,6 @@ void main() {
   fragColor = shade(vec3(sin(lng) * cos(lat), sin(lat), cos(lng) * cos(lat)));
 }`;
 
-// Atmosphere rim: a slightly larger shell around the planet. Each pixel looks at how close
-// its view ray passes to the planet: just outside the edge it glows, fading out over the
-// shell's thickness; just inside the edge it brightens a little. Brighter towards the Sun.
 const HALO_VS = `#version 300 es
 layout(location=0) in vec3 a_sphere;
 uniform mat4 u_main;
@@ -164,7 +144,6 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgr
   return gl.getProgramParameter(prog, gl.LINK_STATUS) ? prog : null;
 }
 
-/** Latitude/longitude grid: unit-sphere position (3) and mercator x, y (2) per vertex. */
 export function buildNightMesh(step = STEP_DEG): { vertices: Float32Array; indices: Uint16Array } {
   const cols = Math.round(360 / step) + 1;
   const rows = Math.round(180 / step) + 1;
@@ -214,14 +193,12 @@ export class GlobeNightLayer implements CustomLayerInterface {
   private flatU: Record<string, WebGLUniformLocation | null> = {};
   private nightOn = true;
 
-  /** Day/night shading on or off; the atmosphere rim stays either way. */
   setNightVisible(on: boolean) {
     if (on === this.nightOn) return;
     this.nightOn = on;
     this.map?.triggerRepaint();
   }
 
-  /** Sun direction from the point where it is overhead. */
   setSubsolarPoint(lng: number, lat: number) {
     this.sun = spherePoint(lng, lat);
     this.map?.triggerRepaint();
@@ -294,14 +271,9 @@ export class GlobeNightLayer implements CustomLayerInterface {
     const t = Math.min(1, Math.max(0, proj.projectionTransition ?? 1));
     let eye: number[] = [0, 0, 0];
     let cull = 0;
-    // Through MapLibre's blend to its flat camera the main matrix is still the globe camera:
-    // keep culling the far side, or it shades the near side as if it were night. Once the
-    // blend is done (t = 0) the main matrix is the flat camera: there is no far side, and an
-    // "eye" from it would cull everything.
     if (t >= 0.001) {
       const inv = invert4(proj.mainMatrix);
       if (inv) {
-        // The camera is the point every view ray passes through: clip (0, 0, 1, 0) mapped back.
         const w = inv[11];
         if (Math.abs(w) > 1e-12) {
           eye = [inv[8] / w, inv[9] / w, inv[10] / w];
@@ -316,7 +288,6 @@ export class GlobeNightLayer implements CustomLayerInterface {
     g.enable(g.BLEND);
     g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     g.bindVertexArray(this.vao);
-    // The rim needs the globe camera; it fades out as the view closes in on the ground.
     const zoom = this.map?.getZoom() ?? 0;
     const halo = cull ? Math.min(1, Math.max(0, (6.5 - zoom) / 2.5)) : 0;
     if (halo > 0 && this.haloProg) {

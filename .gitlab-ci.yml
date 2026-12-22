@@ -89,10 +89,10 @@ build-frontend:
   <<: *buildx-setup
   stage: build
   script:
-    - cd frontend
     - >
       docker buildx build
       --platform linux/amd64,linux/arm64
+      --file frontend/Dockerfile
       --tag $FRONTEND_IMAGE:latest
       --tag $FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA
       --push

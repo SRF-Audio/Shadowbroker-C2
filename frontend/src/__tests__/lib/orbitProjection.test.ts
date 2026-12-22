@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { orbitFor, orbitPointAt, parseTle } from '@/lib/orbitProjection';
 import { buildTinygsGeoJSON } from '@/components/map/geoJSONBuilders';
 
-// Reference positions from full SGP4 (python sgp4, the backend's own math).
 const REF = {
   ISS: {
     l1: '1 25544U 98067A   19156.50900463  .00003075  00000-0  59442-4 0  9992',
@@ -59,7 +58,6 @@ describe('orbitProjection', () => {
     const p = orbitPointAt(el, ref.epochMs + 7 * 60000);
     const [, lat7, lng7] = ref.rows[1];
     expect(km(p.lat, p.lng, lat7, lng7)).toBeLessThan(30);
-    // The start point itself is ~2,900 km from where the ISS is 7 minutes later.
     const [, lat0, lng0] = ref.rows[0];
     expect(km(lat0, lng0, lat7, lng7)).toBeGreaterThan(2500);
   });

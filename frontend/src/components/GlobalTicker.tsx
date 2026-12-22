@@ -3,6 +3,7 @@
 import { motion } from '@/lib/motion';
 import { ArrowUpRight, ArrowDownRight, AlertTriangle } from 'lucide-react';
 import { useDataKeys } from '@/hooks/useDataStore';
+import type { StockTicker } from '@/types/dashboard';
 
 export default function GlobalTicker() {
   const { stocks, financial_source } = useDataKeys(['stocks', 'financial_source'] as const);
@@ -27,7 +28,7 @@ export default function GlobalTicker() {
   }
 
   // Render a single ticker item
-  const renderItem = ([ticker, info]: [string, any], index: number) => {
+  const renderItem = ([ticker, info]: [string, StockTicker], index: number) => {
     // Determine color based on price action
     let colorClass = 'text-white';
     if (info.change_percent > 0) colorClass = 'text-green-400';

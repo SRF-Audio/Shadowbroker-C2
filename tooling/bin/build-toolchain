@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+set -a
+. "$root/tooling/versions.env"
+set +a
+
+tag="${1:-shadowbroker-toolchain:local}"
+engine="${TOOLCHAIN_ENGINE:-docker}"
+case "$engine" in
+  docker) build=(docker build) ;;
+  buildah) build=(buildah build) ;;
+  *) echo "unknown TOOLCHAIN_ENGINE: $engine" >&2; exit 2 ;;
+esac
+"${build[@]}" \
+  --build-arg "PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}" \
+  -f "$root/tooling/toolchain/Dockerfile" \
+  -t "$tag" \
+  "$root"

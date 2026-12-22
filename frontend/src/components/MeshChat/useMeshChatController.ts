@@ -173,6 +173,8 @@ import {
 
 import {
   sortMeshRoots,
+  mergeMeshMessages,
+  sortMeshMessages,
   normalizeInfoNetMessage,
   gateDecryptCacheKey,
   dmTransportDisplay,
@@ -181,6 +183,7 @@ import {
   jitterDelay,
   sleep,
   randomBase64,
+  draftInputState,
   normalizeMeshDirectAddress,
   resolveMeshDestination,
 } from './utils';
@@ -435,6 +438,7 @@ export function useMeshChatController({
   const [meshSessionActive, setMeshSessionActive] = useState(false);
   const [publicMeshAddress, setPublicMeshAddress] = useState('');
   const [meshView, setMeshView] = useState<'channel' | 'inbox' | 'settings' | 'message'>('channel');
+  const [showMeshPackets, setShowMeshPackets] = useState(true);
   const [meshDirectTarget, setMeshDirectTarget] = useState('');
   const [meshAddressDraft, setMeshAddressDraft] = useState('');
   const [meshMqttSettings, setMeshMqttSettings] = useState<MeshMqttSettings | null>(null);
@@ -1272,21 +1276,54 @@ export function useMeshChatController({
 
   const publicMeshPrivacyEnforcedRef = useRef(false);
 
-  useEffect(() => {
-    const el = messagesEndRef.current;
-    if (!el) return;
-    // Find the nearest scrollable ancestor (overflow-y: auto/scroll) and scroll
-    // only that container — NOT the outer HUD panel which causes the whole UI to jump.
-    let container = el.parentElement;
+  const stickToBottomRef = useRef(true);
+  const [hasNewMeshMessages, setHasNewMeshMessages] = useState(false);
+
+  const findMessagesScroller = useCallback(() => {
+    let container = messagesEndRef.current?.parentElement ?? null;
     while (container) {
       const overflow = getComputedStyle(container).overflowY;
-      if (overflow === 'auto' || overflow === 'scroll') break;
+      if (overflow === 'auto' || overflow === 'scroll') return container;
       container = container.parentElement;
     }
-    if (container) {
-      container.scrollTop = container.scrollHeight;
-    }
-  }, [infoMessages, meshMessages, dmMessages]);
+    return null;
+  }, []);
+
+  useEffect(() => {
+    const container = findMessagesScroller();
+    if (!container) return;
+    const onScroll = () => {
+      stickToBottomRef.current =
+        container.scrollHeight - container.scrollTop - container.clientHeight < 40;
+      if (stickToBottomRef.current) setHasNewMeshMessages(false);
+    };
+    container.addEventListener('scroll', onScroll);
+    return () => container.removeEventListener('scroll', onScroll);
+  }, [findMessagesScroller, activeTab, meshView]);
+
+  useEffect(() => {
+    stickToBottomRef.current = true;
+  }, [activeTab, meshView]);
+
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    const container = findMessagesScroller();
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [findMessagesScroller, infoMessages, meshMessages, dmMessages, activeTab, meshView]);
+
+  const seenMeshCountRef = useRef(0);
+  useEffect(() => {
+    const grew = meshMessages.length > seenMeshCountRef.current;
+    seenMeshCountRef.current = meshMessages.length;
+    if (grew && !stickToBottomRef.current) setHasNewMeshMessages(true);
+  }, [meshMessages]);
+
+  const jumpToLatestMessage = useCallback(() => {
+    stickToBottomRef.current = true;
+    setHasNewMeshMessages(false);
+    const container = findMessagesScroller();
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [findMessagesScroller]);
 
   useEffect(() => {
     if (expanded) setTimeout(() => inputRef.current?.focus(), 100);
@@ -2091,6 +2128,7 @@ export function useMeshChatController({
   useEffect(() => {
     if (!expanded || activeTab !== 'meshtastic' || !canUsePublicMeshInput) return;
     let cancelled = false;
+    let seeded = false;
     const poll = async () => {
       try {
         const params = new URLSearchParams({
@@ -2099,10 +2137,14 @@ export function useMeshChatController({
           channel: meshChannel,
         });
         if (meshView === 'inbox') params.set('include_direct', '1');
+        if (!showMeshPackets) params.set('include_packets', '0');
         const res = await fetch(`${API_BASE}/api/mesh/messages?${params}`);
         if (res.ok && !cancelled) {
           const data = await res.json();
-          setMeshMessages(Array.isArray(data) ? [...data].reverse() : []);
+          const incoming: MeshtasticMessage[] = Array.isArray(data) ? data : [];
+          if (seeded) setMeshMessages((prev) => mergeMeshMessages(prev, incoming));
+          else setMeshMessages(sortMeshMessages(incoming));
+          seeded = true;
         }
       } catch {
         /* ignore */
@@ -2114,7 +2156,7 @@ export function useMeshChatController({
       cancelled = true;
       clearInterval(iv);
     };
-  }, [expanded, activeTab, meshRegion, meshChannel, meshView, canUsePublicMeshInput]);
+  }, [expanded, activeTab, meshRegion, meshChannel, meshView, canUsePublicMeshInput, showMeshPackets]);
 
   useEffect(() => {
     if (canUsePublicMeshInput) return;
@@ -2703,6 +2745,12 @@ export function useMeshChatController({
     if (!msg || busy) return;
     if (activeTab !== 'meshtastic' && !hasId) return;
 
+    if (activeTab === 'meshtastic' && publicMeshBlockedByWormhole) {
+      setSendError('blocked while wormhole is active');
+      setTimeout(() => setSendError(''), 4000);
+      return;
+    }
+
     const cooldownMs = activeTab === 'dms' ? 0 : activeTab === 'meshtastic' ? 6_000 : 30_000;
     const now = Date.now();
     const elapsed = now - lastSendTime;
@@ -2895,10 +2943,12 @@ export function useMeshChatController({
           channel: meshChannel,
         });
         if (directTarget) params.set('include_direct', '1');
+        if (!showMeshPackets) params.set('include_packets', '0');
         const mRes = await fetch(`${API_BASE}/api/mesh/messages?${params}`);
         if (mRes.ok) {
           const data = await mRes.json();
-          setMeshMessages(Array.isArray(data) ? [...data].reverse() : []);
+          const incoming: MeshtasticMessage[] = Array.isArray(data) ? data : [];
+          setMeshMessages((prev) => mergeMeshMessages(prev, incoming));
         }
         } else if (activeTab === 'dms' && selectedContact && dmView === 'chat') {
           if (anonymousDmBlocked) {
@@ -4279,6 +4329,7 @@ export function useMeshChatController({
         !selectedContact ||
         (wormholeEnabled && !wormholeReadyState) ||
         anonymousDmBlocked));
+  const draftInput = draftInputState(activeTab, busy, inputDisabled);
   const privateInfonetBlockedDetail = !wormholeEnabled
     ? 'INFONET now lives behind Wormhole. Meshtastic radio chat remains available under the MESHTASTIC tab.'
     : !wormholeReadyState
@@ -4310,13 +4361,12 @@ export function useMeshChatController({
         target.closest('button')
       )
         return;
-      // A drag that selects text ends in a click; focusing the input would clear it.
       if (selectsTextWithin(window.getSelection(), e.currentTarget)) return;
-      if (!inputDisabled) {
+      if (!draftInput.disabled) {
         setTimeout(() => inputRef.current?.focus(), 0);
       }
     },
-    [inputDisabled],
+    [draftInput.disabled],
   );
 
   const disablePrivateNodeForPublicMesh = useCallback(async () => {
@@ -4755,6 +4805,8 @@ export function useMeshChatController({
     activeChannels,
     filteredMeshMessages,
     meshInboxMessages,
+    showMeshPackets,
+    setShowMeshPackets,
     // Dead Drop / DM
     contacts,
     contactList,
@@ -4846,6 +4898,7 @@ export function useMeshChatController({
     refreshNativeAuditReport,
     // Derived display
     inputDisabled,
+    draftInput,
     privateLaneHint,
     privateInfonetBlockedDetail,
     privateInfonetTransportReady,
@@ -4855,6 +4908,8 @@ export function useMeshChatController({
     wormholeDescriptor,
     // Refs
     messagesEndRef,
+    hasNewMeshMessages,
+    jumpToLatestMessage,
     inputRef,
     popupRef,
     cursorMirrorRef,

@@ -1,0 +1,280 @@
+import importlib.util
+import json
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+API = "https://api.github.com"
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_classify():
+    spec = importlib.util.spec_from_file_location("changed_paths", ROOT / "tooling" / "ci" / "changed_paths.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    rules = json.loads((ROOT / "tooling" / "ci" / "paths.json").read_text())
+    return lambda files: module.classify(files, rules)
+
+
+class GitHub:
+    def __init__(self, token, opener=None):
+        self.token = token
+        self.opener = opener or urllib.request.urlopen
+        self.cache = {}
+        self.limits = {}
+
+    def request(self, url, body=None):
+        headers = {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "fork-status",
+        }
+        data = None if body is None else json.dumps(body).encode()
+        if data is None and url in self.cache:
+            headers["If-None-Match"] = self.cache[url][0]
+        request = urllib.request.Request(url, data=data, headers=headers)
+        try:
+            with self.opener(request, timeout=30) as response:
+                self.note_limit(response.headers)
+                payload = json.load(response)
+                link = response.headers.get("Link", "")
+                etag = response.headers.get("ETag")
+                if data is None and etag:
+                    self.cache[url] = (etag, payload, link)
+                return payload, link
+        except urllib.error.HTTPError as error:
+            if error.code == 304 and url in self.cache:
+                return self.cache[url][1], self.cache[url][2]
+            raise RuntimeError(f"{error.code} {url}") from error
+
+    def note_limit(self, headers):
+        resource = headers.get("X-RateLimit-Resource")
+        remaining = headers.get("X-RateLimit-Remaining")
+        if resource and remaining is not None:
+            self.limits[resource] = {"remaining": int(remaining), "limit": int(headers.get("X-RateLimit-Limit", 0))}
+
+    def get(self, path):
+        return self.request(f"{API}/{path}")[0]
+
+    def pages(self, path):
+        url = f"{API}/{path}{'&' if '?' in path else '?'}per_page=100"
+        items = []
+        while url:
+            data, link = self.request(url)
+            items.extend(data)
+            url = next_link(link)
+        return items
+
+    def graphql(self, query, **variables):
+        data, _ = self.request(f"{API}/graphql", {"query": query, "variables": variables})
+        if data.get("errors"):
+            raise RuntimeError(json.dumps(data["errors"]))
+        return data["data"]
+
+
+def next_link(header):
+    for part in header.split(","):
+        pieces = part.split(";")
+        if len(pieces) == 2 and pieces[1].strip() == 'rel="next"':
+            return pieces[0].strip().strip("<>")
+    return None
+
+
+PROJECT_QUERY = """
+query($login:String!,$number:Int!,$after:String){
+  user(login:$login){projectV2(number:$number){items(first:100,after:$after){
+    pageInfo{hasNextPage endCursor}
+    nodes{
+      content{... on Issue{number state}}
+      priority:fieldValueByName(name:"Priority"){... on ProjectV2ItemFieldNumberValue{number}}
+    }}}}}
+"""
+
+FORK_PR_QUERY = """
+query($owner:String!,$name:String!,$after:String){
+  repository(owner:$owner,name:$name){pullRequests(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){
+    pageInfo{hasNextPage endCursor}
+    nodes{
+      number state isDraft merged headRefName headRefOid
+      mergeCommit{oid}
+      closingIssuesReferences(first:10){nodes{number}}
+      commits(last:1){nodes{commit{statusCheckRollup{state}}}}
+    }}}}
+"""
+
+UPSTREAM_PR_QUERY = """
+query($owner:String!,$name:String!,$after:String){
+  repository(owner:$owner,name:$name){pullRequests(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){
+    pageInfo{hasNextPage endCursor}
+    nodes{
+      number state isDraft merged headRefName headRefOid reviewDecision
+      headRepositoryOwner{login}
+      closingIssuesReferences(first:10){nodes{number}}
+    }}}}
+"""
+
+
+def pages(client, query, path, limit=400, **variables):
+    nodes = []
+    after = ""
+    while True:
+        data = client.graphql(query, after=after or None, **variables)
+        for key in path:
+            data = data[key]
+        nodes.extend(n for n in data["nodes"] if n)
+        info = data["pageInfo"]
+        if not info["hasNextPage"] or len(nodes) >= limit:
+            return nodes
+        after = info["endCursor"]
+
+
+def project_issues(client, login, number):
+    nodes = pages(client, PROJECT_QUERY, ["user", "projectV2", "items"], login=login, number=number)
+    issues = {}
+    for node in nodes:
+        content = node["content"]
+        if not content or "number" not in content:
+            continue
+        priority = node["priority"]["number"] if node.get("priority") else None
+        issues[content["number"]] = {
+            "state": content["state"].lower(),
+            "priority": None if priority is None else int(priority),
+            "blocked_by": [],
+        }
+    return issues
+
+
+def parallel(function, items, workers=8):
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(function, items))
+
+
+def add_blockers(client, repo, issues):
+    numbers = list(issues)
+    fetched = parallel(lambda n: client.get(f"repos/{repo}/issues/{n}/dependencies/blocked_by") or [], numbers)
+    for number, found in zip(numbers, fetched):
+        issue = issues[number]
+        issue["blocked_by"] = sorted(item["number"] for item in found)
+        for item in found:
+            issues.setdefault(item["number"], {"state": item["state"], "priority": None, "blocked_by": []})
+
+
+def fork_prs(client, owner, name):
+    nodes = pages(client, FORK_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    result = {}
+    for node in nodes:
+        commit = node["commits"]["nodes"]
+        rollup = commit[0]["commit"]["statusCheckRollup"] if commit else None
+        result[node["number"]] = {
+            "state": node["state"].lower(),
+            "draft": node["isDraft"],
+            "merged": node["merged"],
+            "merge_sha": node["mergeCommit"]["oid"] if node["mergeCommit"] else None,
+            "head_ref": node["headRefName"],
+            "head_sha": node["headRefOid"],
+            "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
+            "required_checks_passed": bool(rollup and rollup["state"] == "SUCCESS"),
+        }
+    return result
+
+
+def review_state(node):
+    states = [r["state"] for r in node["latestReviews"]["nodes"]]
+    if "CHANGES_REQUESTED" in states:
+        return "changes_requested"
+    if "APPROVED" in states:
+        return "approved"
+    return (node["reviewDecision"] or "").lower()
+
+
+def latest_reviews(reviews):
+    latest = {}
+    for review in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
+        login = (review.get("user") or {}).get("login")
+        if review["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED") and login:
+            latest[login] = review
+    return [
+        {"state": r["state"], "commit": {"oid": r["commit_id"]} if r.get("commit_id") else None}
+        for r in latest.values()
+        if r["state"] != "DISMISSED"
+    ]
+
+
+MAINTAINER_ROLES = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def maintainer_comment_after_head(comments, head_time, fork_owner):
+    for comment in comments:
+        author = (comment.get("user") or {}).get("login", "")
+        if (
+            comment.get("author_association") in MAINTAINER_ROLES
+            and author.lower() != fork_owner.lower()
+            and comment["created_at"] > head_time
+        ):
+            return True
+    return False
+
+
+def open_pr_facts(client, upstream, node, fork_owner):
+    number = node["number"]
+    pull = client.get(f"repos/{upstream}/pulls/{number}")
+    comments = client.pages(f"repos/{upstream}/issues/{number}/comments")
+    head = client.get(f"repos/{upstream}/commits/{node['headRefOid']}")
+    head_time = head["commit"]["committer"]["date"]
+    return {
+        "conflict": pull.get("mergeable_state") == "dirty",
+        "maintainer_commented_after_head": maintainer_comment_after_head(comments, head_time, fork_owner),
+    }
+
+
+def upstream_prs(client, upstream, fork_owner):
+    owner, name = upstream.split("/")
+    nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    nodes = [
+        n for n in nodes
+        if n["headRepositoryOwner"] and n["headRepositoryOwner"]["login"].lower() == fork_owner.lower()
+    ]
+    reviews = parallel(lambda n: client.pages(f"repos/{upstream}/pulls/{n['number']}/reviews"), nodes)
+    for node, fetched in zip(nodes, reviews):
+        node["latestReviews"] = {"nodes": latest_reviews(fetched)}
+    open_nodes = [n for n in nodes if n["state"] == "OPEN"]
+    facts = dict(zip((n["number"] for n in open_nodes), parallel(lambda n: open_pr_facts(client, upstream, n, fork_owner), open_nodes)))
+    result = {}
+    for node in nodes:
+        asking = [r for r in node["latestReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
+        result[node["number"]] = {
+            "state": node["state"].lower(),
+            "draft": node["isDraft"],
+            "merged": node["merged"],
+            "head_ref": node["headRefName"],
+            "head_sha": node["headRefOid"],
+            "review": review_state(node),
+            "review_commit": next((r["commit"]["oid"] for r in (asking or node["latestReviews"]["nodes"]) if r["commit"]), None),
+            "review_stale": bool(asking) and all((r["commit"] or {}).get("oid") != node["headRefOid"] for r in asking),
+            "conflict": facts.get(node["number"], {}).get("conflict", False),
+            "maintainer_commented_after_head": facts.get(node["number"], {}).get("maintainer_commented_after_head", False),
+            "issues": sorted(n["number"] for n in node["closingIssuesReferences"]["nodes"]),
+        }
+    return result
+
+
+def images_touched(client, repo, number, classify):
+    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files")]
+    groups = classify(names)
+    return [name for name in ("frontend", "backend") if groups.get(name)]
+
+
+def ancestry(client, repo):
+    cache = {}
+
+    def is_ancestor(ancestor, descendant):
+        key = (ancestor, descendant)
+        if key not in cache:
+            result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}")
+            cache[key] = result["status"] in ("ahead", "identical")
+        return cache[key]
+
+    return is_ancestor

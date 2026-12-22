@@ -1,7 +1,3 @@
-/**
- * §7.D item 35 — i18n parity: every voice.* key resolves in en/zh-CN/fr/fa/es;
- * a missing key in any locale fails CI.
- */
 import { describe, expect, it } from 'vitest';
 
 import en from '@/i18n/translations/en.json';

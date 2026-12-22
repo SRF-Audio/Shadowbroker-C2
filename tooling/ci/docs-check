@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+tools="$(mktemp -d)"
+cd "$root"
+
+parent="$(git rev-list --parents -n 1 HEAD | awk '{print $2}')"
+mapfile -t files < <(git diff --name-only --diff-filter=d "$parent" HEAD -- '*.md')
+if [ "${#files[@]}" -eq 0 ]; then
+  echo "No changed Markdown files"
+  exit 0
+fi
+
+python3 -m venv "$tools/venv"
+"$tools/venv/bin/pip" install --quiet --require-hashes -r tooling/ci/docs/requirements.txt
+cp tooling/ci/docs/package.json tooling/ci/docs/package-lock.json "$tools/"
+npm ci --prefix "$tools" --ignore-scripts --silent
+
+mapfile -t exclude < <(python3 -I -c 'import json,sys; print("\n".join(json.load(open("tooling/ci/paths.json"))["docs_format_exclude"]))')
+format=()
+for f in "${files[@]}"; do
+  skip=0
+  for e in "${exclude[@]}"; do [ "$f" = "$e" ] && skip=1; done
+  [ "$skip" -eq 0 ] && format+=("$f")
+done
+
+status=0
+"$tools/venv/bin/codespell" "${files[@]}" || status=1
+if [ "${#format[@]}" -gt 0 ]; then
+  "$tools/node_modules/.bin/prettier" --check --no-config --ignore-path /dev/null "${format[@]}" || status=1
+fi
+exit "$status"

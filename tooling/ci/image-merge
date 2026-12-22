@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+component="${1:?component: frontend, backend or status}"
+digests="${DIGEST_DIR:-/tmp/digests/${component}}"
+image="ghcr.io/${GITHUB_REPOSITORY,,}-${component}"
+
+tags=()
+if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+  version="${GITHUB_REF_NAME#v}"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "not a version tag: ${GITHUB_REF_NAME}" >&2; exit 1; }
+  tags+=("$version")
+  [[ "$version" == *-* ]] || tags+=("${version%.*}")
+else
+  tags+=(latest "sha-${GITHUB_SHA:0:12}")
+fi
+
+args=()
+for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+shopt -s nullglob
+refs=()
+for file in "$digests"/*; do refs+=("sha256:$(basename "$file")"); done
+[ "${#refs[@]}" -gt 0 ] || { echo "no digests in $digests" >&2; exit 1; }
+
+digest="$(python3 -I "$root/tooling/ci/registry.py" index "$image" "${args[@]}" "${refs[@]}")"
+echo "${image}:${tags[0]}@${digest}"

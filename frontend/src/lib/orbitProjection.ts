@@ -1,35 +1,19 @@
-/**
- * Where a satellite is right now, from its two-line orbit (TLE).
- *
- * Mean Keplerian motion plus the secular J2 drift of the node, perigee and
- * mean anomaly (Earth's flattening) — the same mean elements SGP4 starts
- * from, without its short-period terms or drag. Over the minutes to hours a
- * map keeps one orbit, it stays within about 10 km of full SGP4 for low
- * orbits, far closer than a straight-line guess, which drifts thousands of km
- * within minutes because it ignores the orbit's curve and Earth's rotation.
- * The backend places each satellite with full SGP4; this keeps it moving on
- * its orbit between updates and corrects snapshots that are minutes old.
- */
 
-const MU = 398600.4418; // km^3/s^2
-const RE = 6378.137; // km, equatorial radius
+const MU = 398600.4418;
+const RE = 6378.137;
 const J2 = 1.08262668e-3;
 const TWO_PI = Math.PI * 2;
 const DEG = Math.PI / 180;
 
 export interface OrbitElements {
-  /** Epoch, ms since 1970 (UTC). */
   epochMs: number;
-  /** Mean motion, rad/s. */
   n: number;
-  /** Semi-major axis, km. */
   a: number;
   e: number;
   i: number;
   raan: number;
   argp: number;
   m0: number;
-  /** Secular rates, rad/s. */
   raanDot: number;
   argpDot: number;
   mDot: number;
@@ -47,7 +31,6 @@ function num(s: string): number {
   return v;
 }
 
-/** TLE epoch field "YYDDD.DDDDDDDD" to ms since 1970. */
 function tleEpochMs(field: string): number {
   const yy = num(field.slice(0, 2));
   const day = num(field.slice(2));
@@ -55,7 +38,6 @@ function tleEpochMs(field: string): number {
   return Date.UTC(year, 0, 1) + (day - 1) * 86400000;
 }
 
-/** Parse the two orbit lines. Returns null for anything that is not a usable TLE. */
 export function parseTle(line1?: string, line2?: string): OrbitElements | null {
   if (typeof line1 !== 'string' || typeof line2 !== 'string') return null;
   if (line1.length < 64 || line2.length < 63 || line1[0] !== '1' || line2[0] !== '2') return null;
@@ -75,7 +57,6 @@ export function parseTle(line1?: string, line2?: string): OrbitElements | null {
     const eta2 = 1 - e * e;
     const p = a0 * eta2;
     const k = 1.5 * J2 * (RE / p) * (RE / p);
-    // The TLE mean motion already contains the J2 effect on the period.
     const n = n0;
     return {
       epochMs,
@@ -95,7 +76,6 @@ export function parseTle(line1?: string, line2?: string): OrbitElements | null {
   }
 }
 
-/** Greenwich mean sidereal time, rad. */
 function gmst(ms: number): number {
   const jd = ms / 86400000 + 2440587.5;
   const t = (jd - 2451545.0) / 36525.0;
@@ -103,14 +83,12 @@ function gmst(ms: number): number {
   return (((sec % 86400) + 86400) % 86400) / 86400 * TWO_PI;
 }
 
-/** Sub-satellite point and altitude at time ``ms``. */
 export function orbitPointAt(el: OrbitElements, ms: number): OrbitPoint {
   const dt = (ms - el.epochMs) / 1000;
   const m = (el.m0 + el.mDot * dt) % TWO_PI;
   const raan = el.raan + el.raanDot * dt;
   const argp = el.argp + el.argpDot * dt;
 
-  // Kepler's equation.
   let ea = el.e < 0.8 ? m : Math.PI;
   for (let k = 0; k < 12; k++) {
     const d = (ea - el.e * Math.sin(ea) - m) / (1 - el.e * Math.cos(ea));
@@ -143,7 +121,6 @@ export function orbitPointAt(el: OrbitElements, ms: number): OrbitPoint {
 
 const cache = new Map<string, OrbitElements | null>();
 
-/** Parsed orbit for a TLE pair, cached by line 1. */
 export function orbitFor(line1?: string, line2?: string): OrbitElements | null {
   if (!line1 || !line2) return null;
   let el = cache.get(line1);

@@ -41,7 +41,6 @@ SEOUL_STREAM_HOSTS = tuple(f"strm{n}.spatic.go.kr" for n in range(1, 10))
 GYEONGGI_STREAM_HOST = "cctvsec.ktict.co.kr"
 GYEONGGI_STREAM_PORT = 8082
 
-# Hosts the looked-up media is served from. The proxy allows these.
 LIVE_IMAGE_HOSTS = (JMA_HOST,)
 LIVE_HLS_HOSTS = (*SEOUL_STREAM_HOSTS, GYEONGGI_STREAM_HOST)
 LIVE_MEDIA_HOSTS = (*LIVE_IMAGE_HOSTS, *LIVE_HLS_HOSTS)
@@ -65,7 +64,6 @@ def _get_text(url: str, timeout: int = 15) -> str:
     return str(getattr(resp, "text", "") or "")
 
 
-# --- camera lists (normal cycle) -------------------------------------------
 
 class JMAVolcanoIngestor(_cp.BaseCCTVIngestor):
     """Japan Meteorological Agency volcano monitoring cameras."""
@@ -159,7 +157,6 @@ class GyeonggiGitsIngestor(_cp.BaseCCTVIngestor):
         return cameras
 
 
-# --- click-time lookups ----------------------------------------------------
 
 def _lookup_jma(code: str) -> str:
     page = _get_text(f"https://www.data.jma.go.jp/vois/data/obs/volcam/volcam.php?VC={code}", timeout=15)
@@ -195,11 +192,10 @@ def _lookup_gyeonggi(cam_id: str) -> str:
     return url
 
 
-# source -> (id prefix, id pattern, lookup, seconds to keep an answer)
 _SOURCES: Dict[str, tuple] = {
-    "jma": ("JMA", r"\d{5}", _lookup_jma, 120),          # new frame every 2 minutes
-    "seoul": ("SEOUL", r"\d{1,6}", _lookup_seoul, 1800),  # stream address is stable
-    "gyeonggi": ("GGITS", r"\d{1,6}", _lookup_gyeonggi, 3600),  # stream token lasts 2 hours
+    "jma": ("JMA", r"\d{5}", _lookup_jma, 120),
+    "seoul": ("SEOUL", r"\d{1,6}", _lookup_seoul, 1800),
+    "gyeonggi": ("GGITS", r"\d{1,6}", _lookup_gyeonggi, 3600),
 }
 
 _cache: Dict[str, tuple] = {}
@@ -249,7 +245,6 @@ def resolve_live_media(source: str, camera_id: str, *, now: Optional[float] = No
     with _cache_lock:
         if len(_cache) >= _CACHE_MAX:
             _cache.clear()
-        # Remember failures briefly too, so a broken camera is not retried on every click.
         _cache[key] = (url, now if url else now - keep_s + 60)
     return url
 

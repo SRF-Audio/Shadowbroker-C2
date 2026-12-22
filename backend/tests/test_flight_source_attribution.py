@@ -120,7 +120,6 @@ class TestClassifyAndPublishSource:
             published = list(latest_data.get("flights", []))
         assert len(published) == 1
         assert published[0]["source"] == "OpenSky"
-        # When the position was taken travels with it (clients dead-reckon from it).
         assert published[0]["pos_ts"] == 1797289000
 
     def test_supplemental_source_propagates(self, monkeypatch):

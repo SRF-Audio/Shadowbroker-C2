@@ -6,6 +6,14 @@ from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from limiter import limiter
 from auth import require_admin
+from services.cctv_sources_more import (
+    MORE_CCTV_HLS_HOSTS as _MORE_HLS_HOSTS,
+    MORE_CCTV_MEDIA_HOSTS as _MORE_MEDIA_HOSTS,
+)
+from services.cctv_live_lookup import (
+    LIVE_HLS_HOSTS as _LIVE_HLS_HOSTS,
+    LIVE_IMAGE_HOSTS as _LIVE_IMAGE_HOSTS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -145,19 +153,7 @@ _BATCH4_IMAGE_MEDIA_HOSTS = {
 _QUEBEC511_HOST = "www.quebec511.info"
 _CCTV_PROXY_ALLOWED_HOSTS |= _BATCH4_IMAGE_MEDIA_HOSTS | {_QUEBEC511_HOST}
 _TXDOT_SNAPSHOT_PATH = "/its/districtits/getcctvsnapshotbyicdid"
-# Fifth batch: more US states and cities and other countries (cctv_sources_more).
-from services.cctv_sources_more import (  # noqa: E402
-    MORE_CCTV_HLS_HOSTS as _MORE_HLS_HOSTS,
-    MORE_CCTV_MEDIA_HOSTS as _MORE_MEDIA_HOSTS,
-)
-
 _CCTV_PROXY_ALLOWED_HOSTS |= set(_MORE_MEDIA_HOSTS)
-# Cameras whose current picture is looked up when opened (cctv_live_lookup).
-from services.cctv_live_lookup import (  # noqa: E402
-    LIVE_HLS_HOSTS as _LIVE_HLS_HOSTS,
-    LIVE_IMAGE_HOSTS as _LIVE_IMAGE_HOSTS,
-)
-
 _CCTV_PROXY_ALLOWED_HOSTS |= set(_LIVE_HLS_HOSTS) | set(_LIVE_IMAGE_HOSTS)
 
 
@@ -512,7 +508,6 @@ def _infer_cctv_media_type_from_url(target_url: str, content_type: str) -> str:
 
     clean_type = str(content_type or "").split(";", 1)[0].strip().lower()
     path = str(urlparse(target_url).path or "").lower()
-    # Stock mime tables label .ts as Qt translation files; HLS segments are MPEG-TS.
     if path.endswith(".ts") and clean_type in {"", "application/octet-stream", "binary/octet-stream",
                                                "text/vnd.trolltech.linguist"}:
         return "video/mp2t"

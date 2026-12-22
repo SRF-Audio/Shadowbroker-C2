@@ -1,5 +1,6 @@
 'use client';
 
+import ExternalImage from '@/components/ExternalImage';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { AlertTriangle, Play, Pause, PictureInPicture2 } from 'lucide-react';
 import { FloatingWindow } from '@/components/FloatingWindow';
@@ -15,12 +16,9 @@ export interface CctvFullscreenModalProps {
   sourceAgency: string;
   cameraId: string;
   onClose: () => void;
-  /** Stacking order when managed by the media window store. */
   zIndex?: number;
   onFocus?: () => void;
-  /** Cascade position for extra windows (0 = first). */
   slot?: number;
-  /** Shown on the camera you just clicked: keep it open as its own window. */
   onKeepOpen?: () => void;
 }
 
@@ -152,7 +150,6 @@ export function CctvFullscreenModal({
         ) : null
       }
     >
-      {/* Metadata row */}
       <div
         style={{
           display: 'flex',
@@ -169,7 +166,7 @@ export function CctvFullscreenModal({
           {cameraId ? <span style={{ color: 'rgba(8,145,178,0.6)', marginLeft: 8 }}>ID {cameraId}</span> : null}
         </span>
         <span style={{ color: '#ef4444', letterSpacing: '0.1em', fontWeight: 'bold' }}>
-          REC // {new Date().toLocaleTimeString('en-GB', { hour12: false })}
+          REC
         </span>
         <span
           style={{
@@ -185,7 +182,6 @@ export function CctvFullscreenModal({
         </span>
       </div>
 
-      {/* Media area */}
       <div
         style={{
           flex: 1,
@@ -232,7 +228,7 @@ export function CctvFullscreenModal({
               />
             )}
             {mediaType === 'mjpeg' && (
-              <img
+              <ExternalImage
                 key={activeUrl}
                 src={activeUrl}
                 alt="MJPEG Feed"
@@ -247,7 +243,7 @@ export function CctvFullscreenModal({
               />
             )}
             {(mediaType === 'image' || mediaType === 'satellite') && (
-              <img
+              <ExternalImage
                 key={activeUrl}
                 src={activeUrl}
                 alt="CCTV Feed"
@@ -262,7 +258,6 @@ export function CctvFullscreenModal({
               />
             )}
 
-            {/* Media error fallback */}
             {mediaError && (
               <div style={{ fontSize: 11, color: 'rgba(239,68,68,0.7)', fontFamily: 'monospace', letterSpacing: '0.15em', textAlign: 'center', padding: 40 }}>
                 FEED UNAVAILABLE<br />
@@ -270,7 +265,6 @@ export function CctvFullscreenModal({
               </div>
             )}
 
-            {/* REC overlay */}
             <div
               style={{
                 position: 'absolute',
@@ -285,10 +279,9 @@ export function CctvFullscreenModal({
                 borderRadius: 2,
               }}
             >
-              REC // 00:00:00:00
+              REC
             </div>
 
-            {/* Play/Pause overlay for video streams */}
             {isVideo && (
               <button
                 onClick={togglePlay}
@@ -333,7 +326,6 @@ export function CctvFullscreenModal({
         )}
       </div>
 
-      {/* Location bar */}
       <div
         style={{
           display: 'flex',
@@ -382,7 +374,7 @@ export function CctvFullscreenModal({
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(rawUrl || activeUrl);
-                  } catch { /* ignore */ }
+                  } catch {  }
                 }}
                 style={{
                   background: 'rgba(8,145,178,0.15)',

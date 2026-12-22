@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+
+chart="${1:-$root/helm/chart}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+cp -r "$chart" "$tmp/chart"
+helm dependency build "$tmp/chart"
+
+for values in "$tmp"/chart/values*.yaml; do
+  echo "== $(basename "$values")"
+  helm lint "$tmp/chart" -f "$values"
+  helm template shadowbroker "$tmp/chart" -f "$values" --namespace lint \
+    | kubeconform -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" \
+        -schema-location default
+done

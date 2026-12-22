@@ -1,0 +1,10 @@
+tooling/
+AGENTS.md
+.github/README.md
+.github/assets/
+.github/ISSUE_TEMPLATE/
+.github/pull_request_template.md
+.github/workflows/
+.github/actions/
+renovate.json
+frontend/public/brand-fork/

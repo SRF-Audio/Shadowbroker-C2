@@ -38,6 +38,7 @@ interface Props {
   onClose: () => void;
   onDeleted?: () => void;
   onUpdated?: () => void;
+  refreshToken?: number;
 }
 
 interface ReverseGeocode {
@@ -49,7 +50,13 @@ interface ReverseGeocode {
 
 const POPUP_OFFSET = 160;
 
-export const AIIntelPinDetail: React.FC<Props> = ({ pinId, onClose, onDeleted, onUpdated }) => {
+export const AIIntelPinDetail: React.FC<Props> = ({
+  pinId,
+  onClose,
+  onDeleted,
+  onUpdated,
+  refreshToken,
+}) => {
   const [pin, setPin] = useState<AIIntelPin | null>(null);
   const [geo, setGeo] = useState<ReverseGeocode | null>(null);
   const [editing, setEditing] = useState(false);
@@ -89,6 +96,24 @@ export const AIIntelPinDetail: React.FC<Props> = ({ pinId, onClose, onDeleted, o
       cancelled = true;
     };
   }, [pinId]);
+
+  useEffect(() => {
+    if (!refreshToken) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchAIIntelPin(pinId);
+        if (cancelled) return;
+        setPin(res.pin);
+        setEditLayer(res.pin.layer_id || '');
+      } catch (err) {
+        console.error('Failed to refresh pin:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshToken, pinId]);
 
   // Reverse geocode once we have coordinates
   useEffect(() => {

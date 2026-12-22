@@ -3,22 +3,11 @@
 import { useEffect, useRef } from 'react';
 import { VIEWER_BASE_PATH } from '@/viewer/config';
 
-/**
- * The public viewer's version of the app's hook: same arguments, same behaviour.
- *
- * Radio plays straight in the page's <audio> element. TV (HLS) has to fetch from the
- * broadcaster's servers, which the page's security policy forbids; it plays in
- * tv-player.html instead, a sandboxed frame laid over the <video> element that cannot reach
- * this page, its storage or the chat sign-in. The two talk by messages only, and the frame's
- * state is passed on as the <video> element's own events, so the player window does not know
- * the difference.
- */
 export function useMediaSource(
   ref: React.RefObject<HTMLMediaElement | null>,
   url: string | null,
   isHls: boolean,
   onFail: () => void,
-  /** autoplay was refused: the user has to press play */
   onBlocked?: () => void,
 ) {
   const failRef = useRef(onFail);
@@ -48,13 +37,11 @@ export function useMediaSource(
       };
     }
     if (el.tagName !== 'VIDEO') {
-      // Radio over HLS is left out of the published lists; nothing here can play it.
       failRef.current();
       return;
     }
 
     const frame = document.createElement('iframe');
-    // No allow-same-origin: the frame gets an origin of its own, with nothing in it.
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.allow = 'autoplay; fullscreen; picture-in-picture';
     frame.referrerPolicy = 'no-referrer';
@@ -73,19 +60,16 @@ export function useMediaSource(
     const onVolume = () => send({ tv: 'mute', muted: el.muted });
     window.addEventListener('message', onMessage);
     el.addEventListener('volumechange', onVolume);
-    // The window's PLAY button calls play() on the element.
     el.play = () => {
       send({ tv: 'play' });
       return Promise.resolve();
     };
-    // The camera window's pause button calls pause() on the element.
     el.pause = () => send({ tv: 'pause' });
     el.insertAdjacentElement('afterend', frame);
     return () => {
       cancelled = true;
       window.removeEventListener('message', onMessage);
       el.removeEventListener('volumechange', onVolume);
-      // Back to the element's own methods.
       delete (el as { play?: unknown }).play;
       delete (el as { pause?: unknown }).pause;
       frame.remove();

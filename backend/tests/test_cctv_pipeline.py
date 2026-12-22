@@ -105,7 +105,7 @@ def test_scheduled_cctv_ingestors_include_asfinag_and_alpr():
     from services.cctv_sources_more import more_cctv_ingestors
 
     extra = {type(ing).__name__ for ing, _ in more_cctv_ingestors()} - {
-        "CARS511Ingestor"}  # Massachusetts and Ireland reuse an existing class
+        "CARS511Ingestor"}
     assert len(names) == 50 + len(extra)
 
 

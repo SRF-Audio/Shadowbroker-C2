@@ -20,24 +20,21 @@ function load<T>(key: string, url: string, pick: (body: Record<string, unknown>)
       return pick((await res.json()) as Record<string, unknown>);
     })
     .catch((err) => {
-      cache.delete(key); // let the next open try again
+      cache.delete(key);
       throw err;
     });
   cache.set(key, p);
   return p;
 }
 
-/** News channels for every country (iptv-org), cached for the session. */
 export function loadTvGuide(): Promise<LiveTvCountry[]> {
   return load('tv', tvGuideUrl(), (b) => (b.countries as LiveTvCountry[]) || []);
 }
 
-/** Countries that have radio stations, with counts. */
 export function loadRadioCountries(): Promise<RadioCountry[]> {
   return load('radio-countries', radioCountriesUrl(), (b) => (b.countries as RadioCountry[]) || []);
 }
 
-/** The most listened-to stations in one country. */
 export function loadRadioStations(code: string): Promise<RadioStation[]> {
   const cc = code.toUpperCase();
   return load(`radio-${cc}`, radioStationsUrl(cc), (b) => (b.stations as RadioStation[]) || []);
@@ -50,7 +47,6 @@ export function rememberTv(countryCode: string, channelId: string | null) {
   try {
     localStorage.setItem(LAST_TV, JSON.stringify({ countryCode, channelId }));
   } catch {
-    /* storage full or blocked */
   }
 }
 
@@ -66,7 +62,6 @@ export function rememberRadio(countryCode: string, stationId: string | null) {
   try {
     localStorage.setItem(LAST_RADIO, JSON.stringify({ countryCode, stationId }));
   } catch {
-    /* storage full or blocked */
   }
 }
 
@@ -78,7 +73,6 @@ export function recallRadio(): { countryCode?: string; stationId?: string | null
   }
 }
 
-/** The browser's own country guess (en-US -> US), used before anything is remembered. */
 export function localeCountry(): string {
   try {
     const parts = (navigator.language || '').split('-');

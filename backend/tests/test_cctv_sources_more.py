@@ -283,10 +283,10 @@ def test_luxembourg_reads_the_kml(monkeypatch):
 
 
 def test_lambert93_and_paris_build_stamp():
-    lat, lon = more._lambert93_to_lat_lon(652469, 6861965)  # Paris, Notre-Dame
+    lat, lon = more._lambert93_to_lat_lon(652469, 6861965)
     assert abs(lat - 48.853) < 0.01 and abs(lon - 2.349) < 0.01
-    assert more._paris_stamp(1797465723042) == "20261217-010203"      # winter, UTC+1
-    assert more._paris_stamp(1783000000000) == "20260702-154640"      # summer, UTC+2
+    assert more._paris_stamp(1797465723042) == "20261217-010203"
+    assert more._paris_stamp(1783000000000) == "20260702-154640"
 
 
 def test_bison_fute_reads_the_current_build_and_skips_covered_operators(monkeypatch):

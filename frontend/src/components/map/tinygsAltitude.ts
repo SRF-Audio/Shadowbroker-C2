@@ -1,15 +1,3 @@
-/**
- * The amateur (TinyGS) satellites on the globe, at their orbit height.
- *
- * They have a round model of their own, bright on the night side too; their names are drawn
- * over the map (tinygsGlobeNames).
- *
- * With its orbit, each one is placed where it is now and given the heading and
- * angular rate of its ground track, so the 3D layer moves it on the GPU between
- * rebuilds (the caller rebuilds every few tens of seconds, far less than the
- * track's curve and Earth's rotation take to matter). Without an orbit, the
- * snapshot position, heading and speed are used as for the main satellite feed.
- */
 import type { AltitudeObject } from '@/components/map/altitudeObjectsLayer';
 import { buildTinygsGeoJSON } from '@/components/map/geoJSONBuilders';
 import { orbitFor, orbitPointAt } from '@/lib/orbitProjection';
@@ -19,7 +7,6 @@ const DEG = Math.PI / 180;
 const EARTH_RADIUS_M = 6371008.8;
 const KNOT_MPS = 0.5144;
 const STEP_MS = 10_000;
-/** The layer's purple (#a855f7). */
 const PURPLE: [number, number, number] = [0xa8 / 255, 0x55 / 255, 0xf7 / 255];
 
 function trackStep(lat1: number, lng1: number, lat2: number, lng2: number) {

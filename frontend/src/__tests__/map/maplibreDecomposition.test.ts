@@ -327,7 +327,6 @@ describe('MaplibreViewer decomposition — popup components own their Popup wrap
   it('CctvFullscreenModal renders a fixed overlay (not a map Popup)', () => {
     const content = readComp('MaplibreViewer/CctvFullscreenModal.tsx');
     expect(content).not.toContain('<Popup');
-    // The fixed, portaled frame comes from FloatingWindow.
     expect(content).toContain('<FloatingWindow');
     expect(readComp('FloatingWindow.tsx')).toContain("position: 'fixed'");
   });

@@ -335,7 +335,6 @@ export default function ViewerDashboard() {
     };
   }, []);
 
-  // TV and radio markers: their lists are files of their own, fetched only once switched on.
   useEffect(() => {
     if (!activeLayers.live_tv) return;
     loadTvGuide()

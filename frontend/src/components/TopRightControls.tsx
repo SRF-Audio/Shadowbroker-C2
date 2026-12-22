@@ -187,13 +187,13 @@ export default function TopRightControls({
     setTerminalLaunchError('');
   };
 
-  const applySecureModeBoundary = async (enabled: boolean) => {
+  const applySecureModeBoundary = useCallback(async (enabled: boolean) => {
     setSecureModeCached(enabled);
     if (!enabled) return;
     purgeBrowserSigningMaterial();
     purgeBrowserContactGraph();
     await purgeBrowserDmState();
-  };
+  }, []);
 
   const continueTerminalLaunchInBackground = useCallback(async () => {
     try {
@@ -394,7 +394,7 @@ export default function TopRightControls({
       alive = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [applySecureModeBoundary]);
 
   const checkForUpdates = async () => {
     setUpdateStatus('checking');

@@ -1,0 +1,104 @@
+{
+  "ignored": [
+    "viewer/**",
+    "openclaw-skills/**",
+    ".github/ISSUE_TEMPLATE/**",
+    ".github/CODEOWNERS",
+    ".github/dependabot.yml",
+    ".github/pull_request_template.md",
+    ".github/workflows/upstream-pr.yml",
+    ".github/workflows/fork-release.yml",
+    ".gitlab-ci.yml",
+    "docker-compose.gitlab.yml",
+    "renovate.json"
+  ],
+  "docs": ["**/*.md", "docs/images/**", "LICENSE"],
+  "groups": {
+    "frontend": [
+      "frontend/**",
+      "privacy-core/**",
+      "desktop-shell/tauri-skeleton/scripts/build-privacy.cjs",
+      "tooling/versions.env",
+      ".github/workflows/ci.yml",
+      "tooling/ci/**"
+    ],
+    "backend": [
+      "backend/**",
+      "privacy-core/**",
+      "pyproject.toml",
+      "uv.lock",
+      ".python-version",
+      ".env.example",
+      "docker-compose*.yml",
+      "docs/mesh/**",
+      ".github/workflows/ci.yml",
+      "tooling/ci/**"
+    ],
+    "windows": [
+      "desktop-shell/**",
+      "backend/**",
+      "privacy-core/**",
+      "pyproject.toml",
+      "uv.lock",
+      "scripts/run-windows-runtime.ps1",
+      ".github/workflows/ci.yml",
+      "tooling/ci/**"
+    ],
+    "image_frontend": [
+      "frontend/**",
+      "privacy-core/**",
+      "desktop-shell/tauri-skeleton/scripts/build-privacy.cjs",
+      ".github/workflows/docker-publish.yml"
+    ],
+    "image_backend": [
+      "backend/**",
+      "privacy-core/**",
+      "pyproject.toml",
+      "uv.lock",
+      ".dockerignore",
+      ".github/workflows/docker-publish.yml"
+    ],
+    "helm": [
+      "helm/**",
+      "tooling/lint/**",
+      "tooling/schemas/**",
+      "tooling/bin/setup",
+      "tooling/versions.env",
+      ".github/workflows/tooling.yml",
+      "tooling/ci/**"
+    ],
+    "toolchain": [
+      "tooling/**",
+      ".github/workflows/tooling.yml"
+    ]
+  },
+  "workflow_ignored_job_keys": ["runs-on"],
+  "workflow_jobs": {
+    ".github/workflows/ci.yml": {
+      "changes": [],
+      "secret-scan": [],
+      "frontend": ["frontend"],
+      "backend": ["backend"],
+      "desktop-runtime-portability": ["windows"]
+    },
+    ".github/workflows/tooling.yml": {
+      "changes": [],
+      "no-comments": [],
+      "upstream-clean": [],
+      "lint": ["helm"],
+      "docs": ["docs"],
+      "status-image-smoke": [],
+      "toolchain-image": ["toolchain"]
+    },
+    ".github/workflows/docker-publish.yml": {
+      "changes": [],
+      "ci-gate": [],
+      "build-frontend": ["image_frontend"],
+      "merge-frontend": ["image_frontend"],
+      "build-backend": ["image_backend"],
+      "merge-backend": ["image_backend"]
+    }
+  },
+  "unmatched_triggers": ["frontend", "backend", "windows", "code"],
+  "docs_format_exclude": [".github/README.md", "README.md"]
+}

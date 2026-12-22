@@ -1,0 +1,86 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm", "helmv3", "helm-values"],
+  "includePaths": ["tooling/**", "helm/**", ".github/workflows/tooling.yml", ".github/workflows/fork-release.yml"],
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Amsterdam",
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["UV_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "astral-sh/uv",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["GH_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "cli/cli",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["JQ_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "jqlang/jq",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^jq-(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["RUSTUP_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "rust-lang/rustup",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["HELM_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "helm/helm",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["KUBECONFORM_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "yannh/kubeconform",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["NODE_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version",
+      "extractVersionTemplate": "^v?(?<version>.*)$",
+      "versioningTemplate": "node"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tooling/versions\\.env$/"],
+      "matchStrings": ["PLAYWRIGHT_VERSION=(?<currentValue>\\S+)"],
+      "depNameTemplate": "@playwright/test",
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "groupName": "playwright",
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"]
+    },
+    {
+      "groupName": "kubernetes tooling",
+      "matchPackageNames": ["helm/helm", "yannh/kubeconform"]
+    },
+    {
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * Build the public viewer.
- *
- * The viewer is the full app's frontend with the owner-only parts taken out,
- * built as a plain static site. Nothing in frontend/ is edited. Instead:
- *
- *   1. frontend/ is copied to viewer/web/.build/ (no API routes, no proxy);
- *   2. viewer/web/overlay/ is copied on top: the viewer's own page, layout,
- *      data loader, network guard and inert stand-ins for owner-only modules;
- *   3. the cuts in viewer/web/cuts.json are applied. Each cut must match
- *      exactly as many times as it says, so if the app changes underneath it
- *      the build stops instead of quietly shipping a control;
- *   4. Next builds the copy as a static export into viewer/web/dist/;
- *   5. check-dist.mjs inspects the result and fails the build if any
- *      owner-only route or secret name made it into the public files.
- *
- * Usage:
- *   node viewer/web/build.mjs                 # build + checks
- *   NEXT_PUBLIC_SB_DATA_BASE=https://data.example.org node viewer/web/build.mjs
- *   NEXT_PUBLIC_SB_BASE_PATH=/map ...        publish under a sub-folder of another site
- *   NEXT_PUBLIC_SB_STALE_AFTER_S=1500 ...    data older than this is shown as stale (default 240)
- *   SB_VIEWER_BROADCAST_DIR=folder ...        include the TV and radio lists as a fallback
- *   node viewer/web/build.mjs --prepare-only  # stop after step 3
- */
 
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -60,7 +36,6 @@ function fail(message) {
   process.exit(1);
 }
 
-/** Every file under a folder, depth first. */
 function walkFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -265,8 +240,6 @@ function prepare() {
   checkOverlay();
   copyTree(overlayDir, buildDir);
 
-// Optional: a copy of the published TV and radio lists (the output folder of the data site's
-// tools/broadcast.py), used when the data site does not have them.
 if (process.env.SB_VIEWER_BROADCAST_DIR) {
   const from = path.resolve(process.env.SB_VIEWER_BROADCAST_DIR);
   const names = walkFiles(from).map((file) => path.relative(from, file).replaceAll(path.sep, '/'));
@@ -276,12 +249,9 @@ if (process.env.SB_VIEWER_BROADCAST_DIR) {
   console.log(`[viewer build] included ${names.length} TV and radio list(s) as a fallback`);
 }
 
-// The TV player: hls.js and player.js in one page whose policy runs exactly those two scripts.
 {
   const hlsJs = fs.readFileSync(path.join(nodeModules, 'hls.js', 'dist', 'hls.min.js'), 'utf8').replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '');
   const playerJs = fs.readFileSync(path.join(here, 'tv-player', 'player.js'), 'utf8');
-  // Browsers read CRLF as LF before checking a script against its hash, so a Windows checkout
-  // must not hash the CRLF text: the browser would refuse to run the player.
   const scripts = [hlsJs, playerJs].map((code) => code.replace(/\r\n?/g, '\n'));
   if (scripts.some((code) => /<\/script/i.test(code))) fail('a TV player script cannot be put inline');
   const hashes = scripts.map((code) => `'sha256-${crypto.createHash('sha256').update(code).digest('base64')}'`);
@@ -389,10 +359,6 @@ rmrf(distDir);
 fs.cpSync(path.join(buildDir, 'out'), distDir, { recursive: true });
 console.log(`[viewer build] static site written to ${path.relative(repo, distDir)}`);
 
-// Bundled libraries can carry the build machine's folder as a file:// URL
-// (maplibre bakes in its own import.meta.url). The value is only a fallback
-// the library discards because it is not http(s), so replacing the folder
-// part changes nothing, and the build folder never reaches the public site.
 const LOCAL_FILE_URL = /file:\/\/\/(?:[A-Za-z]:\/|(?:home|Users)\/)[^"'`\s)]*?\/node_modules\//g;
 let scrubbed = 0;
 for (const file of walkFiles(distDir)) {

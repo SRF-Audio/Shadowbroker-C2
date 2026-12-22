@@ -18,6 +18,12 @@ export const HIT_RADIUS_PX: Record<string, number> = {
   'tinygs-layer': 18,
   'scanner-layer': 18,
   'scanner-clusters': 22,
+  'eq-clusters-layer': 22,
+  'datacenters-clusters': 22,
+  'power-plants-clusters': 22,
+  'firms-clusters': 22,
+  'air-quality-clusters': 22,
+  'crowdthreat-clusters': 22,
 };
 
 export type PickPoint = { x: number; y: number };
@@ -56,6 +62,24 @@ export function pickNearestFeature<F extends PickableFeature>(
   return best;
 }
 
-export function hasHit<T>(hits: readonly T[] | null | undefined): hits is readonly T[] {
-  return !!hits && hits.length > 0;
+export function isBlankMapClick(hits: ReadonlyArray<unknown> | null | undefined): boolean {
+  return !hits || hits.length === 0;
+}
+
+export function pickFeaturesWithin<F extends PickableFeature>(
+  features: readonly F[],
+  point: PickPoint,
+  project: (lngLat: [number, number]) => PickPoint,
+): F[] {
+  const hits: { feature: F; distance: number }[] = [];
+  for (const feature of features) {
+    if (feature.geometry.type !== 'Point') continue;
+    const [lng, lat] = feature.geometry.coordinates;
+    const screen = project([lng, lat]);
+    const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
+    if (distance > hitRadiusFor(feature.layer?.id)) continue;
+    hits.push({ feature, distance });
+  }
+  hits.sort((a, b) => a.distance - b.distance);
+  return hits.map((h) => h.feature);
 }
