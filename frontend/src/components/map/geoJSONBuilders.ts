@@ -457,20 +457,19 @@ export function buildScannerGeoJSON(scanners?: Scanner[], inView?: InViewFilter)
 
 // ─── NASA FIRMS Fires ───────────────────────────────────────────────────────
 
+const FIRE_ICON_BY_INTENSITY: Record<string, string> = {
+  EXTREME: 'fire-darkred',
+  HIGH: 'fire-red',
+  MODERATE: 'fire-orange',
+};
+
 export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
   if (!fires?.length) return null;
   return {
     type: 'FeatureCollection' as const,
     features: fires.map((f, i) => {
       const frp = f.frp || 0;
-      const iconId =
-        frp >= 100
-          ? 'fire-darkred'
-          : frp >= 20
-            ? 'fire-red'
-            : frp >= 5
-              ? 'fire-orange'
-              : 'fire-yellow';
+      const iconId = FIRE_ICON_BY_INTENSITY[f.intensity] ?? 'fire-yellow';
       return {
         type: 'Feature' as const,
         properties: {
@@ -478,6 +477,7 @@ export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
           type: 'firms_fire',
           name: `Fire ${frp.toFixed(1)} MW`,
           frp,
+          intensity: f.intensity || '',
           iconId,
           brightness: f.brightness || 0,
           confidence: f.confidence || '',

@@ -6915,6 +6915,7 @@ const MaplibreViewer = ({
               lat: Number(selectedEntity.extra.lat),
               lng: Number(selectedEntity.extra.lng),
               frp: Number(selectedEntity.extra.frp) || 0,
+              intensity: String(selectedEntity.extra.intensity ?? ''),
               brightness: Number(selectedEntity.extra.brightness) || 0,
               confidence: String(selectedEntity.extra.confidence ?? ''),
               daynight: String(selectedEntity.extra.daynight ?? ''),

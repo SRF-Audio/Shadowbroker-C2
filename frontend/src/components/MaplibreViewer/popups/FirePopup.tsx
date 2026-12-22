@@ -7,6 +7,7 @@ export interface FireView {
   lat: number;
   lng: number;
   frp: number;
+  intensity: string;
   brightness: number;
   confidence: string;
   daynight: string;
@@ -23,14 +24,6 @@ export function formatAcquisitionTime(date: string, time: string): string {
   const digits = (time || '').replace(/\D/g, '').padStart(4, '0').slice(-4);
   const clock = time ? `${digits.slice(0, 2)}:${digits.slice(2)} UTC` : '';
   return [date, clock].filter(Boolean).join(' ') || 'UNKNOWN';
-}
-
-export function fireIntensity(frp: number): string {
-  if (!Number.isFinite(frp) || frp <= 0) return 'UNKNOWN';
-  if (frp >= 100) return 'EXTREME';
-  if (frp >= 20) return 'HIGH';
-  if (frp >= 5) return 'MODERATE';
-  return 'LOW';
 }
 
 export function FirePopup({ fire, onClose }: FirePopupProps) {
@@ -50,7 +43,7 @@ export function FirePopup({ fire, onClose }: FirePopupProps) {
           THERMAL HOTSPOT
         </div>
         <div className="map-popup-row text-[#8899aa]">
-          INTENSITY: <span className="text-white">{fireIntensity(fire.frp)}</span>
+          INTENSITY: <span className="text-white">{fire.intensity || 'UNKNOWN'}</span>
         </div>
         <div className="map-popup-row text-[#8899aa]">
           FIRE POWER: <span className="text-white">{fire.frp.toFixed(1)} MW</span>

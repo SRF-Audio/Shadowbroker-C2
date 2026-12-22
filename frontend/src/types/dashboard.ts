@@ -257,6 +257,7 @@ export interface FireHotspot {
   lat: number;
   lng: number;
   frp: number;
+  intensity: string;
   brightness: number;
   confidence: string;
   daynight: string;
@@ -481,6 +482,10 @@ export interface InternetOutage {
   lat: number;
   lng: number;
   probe_count?: number;
+  source_label: string;
+  measure_label: string;
+  measure_value: string;
+  severity_note: string;
 }
 
 // ─── DATA CENTERS ───────────────────────────────────────────────────────────

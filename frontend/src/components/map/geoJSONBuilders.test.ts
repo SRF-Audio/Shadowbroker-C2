@@ -79,12 +79,13 @@ describe('buildFirmsGeoJSON', () => {
     expect(buildFirmsGeoJSON([])).toBeNull();
   });
 
-  it('assigns correct icon by FRP intensity', () => {
+  it('assigns the icon for the intensity from the backend', () => {
     const fires: FireHotspot[] = [
       {
         lat: 10,
         lng: 20,
         frp: 2,
+        intensity: 'LOW',
         brightness: 300,
         confidence: 'high',
         daynight: 'D',
@@ -95,6 +96,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 10,
         lng: 21,
         frp: 10,
+        intensity: 'MODERATE',
         brightness: 350,
         confidence: 'high',
         daynight: 'D',
@@ -105,6 +107,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 10,
         lng: 22,
         frp: 50,
+        intensity: 'HIGH',
         brightness: 400,
         confidence: 'high',
         daynight: 'N',
@@ -115,6 +118,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 10,
         lng: 23,
         frp: 200,
+        intensity: 'EXTREME',
         brightness: 500,
         confidence: 'high',
         daynight: 'N',
