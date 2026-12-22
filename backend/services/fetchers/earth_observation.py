@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import time
 import heapq
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from services.network_utils import (
     external_curl_fallback_enabled,
@@ -30,6 +30,27 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Earthquakes (USGS)
 # ---------------------------------------------------------------------------
+def parse_earthquake(feature):
+    props = feature["properties"]
+    lng, lat, depth = feature["geometry"]["coordinates"][:3]
+    event_ms = props.get("time")
+    event_time = (
+        datetime.fromtimestamp(event_ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if isinstance(event_ms, (int, float))
+        else None
+    )
+    return {
+        "id": feature["id"],
+        "mag": props["mag"],
+        "lat": lat,
+        "lng": lng,
+        "place": props["place"],
+        "depth_km": depth,
+        "time": event_time,
+        "url": props.get("url"),
+    }
+
+
 @with_retry(max_retries=1, base_delay=1)
 def fetch_earthquakes():
     from services.fetchers._store import is_any_active
@@ -42,18 +63,7 @@ def fetch_earthquakes():
         response = fetch_with_curl(url, timeout=10)
         if response.status_code == 200:
             features = response.json().get("features", [])
-            for f in features[:50]:
-                mag = f["properties"]["mag"]
-                lng, lat, depth = f["geometry"]["coordinates"]
-                quakes.append(
-                    {
-                        "id": f["id"],
-                        "mag": mag,
-                        "lat": lat,
-                        "lng": lng,
-                        "place": f["properties"]["place"],
-                    }
-                )
+            quakes = [parse_earthquake(f) for f in features[:50]]
     except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
         logger.error(f"Error fetching earthquakes: {e}")
     with _data_lock:
