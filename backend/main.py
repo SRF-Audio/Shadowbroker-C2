@@ -401,6 +401,7 @@ if _MESH_ONLY:
     radio_router = APIRouter()
     sigint_router = APIRouter()
     tools_router = APIRouter()
+    memory_profile_router = APIRouter()
     admin_router = APIRouter()
     data_router = APIRouter()
     ai_intel_router = APIRouter()
@@ -409,6 +410,7 @@ if _MESH_ONLY:
     route_report_router = APIRouter()
     osint_router = APIRouter()
     scm_router = APIRouter()
+    tracked_router = APIRouter()
     entity_graph_router = APIRouter()
     intel_feeds_router = APIRouter()
     analytics_router = APIRouter()
@@ -420,6 +422,7 @@ else:
     radio_router = _load_optional_router("routers.radio")
     sigint_router = _load_optional_router("routers.sigint")
     tools_router = _load_optional_router("routers.tools")
+    memory_profile_router = _load_optional_router("routers.memory_profile")
     admin_router = _load_optional_router("routers.admin")
     data_router = _load_optional_router("routers.data")
     ai_intel_router = _load_optional_router("routers.ai_intel")
@@ -428,6 +431,7 @@ else:
     route_report_router = _load_optional_router("routers.route_report")
     osint_router = _load_optional_router("routers.osint")
     scm_router = _load_optional_router("routers.scm")
+    tracked_router = _load_optional_router("routers.tracked")
     entity_graph_router = _load_optional_router("routers.entity_graph")
     intel_feeds_router = _load_optional_router("routers.intel_feeds")
     analytics_router = _load_optional_router("routers.analytics")
@@ -2920,12 +2924,11 @@ async def lifespan(app: FastAPI):
 
         threading.Thread(target=_prime_route_database, daemon=True).start()
 
-        # Prime the OpenSky aircraft metadata DB so hex24 -> aircraft type
-        # lookups work on the first flight cycle (and emissions get populated
-        # for OpenSky-sourced flights that arrive with no t field).
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
+                from services.fetchers.aircraft_types import refresh_aircraft_types
+                refresh_aircraft_types(force=True)
                 refresh_aircraft_database(force=True)
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")
@@ -3010,24 +3013,18 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-# Pinned doc UI assets (npm). Bump versions intentionally; update SRI hashes if changed.
 _SWAGGER_UI_CSS = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
 _SWAGGER_UI_JS = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
 _SWAGGER_UI_CSS_SRI = "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
 _SWAGGER_UI_JS_SRI = "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
-# ReDoc 2.x ships a classic (non-module) standalone bundle; 3.2.0 uses import.meta and fails as a classic script.
 _REDOC_JS = "https://cdn.jsdelivr.net/npm/redoc@2.5.0/bundles/redoc.standalone.js"
 _REDOC_JS_SRI = "sha384-4vOjrBu7SuDWXcAw1qFznVLA/sKL+0l4nn+J1HY8w7cpa6twQEYuh4b0Cwuo7CyX"
 
-# Inline Swagger bootstrap script. Kept as a constant so its CSP hash stays in sync.
 _SWAGGER_INIT_JS = """window.onload=()=>{window.ui=SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui',presets:[SwaggerUIBundle.presets.apis,SwaggerUIBundle.SwaggerUIStandalonePreset],layout:'BaseLayout'});};"""
 _SWAGGER_INIT_JS_HASH = "sha256-" + base64.b64encode(_hashlib_mod.sha256(_SWAGGER_INIT_JS.encode()).digest()).decode()
 
-# Pinned package origins. Each page is scoped to its own package so it cannot pull
-# scripts or styles from the other package, or from the rest of jsdelivr.
 _SWAGGER_PKG = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/"
 _REDOC_PKG = "https://cdn.jsdelivr.net/npm/redoc@2.5.0/"
-# ReDoc draws its footer logo from here; it is the only asset outside 'self'.
 _REDOC_LOGO_ORIGIN = "https://cdn.redoc.ly"
 
 
@@ -3071,8 +3068,6 @@ def _docs_html_response(html: str, csp: str = _DOCS_CSP) -> HTMLResponse:
 
 @app.get("/docs", include_in_schema=False)
 async def swagger_ui_html():
-    # _SWAGGER_INIT_JS is a fixed bootstrap script (no dynamic interpolation) so its SHA-256
-    # can be allowlisted in _DOCS_CSP. The OpenAPI URL is fixed to /openapi.json by app config.
     html = f"""<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -4111,6 +4106,7 @@ app.include_router(broadcast_router)
 app.include_router(radio_router)
 app.include_router(sigint_router)
 app.include_router(tools_router)
+app.include_router(memory_profile_router)
 app.include_router(admin_router)
 app.include_router(data_router)
 app.include_router(mesh_peer_sync_router)
@@ -4126,6 +4122,7 @@ app.include_router(road_corridors_router)
 app.include_router(route_report_router)
 app.include_router(osint_router)
 app.include_router(scm_router)
+app.include_router(tracked_router)
 app.include_router(entity_graph_router)
 app.include_router(intel_feeds_router)
 app.include_router(analytics_router)
@@ -9300,6 +9297,7 @@ _sh_token_cache: dict = {"token": None, "expiry": 0, "client_id": ""}
 # API Settings â€” key registry & management
 # ---------------------------------------------------------------------------
 from services.api_settings import get_api_keys, get_basemap_config, get_env_path_info
+from services.filter_emphasis import get_filter_emphasis_config
 from services.shodan_connector import (
     ShodanConnectorError,
     count_shodan,
@@ -9342,6 +9340,12 @@ async def api_get_keys_meta(request: Request):
 @limiter.limit("60/minute")
 async def api_basemap_config(request: Request):
     return get_basemap_config()
+
+
+@app.get("/api/filter-emphasis-config")
+@limiter.limit("60/minute")
+async def api_filter_emphasis_config(request: Request):
+    return get_filter_emphasis_config()
 
 
 @app.get("/api/tools/shodan/status", dependencies=[Depends(require_local_operator)])

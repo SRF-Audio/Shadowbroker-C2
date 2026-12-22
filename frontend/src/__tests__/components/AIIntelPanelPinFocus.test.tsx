@@ -45,4 +45,19 @@ describe('AIIntelPanel pin focus', () => {
     fireEvent.click(screen.getByText('Rotterdam'));
     expect(onFlyTo).toHaveBeenCalledWith(51.9, 4.5, PIN_FOCUS_ZOOM);
   });
+  it('selects the clicked layer pin on the map', async () => {
+    const onSelectPin = vi.fn();
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} onSelectPin={onSelectPin} />);
+    fireEvent.click(await screen.findByText('Harbours'));
+    fireEvent.click(await screen.findByText('Scheveningen'));
+    expect(onSelectPin).toHaveBeenCalledWith('p1');
+  });
+
+  it('selects the clicked ungrouped pin on the map', async () => {
+    const onSelectPin = vi.fn();
+    render(<AIIntelPanel embedded onFlyTo={vi.fn()} onSelectPin={onSelectPin} />);
+    await waitFor(() => screen.getByText('Rotterdam'));
+    fireEvent.click(screen.getByText('Rotterdam'));
+    expect(onSelectPin).toHaveBeenCalledWith('p2');
+  });
 });

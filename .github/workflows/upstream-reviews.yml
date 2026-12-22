@@ -1,0 +1,46 @@
+name: Upstream Reviews
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-reviews
+  cancel-in-progress: true
+
+jobs:
+  fetch:
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Save reviews of our open upstream PRs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM: BigBodyCobain/Shadowbroker
+          OWNER: SRF-Audio
+        run: python3 -I tooling/status/upstream_reviews.py out/upstream-reviews.json
+      - name: Save the status snapshot when a project read token is configured
+        env:
+          GITHUB_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
+          STATUS_CONFIG: '{"owner":"SRF-Audio","fork":"SRF-Audio/ShadowBroker-C2","fork_name":"ShadowBroker-C2","upstream":"BigBodyCobain/Shadowbroker","project":7,"namespace":"apps-shadowbroker"}'
+        run: |
+          if [ -n "$GITHUB_TOKEN" ]; then
+            python3 tooling/status/export.py out/status-snapshot.json
+          fi
+      - name: Publish the files to the upstream-reviews-data branch
+        run: |
+          cd out
+          git init -q -b upstream-reviews-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Upstream reviews and status snapshot"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" upstream-reviews-data

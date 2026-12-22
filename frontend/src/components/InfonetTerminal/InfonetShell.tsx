@@ -183,6 +183,7 @@ export default function InfonetShell({
   const containerRef = useRef<HTMLDivElement>(null);
   const gateLaunchAttemptRef = useRef(0);
   const launchGateConsumedRef = useRef('');
+  const handleCommandRef = useRef<(cmd: string) => void>(() => {});
 
   // Real mesh identity
   const nodeIdentity = useMemo(() => getNodeIdentity(), []);
@@ -609,10 +610,14 @@ export default function InfonetShell({
   };
 
   useEffect(() => {
+    handleCommandRef.current = handleCommand;
+  });
+
+  useEffect(() => {
     const gate = String(launchGate || '').trim().toLowerCase();
     if (!isOpen || isBooting || !gate || launchGateConsumedRef.current === gate) return;
     launchGateConsumedRef.current = gate;
-    handleCommand(`join ${gate}`);
+    handleCommandRef.current(`join ${gate}`);
     onLaunchGateConsumed?.();
   }, [isOpen, isBooting, launchGate, onLaunchGateConsumed]);
 

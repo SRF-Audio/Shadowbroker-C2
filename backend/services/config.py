@@ -22,6 +22,17 @@ class Settings(BaseSettings):
     LTA_ACCOUNT_KEY: str = ""
     CARTO_API_KEY: str = ""  # Basemap tiles; served to the browser via /api/basemap-config
 
+    FILTER_FIT_ENABLED: bool = True
+    FILTER_FIT_MARGIN_PX: int = 64
+    FILTER_FIT_MIN_ZOOM: float = 2.0
+    FILTER_FIT_MAX_ZOOM: float = 10.0
+    FILTER_FIT_DURATION_MS: int = 1500
+    FILTER_HIGHLIGHT_ENABLED: bool = True
+    FILTER_HIGHLIGHT_COLOR: str = "#e879f9"
+    FILTER_HIGHLIGHT_WIDTH_PX: float = 3.0
+    FILTER_HIGHLIGHT_RADIUS_PX: float = 14.0
+    FILTER_HIGHLIGHT_OPACITY: float = 0.9
+
     # Runtime
     CORS_ORIGINS: str = ""
     FETCH_SLOW_THRESHOLD_S: float = 5.0
@@ -30,9 +41,9 @@ class Settings(BaseSettings):
     MESH_MQTT_EXTRA_ROOTS: str = ""
     MESH_MQTT_EXTRA_TOPICS: str = ""
     MESH_MQTT_INCLUDE_DEFAULT_ROOTS: bool = True
-    MESH_MESSAGE_HISTORY_ENABLED: bool = False  # keep public channel messages on disk
+    MESH_MESSAGE_HISTORY_ENABLED: bool = False
     MESH_MESSAGE_HISTORY_MAX: int = 500
-    MESH_MESSAGE_HISTORY_MAX_AGE_HOURS: float = 0  # 0 = no age limit
+    MESH_MESSAGE_HISTORY_MAX_AGE_HOURS: float = 0
     # Reticulum runs alongside Tor by default: nodes link to the fleet hub
     # through Tor and find each other from announces. It never replaces Tor;
     # see MESH_RNS_HUB_* and the max-privacy setting in wormhole settings.

@@ -34,7 +34,6 @@ describe('IP dossier with the offline database', () => {
     expect(screen.queryByText('RISK')).toBeNull();
     expect(screen.queryByText('PROXY')).toBeNull();
     expect(screen.queryByText('HOSTING')).toBeNull();
-    // DB-IP City Lite has no time zone.
     expect(screen.queryByText('TIMEZONE')).toBeNull();
   });
 

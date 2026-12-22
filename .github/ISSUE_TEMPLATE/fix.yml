@@ -1,0 +1,48 @@
+name: Fix or improvement
+description: Every change starts here. The text below becomes the upstream pull request description.
+title: "[Fix]: "
+labels: ["fix"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or missing, and who it affects.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps from a clean start. Write N/A for non-bug changes.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: upstream_issue
+    attributes:
+      label: Upstream issue
+      description: URL or number of the matching BigBodyCobain/Shadowbroker issue, if one exists.
+    validations:
+      required: false
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      description: Upstream-bound fixes use a fix/<slug>-upstream branch cut from upstream-main. Fork-only work is cut from main.
+      options:
+        - Upstream-bound
+        - Fork-only
+    validations:
+      required: true

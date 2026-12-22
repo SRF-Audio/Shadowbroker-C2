@@ -1,3 +1,4 @@
+import { MSG_COLORS } from './types';
 import type { InfoNetMessage, DmTransportMode } from './types';
 export {
   buildGateAccessHeaders,
@@ -78,6 +79,90 @@ export function toEpochSeconds(ts: number | string | null | undefined): number |
   return null;
 }
 
+export function sortMeshMessages<T extends { timestamp?: number | string }>(messages: T[]): T[] {
+  return messages
+    .map((message, index) => ({ message, index, at: toEpochSeconds(message.timestamp) ?? 0 }))
+    .sort((a, b) => a.at - b.at || a.index - b.index)
+    .map((entry) => entry.message);
+}
+
+export function meshMessageKeys(
+  messages: { from?: string; timestamp?: number | string; text?: string }[],
+): string[] {
+  const seen = new Map<string, number>();
+  return messages.map((message) => {
+    const base = `${message.from}|${toEpochSeconds(message.timestamp) ?? ''}|${message.text}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return count ? `${base}|${count}` : base;
+  });
+}
+
+export interface MeshMessageGroup<T> {
+  message: T;
+  count: number;
+  latest: number | string | undefined;
+  key: string;
+}
+
+export function mergeMeshMessages<
+  T extends { from?: string; timestamp?: number | string; text?: string },
+>(previous: T[], incoming: T[], limit = 500): T[] {
+  const known = new Set(meshMessageKeys(sortMeshMessages(previous)));
+  const sortedIncoming = sortMeshMessages(incoming);
+  const incomingKeys = meshMessageKeys(sortedIncoming);
+  const fresh = sortedIncoming.filter((_, index) => !known.has(incomingKeys[index]));
+  if (!fresh.length) return previous;
+  const merged = sortMeshMessages([...previous, ...fresh]);
+  return merged.length > limit ? merged.slice(merged.length - limit) : merged;
+}
+
+export function groupRepeatedMeshMessages<
+  T extends { from?: string; timestamp?: number | string; text?: string; kind?: string },
+>(sorted: T[]): MeshMessageGroup<T>[] {
+  const keys = meshMessageKeys(sorted);
+  const groups = new Map<string, MeshMessageGroup<T>>();
+  sorted.forEach((message, index) => {
+    const identity = `${message.from}|${message.kind ?? ''}|${message.text}`;
+    const existing = groups.get(identity);
+    if (existing) {
+      existing.count += 1;
+      existing.latest = message.timestamp;
+    } else {
+      groups.set(identity, {
+        message,
+        count: 1,
+        latest: message.timestamp,
+        key: keys[index],
+      });
+    }
+  });
+  return Array.from(groups.values());
+}
+
+export function meshDayLabel(ts: number | string | null | undefined): string {
+  const seconds = toEpochSeconds(ts);
+  if (seconds === null) return '';
+  return new Date(seconds * 1000).toLocaleDateString(undefined, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function meshSenderColor(sender: string | undefined): string {
+  let hash = 0;
+  const name = sender ?? '';
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return MSG_COLORS[hash % MSG_COLORS.length];
+}
+
+export function meshAbsoluteTime(ts: number | string | null | undefined): string {
+  const seconds = toEpochSeconds(ts);
+  return seconds === null ? '' : new Date(seconds * 1000).toLocaleString();
+}
+
 export function timeAgo(ts: number | string | null | undefined): string {
   const seconds = toEpochSeconds(ts);
   if (seconds === null) return '—';
@@ -147,7 +232,6 @@ export function randomBase64(bytes: number = 64): string {
   return btoa(String.fromCharCode(...buf));
 }
 
-/** True when the user has highlighted text inside `root`. */
 export function selectsTextWithin(selection: Selection | null, root: Node): boolean {
   if (!selection || selection.isCollapsed || !selection.toString()) return false;
   return root.contains(selection.anchorNode) || root.contains(selection.focusNode);
@@ -155,6 +239,15 @@ export function selectsTextWithin(selection: Selection | null, root: Node): bool
 
 // ─── Gate access header cache (module singleton) ─────────────────────────────
 
+
+export function draftInputState(
+  activeTab: string,
+  busy: boolean,
+  inputDisabled: boolean,
+): { disabled: boolean; readOnly: boolean } {
+  if (activeTab === 'meshtastic') return { disabled: false, readOnly: busy };
+  return { disabled: inputDisabled, readOnly: false };
+}
 
 export function normalizeMeshDirectAddress(value: string): string {
   const compact = String(value || '').trim().replace(/^!/, '').toLowerCase();

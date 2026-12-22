@@ -1,22 +1,13 @@
-/**
- * The globe's aircraft models: one shape per family of aircraft, to real proportions.
- * aircraftTypes.ts picks the shape from the type code.
- *
- * Frame as in meshKit: x right, y forward (nose), z up. Every model is about 1.24 units along
- * its longer side (nose to tail, or wing tip to wing tip).
- */
 import { ball, bladeXY, box, fin, loft, revolve, rod, slab, tube, TINT, type MeshBuilder, type Vec3 } from '@/components/map/meshKit';
 import type { AircraftMesh } from '@/components/map/aircraftTypes';
 
 const { body, dark, rotor } = TINT;
-/** The aircraft's own colour, lightened (engines, gear, struts). */
 const light = TINT.silver;
 const X: Vec3 = [1, 0, 0];
 const Y: Vec3 = [0, 1, 0];
 const UP: Vec3 = [0, 0, 1];
 
 type Surface = {
-  /** Leading edge at the root (y), and how far out the root is. */
   y: number;
   from?: number;
   root: number;
@@ -24,18 +15,11 @@ type Surface = {
   sweep: number;
   tip: number;
   z?: number;
-  /** Half thickness. */
   t?: number;
-  /** Rise per unit of span. */
   dih?: number;
 };
 type Section = [y: number, halfWidth: number, bottom: number, top: number];
 
-/**
- * Draws an aircraft from its parts, at one of three levels of detail: `full` close up, `lite`
- * at middle zooms (rounder parts with fewer sides, no small fittings), and `bold` zoomed out,
- * where each is a few pixels: flat, broader parts, and no small ones.
- */
 export type Detail = 'full' | 'lite' | 'bold';
 class Airframe {
   m: MeshBuilder = [];
@@ -46,12 +30,10 @@ class Airframe {
     this.lite = detail === 'lite';
   }
 
-  /** How many sides a round part gets. */
   private sides(n: number) {
     return this.lite ? Math.max(5, Math.round(n * 0.6)) : n;
   }
 
-  /** Fuselage, as cross-sections from nose to tail. */
   hull(sections: Section[], segs = 10) {
     if (!this.bold) return loft(this.m, sections, body, this.sides(segs));
     const right = sections.map(([y, hw]) => [hw * 1.35, y] as [number, number]);
@@ -59,7 +41,6 @@ class Airframe {
     slab(this.m, [...right, ...left], -0.02, 0.05, body);
   }
 
-  /** A round fuselage from `nose` to `tail`, half width `hw`. */
   tubeHull(nose: number, tail: number, hw: number, o: { taper?: number; height?: number; blunt?: number } = {}) {
     const h = hw * (o.height ?? 1.05);
     const L = nose - tail;
@@ -75,7 +56,6 @@ class Airframe {
     ]);
   }
 
-  /** A pair of wings (or tailplanes). */
   wings(w: Surface) {
     const z = w.z ?? 0;
     const from = w.from ?? 0;
@@ -90,7 +70,6 @@ class Airframe {
     }
   }
 
-  /** An upright surface: leading edge at (y, z), up by h. With x, one each side; `lean` tilts them outwards. */
   tail(o: { x?: number; y: number; z: number; root: number; h: number; sweep: number; tip: number; lean?: number }) {
     if (this.bold) return;
     for (const s of o.x ? [-1, 1] : [1]) {
@@ -100,7 +79,6 @@ class Airframe {
     }
   }
 
-  /** Jet engines at ±x (one if x is 0): intake at y, `len` long, radius r. */
   jets(x: number, y: number, z: number, r: number, len: number) {
     if (this.bold) return;
     for (const s of x ? [-1, 1] : [1]) {
@@ -112,7 +90,6 @@ class Airframe {
     }
   }
 
-  /** Propeller engines at ±x: spinner at y, nacelle `len` long (0: none), blades of length R. */
   props(x: number, y: number, z: number, r: number, len: number, R: number) {
     for (const s of x ? [-1, 1] : [1]) {
       const cx = s * x;
@@ -127,12 +104,10 @@ class Airframe {
     }
   }
 
-  /** A flat raised patch: cockpit glass, panels, fairings. */
   patch(poly: [number, number][], z0: number, z1: number, tint: number = dark) {
     if (!this.bold) slab(this.m, poly, z0, z1, tint);
   }
 
-  /** A bubble canopy from y0 (front) to y1. */
   canopy(y0: number, y1: number, hw: number, z: number, h: number) {
     if (this.bold) return;
     const L = y0 - y1;
@@ -147,7 +122,6 @@ class Airframe {
     if (!this.bold) tube(this.m, origin, axis, h0, h1, r0, r1, tint, this.sides(segs));
   }
 
-  /** Main rotor (kept in the silhouette, with wider blades). */
   rotor(x: number, y: number, z: number, R: number, blades: number, turn = Math.PI / 4) {
     const w = this.bold ? 0.042 : 0.028;
     for (let i = 0; i < blades; i++) {
@@ -177,21 +151,17 @@ class Airframe {
     }
   }
 
-  /** Cockpit windows on a round nose whose tip is at y. */
   windscreen(y: number, hw: number, h = 1) {
     this.patch([[-hw * 0.62, y - hw * 1.05], [-hw * 0.4, y - hw * 0.55], [hw * 0.4, y - hw * 0.55], [hw * 0.62, y - hw * 1.05], [hw * 0.45, y - hw * 1.35], [-hw * 0.45, y - hw * 1.35]], hw * 0.2, hw * 1.0 * h);
   }
 }
 
-// ─── Shared assemblies ──────────────────────────────────────────────────────
 
-/** The swept tail group of a jet airliner. */
 function jetTail(a: Airframe, tail: number, hw: number, k = 1) {
   a.wings({ y: tail + 0.2 * k, from: hw * 0.4, root: 0.12 * k, span: 0.2 * k, sweep: 0.1 * k, tip: 0.05 * k, z: hw * 0.45 });
   a.tail({ y: tail + 0.26 * k, z: hw * 0.8, root: 0.19 * k, h: 0.19 * k, sweep: 0.17 * k, tip: 0.08 * k });
 }
 
-/** A T-tail: the tailplane on top of the fin. */
 function tTail(a: Airframe, y: number, z: number, o: { root: number; h: number; sweep: number; span: number; chord: number; swept?: number }) {
   a.tail({ y, z, root: o.root, h: o.h, sweep: o.sweep, tip: o.chord * 1.1 });
   a.wings({ y: y - o.sweep + 0.01, root: o.chord, span: o.span, sweep: o.swept ?? 0.02, tip: o.chord * 0.6, z: z + o.h });
@@ -208,7 +178,6 @@ function airliner(a: Airframe, o: { hw: number; wing: Surface; jets: [x: number,
   a.tubeHull(0.62, -0.62, hw, { height: o.height });
   a.windscreen(0.62, hw, o.height);
   a.wings({ z: wz, dih: 0.09, from: hw * 0.5, ...wing });
-  // The wing's broad root, where the gear folds in.
   const back = wing.y - wing.root;
   a.patch([[-hw * 1.5, wing.y - wing.root * 0.35], [0, wing.y + 0.05], [hw * 1.5, wing.y - wing.root * 0.35], [hw * 1.5, back - 0.03], [-hw * 1.5, back - 0.03]], -hw * 0.8, -hw * 0.4, body);
   for (const [x, y, r, len] of o.jets) a.jets(x, y, wz - r * 0.9 + 0.09 * x, r, len);
@@ -216,7 +185,6 @@ function airliner(a: Airframe, o: { hw: number; wing: Surface; jets: [x: number,
   jetTail(a, -0.62, hw, o.tail);
 }
 
-/** A helicopter's rounded cabin. */
 function cabin(a: Airframe, y0: number, y1: number, hw: number, zb: number, zt: number) {
   const L = y0 - y1;
   const mid = (zb + zt) / 2;
@@ -230,7 +198,6 @@ function cabin(a: Airframe, y0: number, y1: number, hw: number, zb: number, zt: 
   ]);
 }
 
-/** A flat disc in the silhouette. */
 function disc(a: Airframe, y: number, R: number, z0: number, z1: number) {
   const ring = Array.from({ length: 12 }, (_, i) => {
     const t = (i / 12) * Math.PI * 2;
@@ -239,7 +206,6 @@ function disc(a: Airframe, y: number, R: number, z0: number, z1: number) {
   slab(a.m, ring, z0, z1, body);
 }
 
-/** The rotating radar dish of an early-warning aircraft. */
 function radome(a: Airframe, y: number, z: number, R: number) {
   if (a.bold) return disc(a, y, R, 0.06, 0.08);
   for (const s of [-1, 1]) a.strut([s * 0.035, y, 0.04], [s * 0.06, y, z], 0.013);
@@ -247,12 +213,10 @@ function radome(a: Airframe, y: number, z: number, R: number) {
   box(a.m, -R * 0.94, R * 0.94, y - 0.024, y + 0.024, z + 0.0, z + 0.036, dark);
 }
 
-/** Four engines on a slim older fuselage (707 family). */
 function seven07(a: Airframe) {
   airliner(a, { hw: 0.052, wing: { y: 0.18, root: 0.24, span: 0.58, sweep: 0.36, tip: 0.07 }, jets: [[0.2, 0.15, 0.03, 0.14], [0.38, 0.01, 0.03, 0.14]], tail: 1.05 });
 }
 
-// ─── The fleet ──────────────────────────────────────────────────────────────
 
 type Built = Exclude<AircraftMesh, 'heli'>;
 
@@ -263,14 +227,12 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   jumbo(a) {
     airliner(a, { hw: 0.06, wing: { y: 0.22, root: 0.29, span: 0.57, sweep: 0.38, tip: 0.06 }, jets: [[0.2, 0.18, 0.033, 0.14], [0.37, 0.04, 0.033, 0.14]], tips: 0.06, tail: 1.08 });
     if (a.bold) return;
-    // The upper deck and its own cockpit.
     loft(a.m, [[0.57, 0.015, 0.03, 0.05], [0.5, 0.045, 0.03, 0.1], [0.24, 0.045, 0.03, 0.102], [0.08, 0.02, 0.03, 0.062]], light, 10);
     a.patch([[-0.03, 0.53], [0.03, 0.53], [0.038, 0.49], [-0.038, 0.49]], 0.05, 0.104);
   },
   superJumbo(a) {
     airliner(a, { hw: 0.066, height: 1.35, wing: { y: 0.24, root: 0.35, span: 0.66, sweep: 0.4, tip: 0.06 }, jets: [[0.22, 0.18, 0.036, 0.15], [0.42, 0.03, 0.036, 0.15]], tail: 1.2, tips: 0.04 });
     if (a.bold) return;
-    // Two rows of windows.
     if (a.lite) return;
     for (const s of [-1, 1]) {
       for (const [x, z] of [[0.062, 0.0], [0.05, 0.048]]) {
@@ -295,7 +257,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.windscreen(0.58, 0.06);
     a.wings({ y: 0.16, root: 0.135, span: 0.62, sweep: 0.035, tip: 0.075, z: 0.068 });
     a.props(0.185, 0.25, 0.045, 0.034, 0.28, 0.1);
-    a.patch([[-0.095, 0.1], [0.095, 0.1], [0.095, -0.1], [-0.095, -0.1]], -0.06, -0.02, body); // gear fairings
+    a.patch([[-0.095, 0.1], [0.095, 0.1], [0.095, -0.1], [-0.095, -0.1]], -0.06, -0.02, body);
     tTail(a, -0.38, 0.05, { root: 0.2, h: 0.18, sweep: 0.1, span: 0.19, chord: 0.085 });
   },
   kingAir(a) {
@@ -318,7 +280,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.windscreen(0.28, 0.064, 1.4);
     a.wings({ y: 0.16, root: 0.155, span: 0.64, sweep: 0.045, tip: 0.06, z: 0.094 });
     a.props(0, 0.47, -0.015, 0.036, 0, 0.12);
-    a.patch([[-0.04, 0.22], [0.04, 0.22], [0.04, -0.16], [-0.04, -0.16]], -0.105, -0.06, light); // cargo pod
+    a.patch([[-0.04, 0.22], [0.04, 0.22], [0.04, -0.16], [-0.04, -0.16]], -0.105, -0.06, light);
     for (const s of [-1, 1]) a.strut([s * 0.05, 0.08, -0.05], [s * 0.32, 0.08, 0.085], 0.011);
     a.wheels(0.15, 0.02, -0.15, 0.034, 0.04);
     a.wings({ y: -0.4, from: 0.01, root: 0.1, span: 0.2, sweep: 0.03, tip: 0.07, z: 0.045 });
@@ -380,7 +342,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   bizJet(a) {
     a.tubeHull(0.62, -0.6, 0.048, { taper: 0.38, blunt: 1.7 });
     a.windscreen(0.56, 0.048);
-    // Cabin windows.
     if (!a.bold) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(a.m, s * 0.046 - 0.007, s * 0.046 + 0.007, 0.06 + i * 0.08, 0.1 + i * 0.08, 0.004, 0.026, dark);
     a.wings({ y: 0.08, from: 0.015, root: 0.26, span: 0.57, sweep: 0.33, tip: 0.06, z: -0.035, dih: 0.06 });
     winglets(a, 0.565, -0.25, 0, 0.085, 0.06);
@@ -406,18 +367,17 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   fighter(a) {
     a.hull([[0.62, 0.006, -0.015, 0.0], [0.5, 0.032, -0.03, 0.025], [0.3, 0.052, -0.055, 0.05], [0.0, 0.066, -0.06, 0.06], [-0.32, 0.055, -0.045, 0.055], [-0.48, 0.042, -0.035, 0.045]]);
     a.canopy(0.44, 0.14, 0.038, 0.03, 0.075);
-    a.wings({ y: 0.26, from: 0.03, root: 0.2, span: 0.1, sweep: 0.2, tip: 0.02 }); // strakes
+    a.wings({ y: 0.26, from: 0.03, root: 0.2, span: 0.1, sweep: 0.2, tip: 0.02 });
     a.wings({ y: 0.08, from: 0.04, root: 0.34, span: 0.41, sweep: 0.27, tip: 0.075 });
-    for (const s of [-1, 1]) a.pod([s * 0.418, 0, 0], Y, -0.36, -0.06, 0.013, 0.005, light, 6); // missiles
+    for (const s of [-1, 1]) a.pod([s * 0.418, 0, 0], Y, -0.36, -0.06, 0.013, 0.005, light, 6);
     a.wings({ y: -0.36, from: 0.03, root: 0.17, span: 0.23, sweep: 0.13, tip: 0.06, z: -0.005 });
     a.tail({ y: -0.2, z: 0.05, root: 0.26, h: 0.21, sweep: 0.2, tip: 0.1 });
-    a.patch([[-0.042, 0.22], [0.042, 0.22], [0.042, 0.15], [-0.042, 0.15]], -0.09, -0.04); // chin intake
+    a.patch([[-0.042, 0.22], [0.042, 0.22], [0.042, 0.15], [-0.042, 0.15]], -0.09, -0.04);
     a.jets(0, -0.44, 0.005, 0.042, 0.1);
   },
   twinTail(a) {
     a.hull([[0.62, 0.006, -0.01, 0.0], [0.5, 0.034, -0.03, 0.03], [0.32, 0.046, -0.04, 0.05], [0.12, 0.05, -0.045, 0.05], [-0.1, 0.04, -0.03, 0.045]]);
     a.canopy(0.46, 0.18, 0.038, 0.03, 0.075);
-    // A broad flat body over two engines, with square intakes.
     slab(a.m, [[-0.125, 0.2], [0.125, 0.2], [0.135, -0.1], [0.12, -0.44], [-0.12, -0.44], [-0.135, -0.1]], -0.045, 0.035, body);
     for (const s of [-1, 1]) a.patch([[s * 0.055, 0.213], [s * 0.12, 0.213], [s * 0.12, 0.18], [s * 0.055, 0.18]], -0.04, 0.04);
     a.wings({ y: 0.1, from: 0.1, root: 0.36, span: 0.43, sweep: 0.26, tip: 0.1, z: 0.015 });
@@ -426,7 +386,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.jets(0.062, -0.42, -0.005, 0.046, 0.14);
   },
   stealth(a) {
-    // Facets and aligned edges.
     a.hull([[0.6, 0.006, -0.01, 0.0], [0.44, 0.052, -0.025, 0.03], [0.24, 0.085, -0.04, 0.05], [0.0, 0.115, -0.045, 0.05], [-0.3, 0.11, -0.035, 0.04], [-0.46, 0.085, -0.02, 0.03]], 6);
     a.canopy(0.42, 0.16, 0.04, 0.03, 0.07);
     a.wings({ y: 0.18, from: 0.07, root: 0.54, span: 0.45, sweep: 0.36, tip: 0.04, z: 0.005 });
@@ -437,7 +396,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   delta(a) {
     a.hull([[0.62, 0.006, -0.012, 0.0], [0.48, 0.036, -0.03, 0.03], [0.25, 0.058, -0.055, 0.05], [0.0, 0.07, -0.06, 0.055], [-0.4, 0.06, -0.045, 0.05], [-0.5, 0.045, -0.035, 0.04]]);
     a.canopy(0.44, 0.16, 0.038, 0.03, 0.07);
-    a.wings({ y: 0.36, from: 0.035, root: 0.12, span: 0.19, sweep: 0.11, tip: 0.04, z: 0.03 }); // canards
+    a.wings({ y: 0.36, from: 0.035, root: 0.12, span: 0.19, sweep: 0.11, tip: 0.04, z: 0.03 });
     a.wings({ y: 0.14, from: 0.05, root: 0.54, span: 0.44, sweep: 0.46, tip: 0.07, z: -0.01 });
     a.tail({ y: -0.12, z: 0.05, root: 0.32, h: 0.22, sweep: 0.24, tip: 0.1 });
     a.jets(0.034, -0.46, 0, 0.034, 0.1);
@@ -445,7 +404,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   jetTrainer(a) {
     a.hull([[0.56, 0.008, -0.02, -0.005], [0.42, 0.036, -0.04, 0.02], [0.2, 0.058, -0.06, 0.045], [-0.1, 0.062, -0.055, 0.06], [-0.36, 0.036, -0.02, 0.055], [-0.5, 0.022, 0.0, 0.04]]);
     a.canopy(0.4, 0.04, 0.039, 0.025, 0.085);
-    for (const s of [-1, 1]) a.patch([[s * 0.045, 0.16], [s * 0.075, 0.14], [s * 0.075, 0.1], [s * 0.045, 0.1]], -0.03, 0.025); // intakes
+    for (const s of [-1, 1]) a.patch([[s * 0.045, 0.16], [s * 0.075, 0.14], [s * 0.075, 0.1], [s * 0.045, 0.1]], -0.03, 0.025);
     a.wings({ y: 0.12, from: 0.03, root: 0.24, span: 0.47, sweep: 0.18, tip: 0.09, z: -0.035, dih: 0.04 });
     a.wings({ y: -0.34, from: 0.015, root: 0.14, span: 0.22, sweep: 0.11, tip: 0.06, z: 0.02, dih: -0.1 });
     a.tail({ y: -0.22, z: 0.045, root: 0.22, h: 0.19, sweep: 0.17, tip: 0.08 });
@@ -461,16 +420,15 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   },
   warthog(a) {
     a.hull([[0.54, 0.02, -0.035, 0.0], [0.42, 0.044, -0.05, 0.03], [0.2, 0.052, -0.06, 0.05], [-0.1, 0.05, -0.055, 0.05], [-0.36, 0.034, -0.02, 0.04], [-0.5, 0.016, 0.005, 0.03]]);
-    a.strut([0, 0.52, -0.03], [0, 0.61, -0.032], 0.015, dark); // the gun
+    a.strut([0, 0.52, -0.03], [0, 0.61, -0.032], 0.015, dark);
     a.canopy(0.42, 0.24, 0.036, 0.03, 0.07);
     a.wings({ y: 0.12, from: 0.02, root: 0.19, span: 0.6, sweep: 0.03, tip: 0.12, z: -0.04, dih: 0.04 });
-    for (const s of [-1, 1]) a.pod([s * 0.24, 0, -0.055], Y, -0.1, 0.17, 0.022, 0.012, light, 8); // gear pods
+    for (const s of [-1, 1]) a.pod([s * 0.24, 0, -0.055], Y, -0.1, 0.17, 0.022, 0.012, light, 8);
     a.jets(0.1, -0.1, 0.09, 0.054, 0.23);
     a.wings({ y: -0.38, root: 0.12, span: 0.23, sweep: 0.01, tip: 0.11, z: 0.02 });
     a.tail({ x: 0.23, y: -0.36, z: -0.02, root: 0.14, h: 0.16, sweep: 0.03, tip: 0.1 });
   },
   flyingWing(a) {
-    // One swept wing with a saw-toothed trailing edge.
     for (const s of [-1, 1]) {
       slab(a.m, [[0, 0.28], [s * 0.72, -0.2], [s * 0.66, -0.27], [s * 0.36, -0.06], [0, -0.02]], -0.016, 0.016, body);
       slab(a.m, [[s * 0.06, 0.05], [s * 0.4, -0.04], [s * 0.4, -0.1], [s * 0.25, -0.23], [s * 0.1, -0.12]], -0.016, 0.016, body);
@@ -489,7 +447,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   swingWing(a) {
     a.hull([[0.64, 0.005, -0.02, 0.0], [0.5, 0.034, -0.035, 0.025], [0.3, 0.046, -0.045, 0.045], [0.0, 0.07, -0.045, 0.045], [-0.3, 0.06, -0.035, 0.04], [-0.6, 0.012, 0.0, 0.025]]);
     a.windscreen(0.5, 0.04);
-    a.wings({ y: 0.26, from: 0.03, root: 0.5, span: 0.16, sweep: 0.2, tip: 0.26 }); // glove
+    a.wings({ y: 0.26, from: 0.03, root: 0.5, span: 0.16, sweep: 0.2, tip: 0.26 });
     a.wings({ y: 0.08, from: 0.12, root: 0.15, span: 0.6, sweep: 0.2, tip: 0.06, z: 0.005 });
     a.jets(0.085, -0.12, -0.05, 0.034, 0.26);
     a.jets(0.15, -0.12, -0.05, 0.034, 0.26);
@@ -500,9 +458,8 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.tubeHull(0.6, -0.58, 0.04, { height: 1.2, taper: 0.3 });
     a.windscreen(0.6, 0.04, 1.2);
     a.wings({ y: 0.26, from: 0.01, root: 0.2, span: 0.7, sweep: 0.42, tip: 0.07, z: 0.04, dih: -0.03 });
-    // Eight engines, in pairs under the wings.
     for (const [x, y] of [[0.24, 0.18], [0.46, 0.05]]) for (const dx of [-0.023, 0.023]) a.jets(x + dx, y, -0.01, 0.022, 0.13);
-    for (const s of [-1, 1]) a.pod([s * 0.62, 0, 0.0], Y, -0.22, -0.04, 0.02, 0.01, light, 8); // outer tanks
+    for (const s of [-1, 1]) a.pod([s * 0.62, 0, 0.0], Y, -0.22, -0.04, 0.02, 0.01, light, 8);
     a.wings({ y: -0.4, root: 0.14, span: 0.23, sweep: 0.12, tip: 0.06, z: 0.02 });
     a.tail({ y: -0.36, z: 0.04, root: 0.2, h: 0.24, sweep: 0.16, tip: 0.09 });
   },
@@ -513,7 +470,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     winglets(a, 0.595, -0.07, 0.05, 0.06, 0.08);
     a.jets(0.2, 0.22, 0.02, 0.038, 0.17);
     a.jets(0.37, 0.12, 0.01, 0.038, 0.17);
-    a.patch([[-0.11, 0.14], [0.11, 0.14], [0.11, -0.16], [-0.11, -0.16]], -0.085, -0.03, body); // gear sponsons
+    a.patch([[-0.11, 0.14], [0.11, 0.14], [0.11, -0.16], [-0.11, -0.16]], -0.085, -0.03, body);
     tTail(a, -0.34, 0.07, { root: 0.23, h: 0.22, sweep: 0.15, span: 0.24, chord: 0.12, swept: 0.1 });
   },
   hercules(a) {
@@ -522,7 +479,7 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.wings({ y: 0.17, root: 0.15, span: 0.66, sweep: 0.03, tip: 0.08, z: 0.085, dih: 0.02 });
     a.props(0.18, 0.27, 0.06, 0.032, 0.2, 0.088);
     a.props(0.36, 0.26, 0.065, 0.032, 0.2, 0.088);
-    for (const s of [-1, 1]) a.pod([s * 0.27, 0, 0.045], Y, -0.08, 0.13, 0.024, 0.02, light, 8); // fuel tanks
+    for (const s of [-1, 1]) a.pod([s * 0.27, 0, 0.045], Y, -0.08, 0.13, 0.024, 0.02, light, 8);
     a.patch([[-0.105, 0.12], [0.105, 0.12], [0.105, -0.12], [-0.105, -0.12]], -0.09, -0.035, body);
     a.wings({ y: -0.34, root: 0.15, span: 0.26, sweep: 0.03, tip: 0.08, z: 0.06 });
     a.tail({ y: -0.28, z: 0.07, root: 0.24, h: 0.25, sweep: 0.15, tip: 0.1 });
@@ -535,11 +492,10 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.props(0.34, 0.26, 0.012, 0.03, 0.22, 0.088);
     a.wings({ y: -0.38, root: 0.13, span: 0.23, sweep: 0.04, tip: 0.07, z: 0.03 });
     a.tail({ y: -0.32, z: 0.05, root: 0.2, h: 0.2, sweep: 0.13, tip: 0.1 });
-    a.strut([0, -0.54, 0.035], [0, -0.69, 0.035], 0.015); // the magnetometer sting
+    a.strut([0, -0.54, 0.035], [0, -0.69, 0.035], 0.015);
   },
   tanker(a) {
     seven07(a);
-    // The refuelling boom, trailing down and back.
     a.strut([0, -0.44, -0.01], [0, -0.74, -0.13], 0.014);
     if (!a.bold) box(a.m, -0.05, 0.05, -0.69, -0.66, -0.11, -0.1, light);
   },
@@ -577,15 +533,15 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.hull([[0.5, 0.005, -0.015, 0.0], [0.4, 0.032, -0.035, 0.025], [0.2, 0.044, -0.045, 0.04], [-0.1, 0.042, -0.04, 0.04], [-0.36, 0.028, -0.015, 0.035], [-0.48, 0.02, 0.0, 0.03]]);
     a.canopy(0.38, 0.24, 0.032, 0.025, 0.05);
     a.wings({ y: 0.11, from: 0.02, root: 0.16, span: 0.74, sweep: 0.09, tip: 0.045 });
-    for (const s of [-1, 1]) a.pod([s * 0.26, 0, 0.0], Y, -0.12, 0.2, 0.028, 0.01, light, 8); // sensor pods
+    for (const s of [-1, 1]) a.pod([s * 0.26, 0, 0.0], Y, -0.12, 0.2, 0.028, 0.01, light, 8);
     a.wings({ y: -0.34, root: 0.09, span: 0.2, sweep: 0.03, tip: 0.05, z: 0.025 });
     a.tail({ y: -0.28, z: 0.03, root: 0.18, h: 0.16, sweep: 0.12, tip: 0.07 });
   },
   reaper(a) {
     a.hull([[0.36, 0.015, -0.02, 0.015], [0.29, 0.044, -0.03, 0.055], [0.18, 0.042, -0.03, 0.048], [0.0, 0.032, -0.028, 0.032], [-0.26, 0.027, -0.022, 0.028], [-0.32, 0.016, -0.01, 0.018]]);
-    if (!a.bold) ball(a.m, [0, 0.27, -0.045], 0.028, dark, 10); // camera
+    if (!a.bold) ball(a.m, [0, 0.27, -0.045], 0.028, dark, 10);
     a.wings({ y: 0.06, from: 0.01, root: 0.085, span: 0.7, sweep: 0.025, tip: 0.04, t: 0.01, dih: 0.04 });
-    for (const s of [-1, 1]) for (const x of [0.14, 0.24]) a.pod([s * x, 0, -0.03], Y, -0.07, 0.09, 0.014, 0.007, light, 6); // missiles
+    for (const s of [-1, 1]) for (const x of [0.14, 0.24]) a.pod([s * x, 0, -0.03], Y, -0.07, 0.09, 0.014, 0.007, light, 6);
     a.tail({ x: 0.015, y: -0.16, z: 0.01, root: 0.12, h: 0.14, sweep: 0.06, tip: 0.07, lean: 1.2 });
     a.tail({ y: -0.2, z: -0.1, root: 0.06, h: 0.09, sweep: -0.02, tip: 0.1 });
     if (a.bold) a.wings({ y: -0.18, root: 0.08, span: 0.2, sweep: 0.06, tip: 0.05 });
@@ -600,11 +556,9 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
   },
   balloon(a) {
     if (a.bold) return disc(a, 0, 0.42, 0, 0.1);
-    // Envelope with gores in two shades, basket below.
     const at = a.m.length;
     revolve(a.m, [[0.09, -0.32], [0.24, -0.12], [0.37, 0.1], [0.4, 0.25], [0.36, 0.42], [0.22, 0.56], [0, 0.61]], [0, 0, 0], UP, body, 16);
     for (let i = at; i < a.m.length; i += 21) {
-      // The middle of each triangle decides its gore.
       const x = a.m[i] + a.m[i + 7] + a.m[i + 14];
       const y = a.m[i + 1] + a.m[i + 8] + a.m[i + 15];
       const gore = Math.floor(((Math.atan2(y, x) + Math.PI) / (Math.PI * 2)) * 16) % 2;
@@ -624,7 +578,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.skids(0.24, -0.2, 0.14, -0.25);
   },
   heliHawk(a) {
-    // Long low cabin, engines on the roof, canted tail rotor, big flat stabilator.
     cabin(a, 0.5, -0.26, 0.135, -0.12, 0.1);
     a.canopy(0.47, 0.26, 0.115, 0.0, 0.09);
     for (const s of [-1, 1]) a.pod([s * 0.075, 0, 0.125], Y, -0.22, 0.12, 0.048, 0.042);
@@ -636,7 +589,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.wheels(0.18, 0.2, -0.18, 0.038, 0.1);
   },
   heliApache(a) {
-    // Slim two-seat gunship: stepped canopy, stub wings with rockets, a gun under the nose.
     a.hull([[0.56, 0.03, -0.06, 0.0], [0.46, 0.055, -0.08, 0.03], [0.2, 0.07, -0.09, 0.07], [-0.12, 0.07, -0.08, 0.08], [-0.32, 0.045, -0.03, 0.07], [-0.84, 0.02, 0.01, 0.055]]);
     a.canopy(0.44, 0.2, 0.052, 0.015, 0.085);
     a.canopy(0.28, 0.06, 0.054, 0.05, 0.095);
@@ -647,18 +599,17 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.wings({ y: 0.04, from: 0.05, root: 0.11, span: 0.33, sweep: 0.02, tip: 0.08, z: -0.025, t: 0.014 });
     a.strut([0, 0.4, -0.1], [0, 0.6, -0.12], 0.014, dark);
     a.rotor(0, 0.02, 0.22, 0.62, 4);
-    a.pod([0, 0.02, 0], UP, 0.24, 0.3, 0.065, 0.045, light, 12); // mast radar
+    a.pod([0, 0.02, 0], UP, 0.24, 0.3, 0.065, 0.045, light, 12);
     a.tail({ y: -0.72, z: 0.03, root: 0.16, h: 0.18, sweep: 0.1, tip: 0.08 });
     a.wings({ y: -0.78, root: 0.07, span: 0.16, sweep: 0, tip: 0.07, z: 0.03 });
     a.tailRotor(0.016, -0.82, 0.17, 0.12);
   },
   heliChinook(a) {
-    // A long box of a cabin between two rotors, the rear one on a tall pylon.
     a.hull([[0.6, 0.03, -0.09, -0.03], [0.54, 0.085, -0.11, 0.03], [0.4, 0.105, -0.12, 0.08], [-0.34, 0.105, -0.12, 0.08], [-0.6, 0.08, -0.02, 0.1]]);
     a.windscreen(0.6, 0.095, 0.75);
     for (const s of [-1, 1]) {
       a.pod([s * 0.13, 0, 0.1], Y, -0.6, -0.38, 0.046, 0.046);
-      a.patch([[s * 0.1, 0.26], [s * 0.145, 0.24], [s * 0.145, -0.42], [s * 0.1, -0.44]], -0.12, -0.03, body); // fuel sponsons
+      a.patch([[s * 0.1, 0.26], [s * 0.145, 0.24], [s * 0.145, -0.42], [s * 0.1, -0.44]], -0.12, -0.03, body);
     }
     if (!a.bold) {
       loft(a.m, [[0.58, 0.02, 0.04, 0.07], [0.46, 0.055, 0.04, 0.17], [0.28, 0.03, 0.04, 0.1]], body, 8);
@@ -668,7 +619,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.rotor(0, -0.5, 0.31, 0.62, 3, 1.25);
   },
   heliHeavy(a) {
-    // Big cabin, engines on the roof, sponsons, many blades.
     cabin(a, 0.56, -0.28, 0.14, -0.14, 0.12);
     a.canopy(0.53, 0.34, 0.12, 0.0, 0.1);
     for (const s of [-1, 1]) {
@@ -682,7 +632,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
     a.tailRotor(-0.03, -0.88, 0.24, 0.15);
   },
   tiltrotor(a) {
-    // Turboprop body with a rotor at each wing tip, tilted part forward.
     a.hull([[0.46, 0.025, -0.06, -0.02], [0.39, 0.07, -0.085, 0.035], [0.26, 0.085, -0.09, 0.07], [-0.14, 0.085, -0.09, 0.07], [-0.36, 0.05, -0.01, 0.07], [-0.5, 0.02, 0.03, 0.06]]);
     a.windscreen(0.46, 0.08, 0.95);
     a.wings({ y: 0.06, root: 0.13, span: 0.42, sweep: -0.03, tip: 0.13, z: 0.08, t: 0.018 });
@@ -697,7 +646,6 @@ const BUILD: Record<Built, (a: Airframe) => void> = {
         const at = a.m.length;
         slab(a.m, bladeXY(Math.cos(t) * 0.17, Math.sin(t) * 0.17, t, 0.17, a.bold ? 0.035 : 0.026), 0.16, 0.173, rotor);
         for (let k = at; k < a.m.length; k += 7) {
-          // Turn the flat rotor forward about x, positions and normals alike.
           for (const q of [0, 3]) {
             const y = a.m[k + q + 1];
             const z = a.m[k + q + 2];
@@ -721,7 +669,6 @@ export function buildAircraftMesh(kind: Built, detail: Detail = 'full'): Float32
   return new Float32Array(a.m);
 }
 
-/** The bold flat shape of an aircraft for zoomed-out views, as loose triangles. */
 export function aircraftSilhouette(kind: Built): number[] {
   const a = new Airframe('bold');
   BUILD[kind](a);

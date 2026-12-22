@@ -7,24 +7,14 @@ each airport's elevation; an aircraft low near airports is given the ground they
 
 import math
 
-# How much of the ground elevation is taken off tapers with the aircraft's height above the
-# ground (all of it up to 3 km above, none from 6 km), so a climbing aircraft never jumps in
-# drawn height and its drawn height always rises as it climbs (the taper's slope is under 1).
 _FULL_ABOVE_M = 3000.0
 _NONE_ABOVE_M = 6000.0
-# The ground under an aircraft is a blend of every airport within 40 nm, the nearer ones
-# counting more (inverse square of distance, fading to nothing from 25 to 40 nm), against
-# sea level counted as one airport 40 nm off. So a low airport next door outweighs a high
-# one in the hills 30 nm away, and the blend changes smoothly as an aircraft flies on.
 _FULL_NM = 25.0
 _MAX_NM = 40.0
 _SEA_WEIGHT = 1.0 / (_MAX_NM**2)
-# A moving aircraft (40 kt or more) is airborne unless it is at an airport: away from one
-# (from 3 nm, phased in from 1 nm) the ground never takes it below 60 m.
 _AIRBORNE_KT = 40.0
 _AIRBORNE_FLOOR_M = 60.0
 
-# 1-degree cells -> [(lat, lng, elevation_m)]
 _cells: dict[tuple[int, int], list[tuple[float, float, float]]] = {}
 
 
@@ -39,7 +29,6 @@ def load_airport_elevations(rows) -> int:
             continue
         if not (-90 <= lat_f <= 90) or not (-180 <= lng_f <= 180) or elev_m != elev_m:
             continue
-        # Below sea level (Dead Sea, Death Valley) the globe's surface is still sea level.
         cells.setdefault((math.floor(lat_f), math.floor(lng_f)), []).append((lat_f, lng_f, max(0.0, elev_m)))
         kept += 1
     global _cells

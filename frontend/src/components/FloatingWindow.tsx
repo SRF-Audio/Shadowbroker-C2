@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Maximize2, Minimize2, Minus, X } from 'lucide-react';
+import { useLatest } from '@/components/map/hooks/useChangeToken';
 
 export interface WindowRect {
   x: number;
@@ -15,22 +16,12 @@ type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 export interface FloatingWindowProps {
   title: React.ReactNode;
-  /** Plain-text name for screen readers, e.g. "Live TV, United Kingdom, BBC News". */
   label?: string;
-  /** Shorter title shown while minimized (e.g. a LIVE dot and the channel). */
   minimizedTitle?: React.ReactNode;
-  /**
-   * Keep the content at this width/height ratio while resizing (hold Shift to
-   * resize freely). chrome(width) is the height of the bars around the content.
-   */
   aspect?: { ratio: number; chrome: (width: number) => number };
-  /** A screen point the window should not cover when it first opens (e.g. a clicked map marker). */
   avoidPoint?: { x: number; y: number };
-  /** Changing this re-shows the window: un-minimizes it, raises it and re-applies avoidPoint. */
   revealKey?: number | string;
-  /** Accent colour for the frame and title (any CSS colour). */
   accent?: string;
-  /** Remembers size and position between sessions. */
   storageKey?: string;
   initialRect: WindowRect;
   minWidth?: number;
@@ -38,7 +29,6 @@ export interface FloatingWindowProps {
   zIndex: number;
   onFocus?: () => void;
   onClose: () => void;
-  /** Extra buttons in the title bar, left of the window controls. */
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -47,12 +37,8 @@ const TITLE_BAR_H = 32;
 
 const WindowWidthContext = createContext<number>(Infinity);
 
-/** Edge distance that snaps a dropped window flush to the screen edge. */
 const SNAP_PX = 36;
 const SNAP_MARGIN = 12;
-/** The open map area: right of the layer panel and its LAYERS tab, left of the
- *  right-hand panels, above the bottom control bar. Used to place windows that
- *  open from a map click. */
 function mapArea(vw: number, vh: number) {
   const wide = vw >= 1100;
   return {
@@ -63,11 +49,6 @@ function mapArea(vw: number, vh: number) {
   };
 }
 
-/**
- * Place a window so it does not cover a point (a clicked map marker). Tries the
- * side with more room in the open map area, shrinking the window (keeping its
- * aspect) to fit; falls back to moving it above or below the point.
- */
 function moveOffPoint(
   r: WindowRect,
   pt: { x: number; y: number },
@@ -90,7 +71,6 @@ function moveOffPoint(
     let w = Math.min(r.w, s.room);
     let h = aspect ? Math.round(w / aspect.ratio + aspect.chrome(w)) : Math.min(r.h, maxH);
     if (aspect && h > maxH) {
-      // Too tall for the map area: shrink further, keeping the picture's shape.
       w = Math.max(minW, Math.round((maxH - aspect.chrome(w)) * aspect.ratio));
       h = Math.round(w / aspect.ratio + aspect.chrome(w));
     }
@@ -102,7 +82,6 @@ function moveOffPoint(
   return clampRect({ ...r, y }, minW, minH);
 }
 
-/** Minimized windows line up from the right, above the bottom ticker, wrapping upward. */
 function dockSlot(index: number): React.CSSProperties {
   const vw = window.innerWidth;
   const perRow = Math.max(1, Math.floor((vw - DOCK_RIGHT - DOCK_MIN_LEFT + DOCK_GAP) / (MINIMIZED_W + DOCK_GAP)));
@@ -118,10 +97,8 @@ function dockSlot(index: number): React.CSSProperties {
 }
 
 const DOCK_BOTTOM = 28;
-/** Starts left of the MARKETS button in the bottom-right corner. */
 const DOCK_RIGHT = 140;
 const DOCK_GAP = 6;
-/** Leave the left panel's column free when wrapping the tray. */
 const DOCK_MIN_LEFT = 350;
 
 const dock = { ids: [] as string[], listeners: new Set<() => void>() };
@@ -142,14 +119,11 @@ function useDockIndex(id: string): number {
   );
   return ids.indexOf(id);
 }
-/** Current width of the enclosing FloatingWindow, for compact layouts. */
 export function useFloatingWindowWidth(): number {
   return useContext(WindowWidthContext);
 }
 const KEEP_VISIBLE = 80;
-/** Minimized windows shrink to a short title bar so they block less of the map. */
 const MINIMIZED_W = 300;
-/** Maximized windows sit above toasts and side panels. */
 const MAXIMIZED_Z = 99000;
 const KEY_STEP = 20;
 
@@ -174,7 +148,6 @@ function readStored(key?: string): WindowRect | null {
     const r = JSON.parse(raw) as Partial<WindowRect>;
     if ([r.x, r.y, r.w, r.h].every((v) => typeof v === 'number' && Number.isFinite(v))) return r as WindowRect;
   } catch {
-    /* ignore */
   }
   return null;
 }
@@ -201,10 +174,6 @@ const EDGE_STYLE: Record<Edge, React.CSSProperties> = {
   sw: { left: -4, bottom: -4, width: 12, height: 12 },
 };
 
-/**
- * A movable, resizable window drawn above the map. Drag the title bar to move
- * it; drag any edge or corner to resize; double-click the title to maximise.
- */
 export function FloatingWindow({
   title,
   label,
@@ -232,9 +201,10 @@ export function FloatingWindow({
   const frameRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const firstReveal = useRef(true);
-  /** true while the window sits where code put it (off a clicked point) rather than where the user put it */
   const autoPlaced = useRef(false);
+  const latest = useLatest({ onFocus, avoidPoint, minWidth, minHeight, aspect, storageKey, initialRect });
   useEffect(() => {
+    const { onFocus, avoidPoint, minWidth, minHeight, aspect } = latest.current;
     if (firstReveal.current) {
       firstReveal.current = false;
       return;
@@ -249,9 +219,7 @@ export function FloatingWindow({
         if (moved !== r) autoPlaced.current = true;
         return moved;
       });
-    // Only when the caller re-targets the window.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealKey]);
+  }, [revealKey, latest]);
   const dockId = useId();
   const hintId = `${dockId}-hint`;
   const dockIndex = useDockIndex(dockId);
@@ -260,7 +228,6 @@ export function FloatingWindow({
     return () => dockSet(dockId, false);
   }, [dockId, minimized]);
 
-  // Move focus into the window when it opens and give it back when it closes.
   useEffect(() => {
     if (!mounted) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -271,26 +238,23 @@ export function FloatingWindow({
   }, [mounted]);
 
   useEffect(() => {
+    const { avoidPoint, minWidth, minHeight, aspect, storageKey, initialRect } = latest.current;
     setMounted(true);
     const stored = readStored(storageKey);
     let start = clampRect(stored ?? initialRect, minWidth, minHeight);
     if (avoidPoint) {
       const moved = moveOffPoint(start, avoidPoint, minWidth, minHeight, aspect);
-      // A placement made for one map click is not the user's chosen size: don't save it.
       if (moved !== start) autoPlaced.current = true;
       start = moved;
     }
     setRect(start);
-    // Only on mount: later changes to initialRect must not yank the window.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [latest]);
 
   useEffect(() => {
     if (!mounted || !storageKey || maximized || autoPlaced.current) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(rect));
     } catch {
-      /* ignore */
     }
   }, [mounted, storageKey, rect, maximized]);
 
@@ -337,7 +301,6 @@ export function FloatingWindow({
         y = s.y + s.h - h;
       }
       if (aspect && !e.shiftKey) {
-        // Keep the picture's shape: width leads, except on the top/bottom edges.
         if (g.kind === 'n' || g.kind === 's') {
           w = Math.max(minWidth, Math.round((h - aspect.chrome(w)) * aspect.ratio));
         } else {
@@ -357,7 +320,6 @@ export function FloatingWindow({
     const wasMove = gesture.current.kind === 'move';
     gesture.current = null;
     if (wasMove) {
-      // Dropped near a screen edge: snap flush to it.
       setRect((r) => {
         const { vw, vh } = viewport();
         let { x, y } = r;
@@ -372,13 +334,11 @@ export function FloatingWindow({
     try {
       (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {
-      /* ignore */
     }
   }, [minWidth, minHeight]);
 
   if (!mounted) return null;
 
-  // Minimized wins over maximized, so a minimized window never covers the screen.
   const showMax = maximized && !minimized;
   const box: React.CSSProperties = showMax
     ? { left: 0, top: 0, width: '100vw', height: '100vh' }
@@ -386,14 +346,12 @@ export function FloatingWindow({
       ? dockSlot(Math.max(0, dockIndex))
       : { left: rect.x, top: rect.y, width: rect.w, height: rect.h };
 
-  // Shift+arrow resize: keeps the picture's shape when the window has an aspect.
   const keyResize = (r: WindowRect, step: number): WindowRect => {
     if (!aspect) return r;
     const w = Math.max(minWidth, r.w + step * KEY_STEP);
     return { ...r, w, h: Math.max(minHeight, Math.round(w / aspect.ratio + aspect.chrome(w))) };
   };
 
-  // Title bar keyboard: arrows move the window, Shift+arrows resize it.
   const onTitleKey = (e: React.KeyboardEvent) => {
     if (e.target !== titleRef.current || maximized || minimized) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -424,9 +382,7 @@ export function FloatingWindow({
       tabIndex={-1}
       onPointerDownCapture={() => onFocus?.()}
       onKeyDown={(e) => {
-        // Escape closes only from the frame or title bar, never from a player or search box.
         if (e.key === 'Escape' && (e.target === frameRef.current || e.target === titleRef.current)) {
-          // Leave full size first; a second Escape closes.
           if (maximized && !minimized) setMaximized(false);
           else onClose();
         }
@@ -515,7 +471,6 @@ export function FloatingWindow({
       </span>
       <div style={{ flex: 1, minHeight: 0, display: minimized ? 'none' : 'flex', flexDirection: 'column', position: 'relative' }}>
         <WindowWidthContext.Provider value={maximized ? window.innerWidth : rect.w}>{children}</WindowWidthContext.Provider>
-        {/* While dragging, stop videos/iframes from eating pointer events */}
         {interacting && <div style={{ position: 'absolute', inset: 0 }} />}
       </div>
       {!maximized &&

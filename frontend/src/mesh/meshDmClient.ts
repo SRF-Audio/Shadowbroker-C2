@@ -3,7 +3,6 @@ import { mailboxClaimToken, mailboxDecoySharedToken } from '@/mesh/meshMailbox';
 import {
   deriveSenderSealKey,
   ensureDhKeysFresh,
-  deriveSharedKey,
   encryptDM,
   getDHAlgo,
   getNodeIdentity,
@@ -226,7 +225,7 @@ async function createSenderSealV3(
   return `v3:${ephemeralPub}:${encrypted}`;
 }
 
-function setStoredBundleFingerprint(fingerprint: string, sequence: number): void {
+function setStoredBundleFingerprint(fingerprint: string): void {
   bundleFingerprintCache = String(fingerprint || '');
   if (typeof window === 'undefined') return;
   try {
@@ -319,7 +318,7 @@ export async function ensureRegisteredDmKey(
       const data = await registerWormholeDmKey();
       if (data.ok) {
         if (data.bundle_fingerprint && data.bundle_sequence) {
-          setStoredBundleFingerprint(data.bundle_fingerprint, data.bundle_sequence);
+          setStoredBundleFingerprint(data.bundle_fingerprint);
         }
         return {
           ok: true,
@@ -384,7 +383,7 @@ export async function ensureRegisteredDmKey(
   });
   const data = await res.json();
   if (data.ok) {
-    setStoredBundleFingerprint(data.bundle_fingerprint || fingerprint, data.accepted_sequence || sequence);
+    setStoredBundleFingerprint(data.bundle_fingerprint || fingerprint);
   }
   return {
     ok: Boolean(data.ok),

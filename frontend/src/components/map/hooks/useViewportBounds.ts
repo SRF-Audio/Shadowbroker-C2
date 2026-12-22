@@ -15,6 +15,8 @@ const VIEWPORT_POST_MIN_INTERVAL_MS = 12000;
 const VIEWPORT_CHANGE_EPSILON = 1.5;
 export const VIEWPORT_COMMITTED_EVENT = 'shadowbroker:viewport-committed';
 
+type MapBounds = [number, number, number, number];
+
 function boundsChanged(a: ViewBounds | null, b: ViewBounds): boolean {
   if (!a) return true;
   return (
@@ -31,7 +33,7 @@ export function useViewportBounds(
   backendViewportSyncEnabled: boolean = true,
 ) {
   // Viewport bounds for culling off-screen features [west, south, east, north]
-  const [mapBounds, setMapBounds] = useState<[number, number, number, number]>([
+  const [mapBounds, setMapBounds] = useState<MapBounds>([
     -180, -90, 180, 90,
   ]);
 
@@ -47,19 +49,14 @@ export function useViewportBounds(
     const latRange = b.getNorth() - b.getSouth();
     const lngRange = b.getEast() - b.getWest();
     const buf = 0.2; // 20% buffer
-    const next: [number, number, number, number] = [
+    const next: MapBounds = [
       b.getWest() - lngRange * buf,
       b.getSouth() - latRange * buf,
       b.getEast() + lngRange * buf,
       b.getNorth() + latRange * buf,
     ];
-    // Keep the same array while the view has not really moved (well inside the 20% buffer):
-    // a new one on every idle event rebuilt the culled layers, whose re-sent data rendered
-    // the map again and fired another idle, so a still map never stopped redrawing.
     const tol = Math.max(lngRange, latRange) * 0.002;
-    setMapBounds((prev) =>
-      prev.every((v, i) => Math.abs(v - next[i]) <= tol) ? prev : next,
-    );
+    setMapBounds((prev) => (prev.every((v, i) => Math.abs(v - next[i]) <= tol) ? prev : next));
 
     const normalized = normalizeViewBounds({
       south: b.getSouth(),

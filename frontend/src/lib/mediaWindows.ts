@@ -13,13 +13,10 @@ export interface CctvWindowData {
   cameraId: string;
 }
 
-/** What a TV window should show. nonce changes on every open so the window re-targets. */
 export interface TvWindowData {
   countryCode?: string;
   channelId?: string;
-  /** Country from the map, shown at once while the full guide loads. */
   seed?: LiveTvCountry;
-  /** Screen point of the clicked map marker; a newly opened window keeps clear of it. */
   anchor?: { x: number; y: number };
   nonce: number;
 }
@@ -38,7 +35,6 @@ export type MediaWindow =
 
 type NewWindow = MediaWindow extends infer W ? (W extends MediaWindow ? Omit<W, 'z' | 'slot'> : never) : never;
 
-/** Oldest window closes when a new one would go past this. */
 export const MAX_MEDIA_WINDOWS = 9;
 const BASE_Z = 9100;
 
@@ -97,7 +93,6 @@ export function useMediaWindows(): MediaWindow[] {
 
 let openNonce = 0;
 
-/** Open (or re-target and bring forward) the live TV window. No argument: the picker, on the last country watched. */
 export function openLiveTvWindow(
   target: { countryCode?: string; channelId?: string; seed?: LiveTvCountry; anchor?: { x: number; y: number } } = {},
 ): void {
@@ -105,7 +100,6 @@ export function openLiveTvWindow(
   openMediaWindow({ id: 'tv', kind: 'tv', title: 'Live TV', data: { ...target, nonce: openNonce } });
 }
 
-/** Open (or re-target and bring forward) the radio window. No argument: the picker, on the last country listened to. */
 export function openRadioWindow(
   target: { countryCode?: string; station?: RadioStation; anchor?: { x: number; y: number } } = {},
 ): void {

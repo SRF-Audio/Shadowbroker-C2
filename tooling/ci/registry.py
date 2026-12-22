@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Read and retag images in an OCI registry over its HTTP API, with no container engine.
+
+Self-hosted runners have no Docker daemon, so manifest inspection, retagging and multi-platform index
+creation talk to the registry directly. Credentials come from REGISTRY_USER and REGISTRY_TOKEN; without
+them the registry is read anonymously.
+"""
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+INDEX_TYPES = (
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+)
+ACCEPT = ", ".join(
+    INDEX_TYPES
+    + (
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.docker.distribution.manifest.v2+json",
+    )
+)
+REF = re.compile(r"^(?P<host>[^/]+)/(?P<repo>[^@:]+(?:/[^@:]+)*)(?::(?P<tag>[^@]+))?(?:@(?P<digest>sha256:[0-9a-f]{64}))?$")
+
+
+class NoAuthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.headers.pop("Authorization", None)
+        return new
+
+
+OPENER = urllib.request.build_opener(NoAuthRedirect)
+
+
+def parse_ref(ref):
+    match = REF.match(ref)
+    if not match or not (match["tag"] or match["digest"]):
+        raise SystemExit(f"not an image reference with a tag or digest: {ref}")
+    return match["host"], match["repo"], match["digest"] or match["tag"]
+
+
+class Registry:
+    def __init__(self, host, scheme="https"):
+        self.host = host
+        self.base = f"{scheme}://{host}"
+        self.tokens = {}
+
+    def token(self, repo, push):
+        key = (repo, push)
+        if key in self.tokens:
+            return self.tokens[key]
+        scope = f"repository:{repo}:pull,push" if push else f"repository:{repo}:pull"
+        query = urllib.parse.urlencode({"service": self.host, "scope": scope})
+        request = urllib.request.Request(f"{self.base}/token?{query}")
+        user, secret = os.environ.get("REGISTRY_USER"), os.environ.get("REGISTRY_TOKEN")
+        if user and secret:
+            raw = base64.b64encode(f"{user}:{secret}".encode()).decode()
+            request.add_header("Authorization", f"Basic {raw}")
+        with OPENER.open(request, timeout=30) as response:
+            value = json.load(response)["token"]
+        self.tokens[key] = value
+        return value
+
+    def request(self, method, repo, path, body=None, content_type=None, accept=None, push=False):
+        request = urllib.request.Request(f"{self.base}/v2/{repo}/{path}", data=body, method=method)
+        request.add_header("Authorization", f"Bearer {self.token(repo, push)}")
+        if accept:
+            request.add_header("Accept", accept)
+        if content_type:
+            request.add_header("Content-Type", content_type)
+        try:
+            with OPENER.open(request, timeout=60) as response:
+                return response.read(), dict(response.headers)
+        except urllib.error.HTTPError as error:
+            raise SystemExit(f"{method} {request.full_url}: HTTP {error.code} {error.read()[:300]!r}")
+
+    def manifest(self, repo, reference):
+        body, headers = self.request("GET", repo, f"manifests/{reference}", accept=ACCEPT)
+        content_type = headers.get("Content-Type", "").split(";")[0]
+        return body, content_type, "sha256:" + hashlib.sha256(body).hexdigest()
+
+    def blob(self, repo, digest):
+        body, _ = self.request("GET", repo, f"blobs/{digest}")
+        return json.loads(body)
+
+    def put_manifest(self, repo, reference, body, content_type):
+        self.request("PUT", repo, f"manifests/{reference}", body=body, content_type=content_type, push=True)
+
+
+def connect(host):
+    scheme = "http" if os.environ.get("REGISTRY_INSECURE") == "1" else "https"
+    return Registry(host, scheme)
+
+
+def first_image_manifest(registry, repo, body, content_type):
+    if content_type in INDEX_TYPES:
+        child = json.loads(body)["manifests"][0]["digest"]
+        body, content_type, _ = registry.manifest(repo, child)
+    return json.loads(body)
+
+
+def command_digest(args):
+    host, repo, reference = parse_ref(args.ref)
+    _, _, digest = connect(host).manifest(repo, reference)
+    print(digest)
+
+
+def command_label(args):
+    host, repo, reference = parse_ref(args.ref)
+    registry = connect(host)
+    body, content_type, _ = registry.manifest(repo, reference)
+    image = first_image_manifest(registry, repo, body, content_type)
+    config = registry.blob(repo, image["config"]["digest"])
+    value = (config.get("config", {}).get("Labels") or {}).get(args.label)
+    if value:
+        print(value)
+
+
+def command_exists(args):
+    host, repo, reference = parse_ref(args.ref)
+    registry = connect(host)
+    try:
+        registry.manifest(repo, reference)
+    except SystemExit:
+        return 1
+    return 0
+
+
+def command_tag(args):
+    host, repo, reference = parse_ref(args.ref)
+    registry = connect(host)
+    body, content_type, digest = registry.manifest(repo, reference)
+    for tag in args.tags:
+        registry.put_manifest(repo, tag, body, content_type)
+    print(digest)
+
+
+def command_index(args):
+    host, repo, tag = parse_ref(args.image + ":placeholder")
+    registry = connect(host)
+    manifests = []
+    for digest in args.digests:
+        body, content_type, actual = registry.manifest(repo, digest)
+        if actual != digest:
+            raise SystemExit(f"registry returned {actual} for {digest}")
+        config = registry.blob(repo, json.loads(body)["config"]["digest"])
+        manifests.append(
+            {
+                "mediaType": content_type,
+                "digest": digest,
+                "size": len(body),
+                "platform": {"os": config["os"], "architecture": config["architecture"]},
+            }
+        )
+    manifests.sort(key=lambda item: (item["platform"]["os"], item["platform"]["architecture"]))
+    document = json.dumps(
+        {"schemaVersion": 2, "mediaType": INDEX_TYPES[0], "manifests": manifests}, separators=(",", ":")
+    ).encode()
+    for name in args.tags:
+        registry.put_manifest(repo, name, document, INDEX_TYPES[0])
+    print("sha256:" + hashlib.sha256(document).hexdigest())
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name, handler in (("digest", command_digest), ("exists", command_exists)):
+        item = sub.add_parser(name)
+        item.add_argument("ref")
+        item.set_defaults(handler=handler)
+    item = sub.add_parser("label")
+    item.add_argument("ref")
+    item.add_argument("label")
+    item.set_defaults(handler=command_label)
+    item = sub.add_parser("tag")
+    item.add_argument("ref")
+    item.add_argument("tags", nargs="+")
+    item.set_defaults(handler=command_tag)
+    item = sub.add_parser("index")
+    item.add_argument("image")
+    item.add_argument("--tag", dest="tags", action="append", required=True)
+    item.add_argument("digests", nargs="+")
+    item.set_defaults(handler=command_index)
+    args = parser.parse_args(argv)
+    return args.handler(args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

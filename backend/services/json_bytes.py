@@ -84,13 +84,11 @@ def dumps(value: Any, *, default: Callable[[Any], Any] | None = None) -> bytes:
             default=_default,
         )
 
-    # Fast path: the C encoder handles the usual payload in one pass.
     try:
         text = _encode(value, False)
     except ValueError as exc:
         if "ircular" in str(exc):
             raise
-        # A NaN or Infinity somewhere: rewrite them as null and encode again.
         value = _normalize(value)
         text = _encode(value, False)
     except TypeError as exc:
@@ -101,5 +99,4 @@ def dumps(value: Any, *, default: Callable[[Any], Any] | None = None) -> bytes:
     try:
         return text.encode("utf-8")
     except UnicodeEncodeError:
-        # Lone surrogates cannot be UTF-8; escape them instead of failing.
         return _encode(value, True).encode("ascii")

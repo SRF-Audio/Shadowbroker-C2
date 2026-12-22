@@ -17,13 +17,11 @@ import {
   Bitcoin,
   Newspaper,
   ExternalLink,
-  Lock,
   Zap,
 } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
-import { getNodeIdentity, nextSequence } from '@/mesh/meshIdentity';
-import { validateEventPayload } from '@/mesh/meshSchema';
-import { getActiveSigningContext, signMeshEvent } from '@/mesh/wormholeIdentityClient';
+import { getNodeIdentity } from '@/mesh/meshIdentity';
+import { getActiveSigningContext } from '@/mesh/wormholeIdentityClient';
 import { useDataKeys } from '@/hooks/useDataStore';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -209,35 +207,9 @@ function MarketCard({ market, onOpenModal }: { market: Market; onOpenModal: (m: 
 
 // ─── MarketModal (full dossier + staking UI) ─────────────────────────────────
 
-function MarketModal({
-  market,
-  onClose,
-  onPredict,
-  loading,
-  availableRep,
-}: {
-  market: Market;
-  onClose: () => void;
-  onPredict: (title: string, side: string, stakeAmount: number) => void;
-  loading: boolean;
-  availableRep: number;
-}) {
-  const [mode, setMode] = useState<'free' | 'stake'>('free');
-  const [stakeInput, setStakeInput] = useState('');
-  const [confirmSide, setConfirmSide] = useState<string | null>(null);
+function MarketModal({ market, onClose }: { market: Market; onClose: () => void }) {
   const pct = market.consensus_pct ?? 50;
   const c = market.consensus;
-
-  const handlePick = (side: string) => {
-    setConfirmSide(side);
-  };
-
-  const handleConfirm = () => {
-    if (!confirmSide) return;
-    const amount = mode === 'stake' ? parseFloat(stakeInput) || 0 : 0;
-    onPredict(market.title, confirmSide, amount);
-    setConfirmSide(null);
-  };
 
   // Build consensus bars for display
   const sides = c?.sides || {};
@@ -508,8 +480,6 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
   // Existing state
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [profile, setProfile] = useState<OracleProfile | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [betStatus, setBetStatus] = useState('');
   const [activeNodeId, setActiveNodeId] = useState('');
 
   const identity = typeof window !== 'undefined' ? getNodeIdentity() : null;
@@ -665,69 +635,6 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
     }
   }, [isMinimized, activeTab, fetchMarkets, fetchPredictions, fetchProfile]);
 
-  // ── Place prediction (supports free + staked) ──
-
-  const placePrediction = async (marketTitle: string, side: string, stakeAmount: number = 0) => {
-    if (!nodeId) {
-      setBetStatus('GENERATE IDENTITY FIRST');
-      setTimeout(() => setBetStatus(''), 3000);
-      return;
-    }
-    setLoading(true);
-    try {
-      const signingContext = await getActiveSigningContext();
-      if (!signingContext) {
-        setBetStatus('identity required');
-        setLoading(false);
-        return;
-      }
-      const sequence = nextSequence();
-      const predictionPayload = {
-        market_title: marketTitle,
-        side,
-        stake_amount: stakeAmount,
-      };
-      const v = validateEventPayload('prediction', predictionPayload);
-      if (!v.ok) {
-        setBetStatus(`invalid payload: ${v.reason}`);
-        setLoading(false);
-        setTimeout(() => setBetStatus(''), 4000);
-        return;
-      }
-      const signed = await signMeshEvent('prediction', predictionPayload, sequence);
-      const res = await fetch(`${API_BASE}/api/mesh/oracle/predict`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          node_id: signed.context.nodeId,
-          market_title: marketTitle,
-          side,
-          stake_amount: stakeAmount,
-          public_key: signed.context.publicKey,
-          public_key_algo: signed.context.publicKeyAlgo,
-          signature: signed.signature,
-          sequence: signed.sequence,
-          protocol_version: signed.protocolVersion,
-        }),
-      });
-      const d = await res.json();
-      if (d.ok) {
-        const modeLabel = stakeAmount > 0 ? `STAKED ${stakeAmount.toFixed(1)} REP` : 'FREE PICK';
-        setBetStatus(`${side.toUpperCase()} ${modeLabel} — FINAL`);
-        setModalMarket(null);
-        setActiveNodeId(signed.context.nodeId);
-        fetchPredictions();
-        fetchProfile();
-      } else {
-        setBetStatus(d.detail || 'FAILED');
-      }
-    } catch {
-      setBetStatus('NETWORK ERROR');
-    }
-    setLoading(false);
-    setTimeout(() => setBetStatus(''), 4000);
-  };
-
   // ── Toggle category ──
 
   const toggleCategory = (cat: MarketCategory) => {
@@ -741,7 +648,6 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
 
   // ── Header market count ──
   const headerCount = totalCount || Object.values(categories).reduce((a, c) => a + c.length, 0);
-  const availableRep = profile?.oracle_rep ?? 0;
 
   const tabs: { id: Tab; label: string; icon: typeof TrendingUp }[] = [
     { id: 'markets', label: 'MARKETS', icon: TrendingUp },
@@ -755,13 +661,7 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
       {/* Market Modal */}
       <AnimatePresence>
         {modalMarket && (
-          <MarketModal
-            market={modalMarket}
-            onClose={() => setModalMarket(null)}
-            onPredict={placePrediction}
-            loading={loading}
-            availableRep={availableRep}
-          />
+          <MarketModal market={modalMarket} onClose={() => setModalMarket(null)} />
         )}
       </AnimatePresence>
 
@@ -818,13 +718,6 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
                   </button>
                 ))}
               </div>
-
-              {/* Status bar */}
-              {betStatus && (
-                <div className="px-3 py-1 text-[11px] font-mono text-center bg-emerald-500/10 text-emerald-400 border-b border-[var(--border-primary)]/30">
-                  {betStatus}
-                </div>
-              )}
 
               {/* Content */}
               <div className="overflow-y-auto styled-scrollbar max-h-[400px]">
@@ -960,9 +853,9 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
                     {/* News-Linked Markets */}
                     {(() => {
                       const newsLinked = (_newsData || [])
-                        .filter((n: any) => n.prediction_odds?.consensus_pct != null)
-                        .map((n: any) => n.prediction_odds)
-                        .filter((v: any, i: number, a: any[]) => a.findIndex((x: any) => x.title === v.title) === i)
+                        .filter((n) => n.prediction_odds?.consensus_pct != null)
+                        .flatMap((n) => (n.prediction_odds ? [n.prediction_odds] : []))
+                        .filter((v, i, a) => a.findIndex((x) => x.title === v.title) === i)
                         .slice(0, 5);
                       if (newsLinked.length === 0) return null;
                       return (
@@ -970,7 +863,7 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
                           <div className="text-[11px] font-mono tracking-widest text-amber-400 mb-1">
                             LINKED TO CURRENT HEADLINES
                           </div>
-                          {newsLinked.map((m: any, i: number) => (
+                          {newsLinked.map((m, i) => (
                             <div key={`nl-${i}`} className="border border-amber-500/30 bg-amber-950/20 p-2">
                               <div className="text-[12px] text-[var(--text-secondary)] font-mono leading-snug mb-1">
                                 {m.title}
@@ -1010,7 +903,7 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
                         NO SWINGS DETECTED YET — DELTAS APPEAR AFTER 2+ FETCH CYCLES
                       </div>
                     ) : (
-                      trending_markets.map((m: any, i: number) => {
+                      trending_markets.map((m, i) => {
                         const delta = m.delta_pct || 0;
                         const isUp = delta > 0;
                         return (
@@ -1027,7 +920,7 @@ const PredictionsPanel = React.memo(function PredictionsPanel() {
                                 volume_24h: m.volume_24h || 0,
                                 end_date: null,
                                 description: '',
-                                category: m.category || 'NEWS',
+                                category: (m.category as MarketCategory) || 'NEWS',
                                 sources: m.sources || [],
                                 slug: m.slug || '',
                               };

@@ -134,23 +134,6 @@ const FRESHNESS_MAP: Record<string, string> = {
   gt_risk: 'gt_risk',
 };
 
-// POTUS fleet ICAO hex codes for client-side filtering
-const POTUS_ICAOS: Record<string, { label: string; type: string }> = {
-  ADFDF8: { label: 'Air Force One (82-8000)', type: 'AF1' },
-  ADFDF9: { label: 'Air Force One (92-9000)', type: 'AF1' },
-  ADFEB7: { label: 'Air Force Two (98-0001)', type: 'AF2' },
-  ADFEB8: { label: 'Air Force Two (98-0002)', type: 'AF2' },
-  ADFEB9: { label: 'Air Force Two (99-0003)', type: 'AF2' },
-  ADFEBA: { label: 'Air Force Two (99-0004)', type: 'AF2' },
-  AE4AE6: { label: 'Air Force Two (09-0015)', type: 'AF2' },
-  AE4AE8: { label: 'Air Force Two (09-0016)', type: 'AF2' },
-  AE4AEA: { label: 'Air Force Two (09-0017)', type: 'AF2' },
-  AE4AEC: { label: 'Air Force Two (19-0018)', type: 'AF2' },
-  AE0865: { label: 'Marine One (VH-3D)', type: 'M1' },
-  AE5E76: { label: 'Marine One (VH-92A)', type: 'M1' },
-  AE5E77: { label: 'Marine One (VH-92A)', type: 'M1' },
-  AE5E79: { label: 'Marine One (VH-92A)', type: 'M1' },
-};
 import type {
   ActiveLayers,
   SelectedEntity,
@@ -1073,9 +1056,12 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
     }[] = [];
     for (let i = 0; i < tracked.length; i++) {
       const f = tracked[i];
-      const icao = (f.icao24 || '').toUpperCase();
-      if (POTUS_ICAOS[icao]) {
-        results.push({ index: i, flight: f, meta: POTUS_ICAOS[icao] });
+      if (f.potus_fleet) {
+        results.push({
+          index: i,
+          flight: f,
+          meta: { label: f.alert_operator || '', type: f.potus_fleet },
+        });
       }
     }
     return results;
@@ -1847,7 +1833,6 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({
                           onClick={(e) => {
                             const opening = !expanded;
                             setExpandedSections((prev) => ({ ...prev, [section.id]: opening }));
-                            // Small sections: once open, scroll so all of their rows show.
                             if (opening && section.layers.length <= 4) {
                               const sectionEl = (e.currentTarget as HTMLElement).closest('[data-layer-section]');
                               requestAnimationFrame(() =>

@@ -398,11 +398,13 @@ const SettingsPanel = React.memo(function SettingsPanel({
     };
   }, []);
 
+  const companionEnabled = companion?.enabled;
+
   const toggleCompanion = useCallback(async () => {
     setCompanionBusy(true);
     setCompanionError(null);
     try {
-      const result = companion?.enabled
+      const result = companionEnabled
         ? await companionDisable()
         : await companionEnable();
       if (result) setCompanion(result);
@@ -410,7 +412,7 @@ const SettingsPanel = React.memo(function SettingsPanel({
       setCompanionError(e instanceof Error ? e.message : String(e));
     }
     setCompanionBusy(false);
-  }, [companion?.enabled]);
+  }, [companionEnabled]);
 
   const openCompanionBrowser = useCallback(async () => {
     setCompanionBusy(true);

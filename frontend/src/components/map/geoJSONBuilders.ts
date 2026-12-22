@@ -48,9 +48,9 @@ import type {
 } from '@/types/dashboard';
 import { classifyAircraft } from '@/utils/aircraftClassification';
 import { isGrounded } from '@/lib/aircraftGrounded';
-import { MISSION_COLORS, MISSION_ICON_MAP } from '@/components/map/icons/SatelliteIcons';
+import { MISSION_ICON_MAP } from '@/components/map/icons/SatelliteIcons';
 import { weatherIconId } from '@/components/map/icons/AircraftIcons';
-import { interpolatePosition, projectPoint } from '@/utils/positioning';
+import { projectPoint } from '@/utils/positioning';
 import type { ShodanSearchMatch } from '@/types/shodan';
 
 type FC = GeoJSON.FeatureCollection | null;
@@ -83,54 +83,6 @@ export function findSelectedEntity(
     default:
       return null;
   }
-}
-
-// ─── Predictive Vector ──────────────────────────────────────────────────────
-
-/** Build a dotted line projecting forward ~5 minutes from the entity's current heading + speed. */
-type PredictiveEntity = {
-  lat: number;
-  lng: number;
-  true_track?: number;
-  cog?: number;
-  heading?: number;
-  speed_knots?: number | null;
-  sog?: number | null;
-  alt?: number | null;
-};
-
-export function buildPredictiveGeoJSON(entity: PredictiveEntity | null): FC {
-  if (!entity || entity.lat == null || entity.lng == null) return null;
-  const heading = entity.true_track || entity.cog || entity.heading;
-  const speed = entity.speed_knots || entity.sog;
-  if (!heading && heading !== 0) return null;
-  if (!speed || speed <= 0) return null;
-  // Skip grounded aircraft
-  if (entity.alt != null && entity.alt <= 100 && !entity.sog) return null;
-
-  const steps = [60, 120, 180, 240, 300]; // 1–5 minutes
-  const coords: [number, number][] = [[entity.lng, entity.lat]];
-  for (const dt of steps) {
-    const [lat, lng] = interpolatePosition(entity.lat, entity.lng, heading, speed, dt, 0, 600);
-    coords.push([lng, lat]);
-  }
-
-  const endCoord = coords[coords.length - 1];
-  return {
-    type: 'FeatureCollection' as const,
-    features: [
-      {
-        type: 'Feature' as const,
-        properties: { type: 'predictive-line' },
-        geometry: { type: 'LineString' as const, coordinates: coords },
-      },
-      {
-        type: 'Feature' as const,
-        properties: { type: 'predictive-endpoint' },
-        geometry: { type: 'Point' as const, coordinates: endCoord },
-      },
-    ],
-  };
 }
 
 // ─── Proximity Rings ────────────────────────────────────────────────────────
@@ -399,8 +351,6 @@ export function buildTinygsGeoJSON(
     features: sats
       .map((s, i) => {
         if (s.lat == null || s.lng == null) return null;
-        // With its orbit, a satellite is placed where it is now; a snapshot
-        // that is minutes old would otherwise be thousands of km off.
         const orbit = orbitFor(s.tle1, s.tle2);
         const here = orbit ? orbitPointAt(orbit, nowMs) : null;
         const coords: [number, number] = here
@@ -431,7 +381,6 @@ export function buildTinygsGeoJSON(
   };
 }
 
-// ─── Live TV (one marker per country) ───────────────────────────────────────
 
 export function buildLiveTvGeoJSON(countries?: LiveTvCountry[]): FC {
   if (!countries?.length) return null;
@@ -455,7 +404,6 @@ export function buildLiveTvGeoJSON(countries?: LiveTvCountry[]): FC {
   };
 }
 
-// ─── Broadcast radio stations (Radio Browser) ───────────────────────────────
 
 export function buildRadioStationGeoJSON(stations?: RadioStation[], inView?: InViewFilter): FC {
   if (!stations?.length) return null;
@@ -536,6 +484,8 @@ export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
           daynight: f.daynight === 'D' ? 'Day' : 'Night',
           acq_date: f.acq_date || '',
           acq_time: f.acq_time || '',
+          lat: f.lat,
+          lng: f.lng,
         },
         geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
       };
@@ -556,7 +506,10 @@ export function buildInternetOutagesGeoJSON(outages?: InternetOutage[]): FC {
         const region = o.region_name || o.region_code || '?';
         const country = o.country_name || o.country_code || '';
         const label = `${region}, ${country}`;
-        const detail = `${label}\n${severity}% drop · ${o.datasource || 'IODA'}`;
+        const detail =
+          o.datasource === 'ripe-atlas'
+            ? `${label}\n${o.probe_count ?? 0} probes disconnected · RIPE Atlas`
+            : `${label}\n${severity}% drop · ${o.datasource || 'IODA'}`;
         return {
           type: 'Feature' as const,
           properties: {
@@ -568,6 +521,7 @@ export function buildInternetOutagesGeoJSON(outages?: InternetOutage[]): FC {
             level: o.level,
             severity,
             datasource: o.datasource || '',
+            probe_count: o.probe_count ?? null,
             detail,
           },
           geometry: { type: 'Point' as const, coordinates: [o.lng, o.lat] },
@@ -920,13 +874,11 @@ export function buildSatellitesGeoJSON(
             sat_type: s.sat_type || 'Satellite',
             country: s.country || '',
             alt_km: s.alt_km || 0,
-            // Ground-track speed and heading, for the globe's own motion between reports.
             spd: s.speed_knots || 0,
             hdg: s.heading || 0,
-            // When the position was computed: the globe moves it on from then.
             pos_ts: s.pos_ts ?? null,
             wiki: s.wiki || '',
-            color: MISSION_COLORS[s.mission] || '#aaaaaa',
+            color: s.color,
             iconId:
               s.mission === 'space_station' && s.name?.includes('ISS')
                 ? 'sat-iss'
@@ -1810,6 +1762,8 @@ export function buildMalwareGeoJSON(
             ip: t.ip,
             threat_type: t.threat_type || 'malware',
             country: t.country || '',
+            lat: t.lat,
+            lng: t.lng,
           },
           geometry: { type: 'Point' as const, coordinates: [t.lng, t.lat] },
         };

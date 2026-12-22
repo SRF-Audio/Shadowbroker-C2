@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+hook="$(git -C "$root" rev-parse --git-path hooks/pre-commit)"
+mkdir -p "$(dirname "$hook")"
+cat > "$hook" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec python3 -I "$root/tooling/hooks/no_added_comments.py" --staged
+HOOK
+chmod +x "$hook"
+echo "installed $hook"

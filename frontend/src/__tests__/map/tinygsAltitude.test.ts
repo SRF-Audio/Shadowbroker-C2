@@ -13,10 +13,8 @@ describe('tinygsObjects (purple satellites on the globe)', () => {
     expect(o.altM).toBeGreaterThan(380_000);
     expect(o.altM).toBeLessThan(450_000);
     expect(o.props.type).toBe('tinygs_satellite');
-    // A low orbit's ground track turns about 360° in ~92 minutes.
     expect(o.speedRadS! * 92 * 60).toBeGreaterThan(5.5);
     expect(o.speedRadS! * 92 * 60).toBeLessThan(7);
-    // Moving along the heading for a minute lands near where the orbit says.
     const p = orbitPointAt(orbitFor(L1, L2)!, EPOCH + 60_000);
     const d = o.speedRadS! * 60;
     const h = (o.headingDeg * Math.PI) / 180;

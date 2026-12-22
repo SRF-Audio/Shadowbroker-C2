@@ -68,7 +68,7 @@ describe('text_only E2E — zero realtime model, composer-only console', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/api/voice/status')) {
           return new Response(JSON.stringify(LOCAL_TEXT_STATUS), { status: 200 });

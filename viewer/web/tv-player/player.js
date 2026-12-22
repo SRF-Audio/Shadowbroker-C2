@@ -1,12 +1,3 @@
-/*
- * The public viewer's TV player. It runs in a sandboxed frame of its own (no access to the
- * page around it, its storage or the chat sign-in), because playing a broadcaster's stream
- * means fetching from that broadcaster's servers, which the page itself may never do.
- * build.mjs puts this and hls.js into one file, tv-player.html, whose policy runs nothing else.
- *
- * In:  {tv: 'load', url, muted} | {tv: 'mute', muted} | {tv: 'play'} | {tv: 'pause'}
- * Out: {tv: 'ready' | 'playing' | 'waiting' | 'blocked' | 'failed'}
- */
 (function () {
   'use strict';
   var video = document.querySelector('video');
@@ -38,12 +29,10 @@
     started = false;
     recovering = false;
     if (window.Hls && window.Hls.isSupported()) {
-      // Captions off: many news feeds burn subtitles into the picture.
       hls = new window.Hls({ enableWorker: true, enableCEA708Captions: false, enableWebVTT: false, renderTextTracksNatively: false });
       hls.on(window.Hls.Events.ERROR, function (_e, data) {
         if (!data.fatal) return;
         if (started && !recovering) {
-          // A network blip in a running broadcast should not end the channel.
           recovering = true;
           if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
           else hls.startLoad();

@@ -1,17 +1,3 @@
-/**
- * 3D satellites and aircraft for the globe view.
- *
- * Every object is a small lit 3D model drawn at its real altitude (satellites at
- * their orbit height, aircraft at their reported altitude), so tilting or zooming
- * the globe shows them in the sky instead of painted onto the ground. All models of
- * one kind are drawn in a single instanced call, so a few thousand of them cost far
- * less than the map tiles.
- *
- * Positions use MapLibre's own globe camera (`defaultProjectionData`), the same maths
- * its shaders run, so models line up exactly with the map at every zoom and tilt.
- * Objects on the far side of the planet are hidden with a ray-sphere test, and
- * screen positions are kept for click and hover picking.
- */
 import { isGrounded } from '@/lib/aircraftGrounded';
 import { bladeXY, box, fin, loft, slab, TINT, type MeshBuilder, type Vec3 } from '@/components/map/meshKit';
 import { aircraftSilhouette, buildAircraftMesh } from '@/components/map/aircraftMeshes';
@@ -23,10 +9,8 @@ import type * as GeoJSON from 'geojson';
 export const ALTITUDE_LAYER_ID = 'sb-altitude-objects';
 const EARTH_RADIUS_M = 6371008.8;
 const DEG = Math.PI / 180;
-/** Above any real Earth orbit in the feed (geostationary is ~35,786 km, Molniya apogees ~40,000 km). */
 const MAX_ORBIT_KM = 60_000;
 const ISS_NORAD = 25544;
-/** Crewed stations: the ISS and China's Tianhe core module. */
 const STATION_NORADS = new Set([ISS_NORAD, 48274]);
 
 export type AltitudeMesh = SatelliteMesh | AircraftMesh;
@@ -40,42 +24,20 @@ export type AltitudeObject = {
   headingDeg: number;
   mesh: AltitudeMesh;
   color: [number, number, number];
-  /** Size multiplier (e.g. presidential aircraft drawn larger). */
   scale?: number;
-  /** Opacity, 1 when absent (parked aircraft are drawn fainter). */
   alpha?: number;
-  /** Aircraft: ground speed in Earth radii per second, moved along the heading from baseTimeMs. */
   speedRadS?: number;
-  /** When lng/lat were reported (ms since 1970). */
   baseTimeMs?: number;
-  /**
-   * Aircraft: dead-reckoning window in seconds (full speed for 60%, easing over the rest),
-   * set by the layer from how often positions arrive and how straight it has been flying.
-   */
   travelS?: number;
-  /** Aircraft: height still to glide off from a new report, [radii, seconds] from catchUp[2]. */
   altGlide?: [number, number];
-  /**
-   * Set by the layer: where the aircraft was drawn when this report arrived, relative to
-   * where the report puts it (north, east, in Earth radii), and when (seconds from EPOCH_MS).
-   * Eased out over CATCH_UP_S, so a new report glides in instead of jumping.
-   */
-  /**
-   * Gliding in a new report: [cross-track north, east offsets (radii), arrival (s),
-   * cross glide (s), along-track offset (radii), along glide (s)].
-   */
   catchUp?: [number, number, number, number, number?, number?];
-  /** A copy kept while it fades out after leaving its feed: until when (s from EPOCH_MS). */
   leavingUntil?: number;
-  /** Its source gave no usable height (0 ft at airliner speed): altM is an estimate. */
   altGuessed?: boolean;
-  /** The feature's properties, handed back on click exactly like a map feature. */
   props: Record<string, unknown>;
 };
 
 export type AltitudePick = { props: Record<string, unknown>; x: number; y: number };
 
-// ─── Colours ────────────────────────────────────────────────────────────────
 
 function hexToRgb(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -84,8 +46,6 @@ function hexToRgb(hex: string): [number, number, number] | null {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
-/** Aircraft icon ids carry their colour in the name (svgAirlinerCyan, svgHeliAmber…). */
-/** Aircraft on the ground (parked, taxiing, landed), whatever their feed's colour. */
 const GROUNDED_GREY = '#9ca3af';
 const ICON_COLOURS: [RegExp, string][] = [
   [/Potus/i, '#ffd700'],
@@ -117,7 +77,6 @@ export function colourForIcon(iconId: unknown, fallback = '#22d3ee'): [number, n
   return hexToRgb(fallback)!;
 }
 
-// ─── Feature collections → objects ──────────────────────────────────────────
 
 type FC = GeoJSON.FeatureCollection | null | undefined;
 
@@ -127,7 +86,6 @@ function pointOf(f: GeoJSON.Feature): [number, number] | null {
   return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
 }
 
-/** Satellites carry `alt_km`; ISS-class stations get the larger station model. */
 export function satelliteObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] {
   const out: AltitudeObject[] = [];
   for (const f of fc?.features ?? []) {
@@ -135,12 +93,10 @@ export function satelliteObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] 
     if (!p) continue;
     const props = (f.properties ?? {}) as Record<string, unknown>;
     const altKm = Number(props.alt_km) || 0;
-    // The feed flags some cubesats and debris as ISS; trust the NORAD id and name instead.
     const norad = Number(props.id);
     const name = String(props.name ?? '');
     const isISS = norad === ISS_NORAD;
     const station = isISS || STATION_NORADS.has(norad) || /^(TIANHE|TIANGONG)\b/i.test(name);
-    // Its own computed time when the server sends one (and it is plausible), else the feed's.
     const posMs = Number(props.pos_ts) * 1000;
     const base =
       baseTimeMs != null && posMs > 0 && posMs <= Date.now() + 5_000 && Date.now() - posMs <= 600_000
@@ -149,15 +105,10 @@ export function satelliteObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] 
     out.push({
       lng: p[0],
       lat: p[1],
-      // Unknown or impossible altitude (a failed orbit propagation can report billions
-      // of km): a typical low orbit rather than the ground or deep space.
       altM: (altKm > 0 && altKm <= MAX_ORBIT_KM ? altKm : 550) * 1000,
       headingDeg: Number(props.hdg) || 0,
-      // With a report time, the ground track moves on the GPU between reports. A failed orbit
-      // propagation (no usable altitude, or faster than a low orbit's ~16,000 kt ground track)
-      // stays put rather than racing round the planet.
       ...(baseTimeMs != null && Number(props.spd) > 0 && Number(props.spd) <= MAX_SAT_KNOTS && altKm > 0 && altKm <= MAX_ORBIT_KM
-        ? // The speed is relative to the Earth at the satellite's own radius, not the ground's.
+        ?
           { speedRadS: (Number(props.spd) * KNOT_MPS) / (EARTH_RADIUS_M + altKm * 1000), baseTimeMs: base }
         : {}),
       mesh: station ? 'station' : meshForSatellite(props.mission, name),
@@ -168,12 +119,6 @@ export function satelliteObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] 
   return out;
 }
 
-/**
- * Reported aircraft altitude, or 0 when it cannot be right: above 20 km only fast jets
- * (U-2 class) fly, and nothing above 30 km. A slow plane at 22 km is a bad report,
- * typically from one still on the ground.
- */
-/** A rough height (m) for an aircraft at this speed: 1.5 km at 200 kt up to 10 km from 450 kt. */
 function heightFromSpeed(kt: number): number {
   return Math.min(10_000, Math.max(1_500, 1_500 + ((kt - 200) * 8_500) / 250));
 }
@@ -184,7 +129,6 @@ export function plausibleAircraftAltitude(altM: number, speedKt: number): number
   return altM <= 30_000 && speedKt >= 300 ? altM : 0;
 }
 
-/** Whether two builds of a feed draw the same: same objects, places, heights and looks. */
 function sameContent(a: AltitudeObject[], b: AltitudeObject[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
@@ -210,36 +154,18 @@ function sameContent(a: AltitudeObject[], b: AltitudeObject[]): boolean {
   return true;
 }
 
-/**
- * When an aircraft's position was taken (feature `ts`, epoch seconds: the source's position
- * time, else when the server last saw it), if plausible: no later than the page got it (a
- * few seconds' clock skew allowed) and no more than 15 minutes before. Sources are cached
- * for minutes and re-sent; stamped with the page's receipt time, a snapshot seen for the
- * first time (page load, a new area) was drawn minutes behind, and the next snapshot pulled
- * the whole map forward.
- */
 export function seenAtMs(seenAt: unknown, receivedMs: number): number {
   const t = typeof seenAt === 'number' ? seenAt * 1000 : NaN;
   if (!Number.isFinite(t) || t > receivedMs + 5000 || t < receivedMs - 900_000) return receivedMs;
   return Math.min(t, receivedMs);
 }
 
-/**
- * When a feed's data was made, from the server's freshness stamp (UTC ISO, maybe without a
- * zone): `now` if missing, unparsable, in the future or over two minutes old (clock skew, or
- * a stamp left from an earlier update).
- */
 export function serverReportTime(iso: string | undefined, now: number): number {
   if (!iso) return now;
   const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
   return Number.isFinite(t) && t <= now && now - t <= 120_000 ? t : now;
 }
 
-/**
- * A feed built on first call (then cached), so the building runs in the layer's own task. A
- * builder that is a generator can also be advanced a slice at a time with step() (true once
- * built), so the layer spreads a big feed's build over several short tasks.
- */
 export type LazyGroup = (() => AltitudeObject[]) & { built?: AltitudeObject[]; step?: () => boolean };
 
 export function lazyGroup(
@@ -272,7 +198,6 @@ export function lazyGroup(
   return f;
 }
 
-/** Great-circle distance in metres. */
 function greatCircleM(lng1: number, lat1: number, lng2: number, lat2: number): number {
   const dLat = (lat2 - lat1) * DEG;
   const dLng = (lng2 - lng1) * DEG;
@@ -280,7 +205,6 @@ function greatCircleM(lng1: number, lat1: number, lng2: number, lat2: number): n
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-/** Where a moving object's report puts it at `t` (ms): straight on along its heading. */
 function positionAt(o: AltitudeObject, t: number): [number, number] {
   if (!o.speedRadS || o.baseTimeMs == null) return [o.lng, o.lat];
   const d = (o.speedRadS * (t - o.baseTimeMs)) / 1000 / DEG;
@@ -289,25 +213,15 @@ function positionAt(o: AltitudeObject, t: number): [number, number] {
   return [o.lng + (d * Math.sin(h)) / Math.max(0.05, Math.cos(((o.lat + lat) / 2) * DEG)), lat];
 }
 
-/**
- * Drops "ghost" copies: the same callsign reported again under another id at the same spot
- * and height (some receivers send one flight under several ids; their reports may be from
- * different times, so they are compared where each puts the aircraft now). Keeps the first.
- */
 export function dropGhosts(objs: AltitudeObject[]): AltitudeObject[] {
   const seen = new Map<string, AltitudeObject[]>();
   let dropped = false;
   const same = (p: AltitudeObject, o: AltitudeObject) => {
-    // Heights may differ by what a climbing or descending aircraft covers (~20 m/s) in the
-    // time between the two reports (up to 5 minutes), on top of 150 m, at most 4 km.
     const dtS = Math.abs((p.baseTimeMs ?? 0) - (o.baseTimeMs ?? 0)) / 1000;
     if (Math.abs(p.altM - o.altM) >= Math.min(4000, 150 + 20 * Math.min(dtS, 300))) return false;
     const t = Math.max(p.baseTimeMs ?? 0, o.baseTimeMs ?? 0);
     const [plng, plat] = positionAt(p, t);
     const [olng, olat] = positionAt(o, t);
-    // Straight-line dead reckoning misses a turn between the two reports by about the
-    // distance flown times the turn's chord (a 47-degree climbing turn left two ~2.3 km
-    // apart): that much more room, at most 10 km.
     const turn = Math.abs(((p.headingDeg - o.headingDeg + 540) % 360) - 180) * DEG;
     const flownM = (Math.max(p.speedRadS ?? 0, o.speedRadS ?? 0) * EARTH_RADIUS_M * dtS) || 0;
     const extraDeg = Math.min(10_000, flownM * 2 * Math.sin(turn / 2)) / 111_200;
@@ -329,10 +243,6 @@ export function dropGhosts(objs: AltitudeObject[]): AltitudeObject[] {
   return dropped ? out : objs;
 }
 
-/**
- * A cheap content fingerprint of a point collection (count, positions, heights, headings),
- * so a feed re-sent with the same data can be recognised and its 3D objects reused.
- */
 export function collectionFingerprint(fc: FC): string {
   const feats = fc?.features ?? [];
   let a = 0;
@@ -348,11 +258,6 @@ export function collectionFingerprint(fc: FC): string {
   return `${feats.length}:${a}:${b}`;
 }
 
-/**
- * Aircraft features carry `alt` in metres and `rotation` as heading in degrees. With
- * baseTimeMs, airborne aircraft also get their speed, and the layer moves them along their
- * heading on the GPU (dead reckoning) instead of being handed new positions every tick.
- */
 export function aircraftObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] {
   const it = aircraftObjectsSteps(fc, baseTimeMs, Infinity);
   let r = it.next();
@@ -360,21 +265,14 @@ export function aircraftObjects(fc: FC, baseTimeMs?: number): AltitudeObject[] {
   return r.value;
 }
 
-/** Features built per slice by aircraftObjectsSteps (a few ms of main-thread work). */
 const BUILD_SLICE = 1500;
 
-/**
- * aircraftObjects in slices: yields after every `slice` features, so a lazy feed of thousands
- * of aircraft is built over several short tasks (see lazyGroup) rather than one long one.
- */
 export function* aircraftObjectsSteps(
   fc: FC,
   baseTimeMs?: number,
   slice = BUILD_SLICE,
 ): Generator<void, AltitudeObject[], void> {
   const out: AltitudeObject[] = [];
-  // Parked aircraft some feeds put on one exact point (an airport's reference point): the
-  // second and later are fanned out around it, a few tens of metres apart, not stacked.
   const parkedAt = new Map<string, number>();
   let n = 0;
   for (const f of fc?.features ?? []) {
@@ -385,24 +283,13 @@ export function* aircraftObjectsSteps(
     const icon = String(props.iconId ?? '');
     const spd = Number(props.spd);
     const heliIcon = /Heli/i.test(icon);
-    // Heights are above sea level and the globe has no terrain: drawn above the ground at the
-    // airport it is near (else at Denver one on the runway would hang 1.6 km up).
     const reported = Number(props.alt) || 0;
     const belowGround = reported > 0 && reported <= (Number(props.gnd) || 0);
     let altM = plausibleAircraftAltitude(reported > 0 ? reported - (Number(props.gnd) || 0) : reported, spd);
-    // A fixed-wing aircraft under 40 kt is on the ground whatever height it reports (else it
-    // would hang above the gates); the flat map greys it out by the same rule.
-    // (No helicopter flies at 6 km: above that a helicopter icon is a mis-tagged aircraft.)
     if (isGrounded(altM, Number.isFinite(spd) ? spd : null, heliIcon && altM <= 6000)) altM = 0;
-    // Parked and taxiing aircraft pile up at airports: smaller and fainter than those flying.
     const parked = altM <= 0 && (spd || 0) < 40;
-    // Some feeds tag airliners with a helicopter icon: nothing above 6 km or 200 kt is one.
     const shape = aircraftShape(props.model, icon, altM <= 6000 && (spd || 0) <= 200);
     const heli = isHeliMesh(shape.mesh);
-    // Nothing is on the ground at 200 kt or more: 0 ft there is a missing height (else it
-    // would skim the terrain for minutes). Estimated from its speed; the layer keeps the
-    // height it last had when it has one.
-    // (Reported under the airport's ground at that speed: just off it, not at cruise height.)
     const altGuessed = altM <= 0 && spd >= 200 && spd <= MAX_AIRCRAFT_KNOTS;
     if (altGuessed) altM = belowGround ? 150 : heightFromSpeed(spd);
     if (parked) {
@@ -410,8 +297,8 @@ export function* aircraftObjectsSteps(
       const k = parkedAt.get(key) ?? 0;
       parkedAt.set(key, k + 1);
       if (k > 0) {
-        const r = (40 * Math.sqrt(k)) / 111_320; // degrees of latitude
-        const a = k * 2.39996; // golden angle: an even spiral
+        const r = (40 * Math.sqrt(k)) / 111_320;
+        const a = k * 2.39996;
         p = [p[0] + (r * Math.sin(a)) / Math.max(0.05, Math.cos(p[1] * DEG)), p[1] + r * Math.cos(a)];
       }
     }
@@ -422,7 +309,6 @@ export function* aircraftObjectsSteps(
       altM,
       headingDeg: Number(props.rotation) || 0,
       mesh: shape.mesh,
-      // On the ground: grey. Small helicopters in dim colours vanish on the navy map: lift them.
       color: parked
         ? hexToRgb(GROUNDED_GREY)!
         : heli
@@ -430,7 +316,6 @@ export function* aircraftObjectsSteps(
           : colourForIcon(icon),
       scale: shape.size * (/Potus/i.test(icon) ? 1.35 : 1) * (parked ? 0.5 : 1),
       alpha: parked ? 0.55 : 1,
-      // Anything at 40 kt or more moves, however low (helicopters, take-off and landing runs).
       ...(baseTimeMs != null && Number(props.spd) >= 40 && Number(props.spd) <= MAX_AIRCRAFT_KNOTS
         ? {
             speedRadS: (Number(props.spd) * KNOT_MPS) / EARTH_RADIUS_M,
@@ -443,21 +328,9 @@ export function* aircraftObjectsSteps(
   return out;
 }
 
-// ─── Maths ──────────────────────────────────────────────────────────────────
 
-type Vec4 = [number, number, number, number];
 type Mat4 = ArrayLike<number>;
 
-function mul4(m: Mat4, x: number, y: number, z: number, w: number): Vec4 {
-  return [
-    m[0] * x + m[4] * y + m[8] * z + m[12] * w,
-    m[1] * x + m[5] * y + m[9] * z + m[13] * w,
-    m[2] * x + m[6] * y + m[10] * z + m[14] * w,
-    m[3] * x + m[7] * y + m[11] * z + m[15] * w,
-  ];
-}
-
-/** Column-major 4×4 inverse; null when singular. */
 export function invert4(m: Mat4): number[] | null {
   const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = Array.from(m);
   const b00 = a00 * a11 - a01 * a10;
@@ -495,17 +368,12 @@ export function invert4(m: Mat4): number[] | null {
   ];
 }
 
-/** MapLibre's unit-sphere position for a longitude/latitude (projectToSphere in its globe shader). */
 export function spherePoint(lng: number, lat: number): Vec3 {
   const l = lng * DEG;
   const p = lat * DEG;
   return [Math.sin(l) * Math.cos(p), Math.sin(p), Math.cos(l) * Math.cos(p)];
 }
 
-/**
- * True when the straight line from the camera to `point` passes through the planet,
- * i.e. the object is on the far side. Both are in unit-sphere coordinates.
- */
 export function hiddenByPlanet(eye: Vec3, point: Vec3, radius = 0.9999): boolean {
   const d: Vec3 = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
   const a = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -517,18 +385,10 @@ export function hiddenByPlanet(eye: Vec3, point: Vec3, radius = 0.9999): boolean
   return t > 0 && t < 1;
 }
 
-// ─── Meshes ─────────────────────────────────────────────────────────────────
-// Local frame: x = right, y = forward (nose / heading), z = up (away from Earth).
-// Each vertex: position (3), normal (3), tint (1: 0 = object colour, 1 = panel colour).
 
-/**
- * Low-detail aircraft for zoomed-out views, where thousands are a few pixels each: a bold
- * flat silhouette (a plane, or a helicopter) that still reads as one at a few pixels.
- */
 export function buildLodMesh(kind: AircraftMesh, topsOnly = false): Float32Array {
   const m: MeshBuilder = [];
   if (kind === 'heli') {
-    // Teardrop body, tail boom with a fin bar, and a four-blade rotor
     slab(m, [[0, 0.4], [-0.11, 0.34], [-0.17, 0.18], [-0.17, -0.02], [-0.1, -0.2], [0.1, -0.2], [0.17, -0.02], [0.17, 0.18], [0.11, 0.34]], -0.04, 0.05, 0);
     slab(m, [[-0.045, -0.86], [0.045, -0.86], [0.05, -0.15], [-0.05, -0.15]], -0.02, 0.04, 0);
     slab(m, [[-0.17, -0.8], [0.17, -0.8], [0.17, -0.73], [-0.17, -0.73]], -0.02, 0.04, 0);
@@ -536,14 +396,10 @@ export function buildLodMesh(kind: AircraftMesh, topsOnly = false): Float32Array
   } else if (kind !== 'plane') {
     for (const v of aircraftSilhouette(kind)) m.push(v);
   } else {
-    // Fuselage, swept wings and tailplane, bolder than the full model.
     slab(m, [[-0.09, -0.58], [0.09, -0.58], [0.09, 0.45], [0, 0.64], [-0.09, 0.45]], -0.03, 0.05, 0);
     slab(m, [[0, 0.22], [0.66, -0.12], [0.66, -0.25], [0, -0.06], [-0.66, -0.25], [-0.66, -0.12]], -0.02, 0.04, 0);
     slab(m, [[0, -0.36], [0.28, -0.56], [0.28, -0.64], [0, -0.52], [-0.28, -0.64], [-0.28, -0.56]], -0.02, 0.04, 0);
   }
-  // Zoomed out, silhouettes are drawn without depth writes, so later triangles cover earlier
-  // ones: drop the undersides (darker, they covered the tops) and draw sides, then tops from
-  // the lowest up.
   const sides: number[] = [];
   const tops: { z: number; t: number[] }[] = [];
   for (let i = 0; i < m.length; i += 21) {
@@ -554,11 +410,9 @@ export function buildLodMesh(kind: AircraftMesh, topsOnly = false): Float32Array
     else sides.push(...t);
   }
   tops.sort((a, b) => a.z - b.z);
-  // Far out (a few pixels each) the sides cannot be seen: the tops alone, a quarter the vertices.
   return new Float32Array([...(topsOnly ? [] : sides), ...tops.flatMap((x) => x.t)]);
 }
 
-/** Longest side of a mesh's footprint (x/y bounding box). */
 function footprint(data: Float32Array): number {
   let x0 = Infinity;
   let x1 = -Infinity;
@@ -573,176 +427,76 @@ function footprint(data: Float32Array): number {
   return Math.max(x1 - x0, y1 - y0);
 }
 const KNOT_MPS = 0.5144;
-/** Faster reports are bad data: no aircraft in the feeds goes near Mach 2. */
 const MAX_AIRCRAFT_KNOTS = 1200;
 const MAX_SAT_KNOTS = 16_500;
-/** Dead reckoning stops this long after a report, as on the flat map. */
-const MAX_TRAVEL_S = 360; // feed updates can be five minutes apart
-/** After MAX_TRAVEL_S motion eases to a stop over about this long, instead of halting. */
+const MAX_TRAVEL_S = 360;
 const TRAVEL_EASE_S = 240;
-/**
- * Aircraft below 6 km are landing, taking off, climbing out or circling: their heading and
- * speed change quickly, so they are dead-reckoned only about as long as their feed takes to
- * report again (else they overshoot a runway or a turn), not the cruise window.
- */
 const LOW_ALT_M = 6000;
-/**
- * They move at full speed for 60% of their feed's report interval, then ease to a stop over
- * the rest (about 85% of the interval's distance by the next report): neither frozen for
- * minutes nor far past a runway. Until a feed's interval has been seen, 330 s is assumed
- * (the airline source sends new positions about every 5 minutes).
- */
 const LOW_WINDOW_S = 330;
-/** Helicopters and aircraft under 120 kt below 1,500 m start trusted for 30% of the window. */
 const SLOW_LOW_KT = 120;
 const SLOW_LOW_ALT_M = 1500;
 const SLOW_LOW_TRUST = 0.3;
-/** How much of a report's age on arrival counts towards keeping it moving until the next. */
 const ARRIVAL_AGE_MAX_S = 120;
-/** Cruise window: MAX_TRAVEL_S at full speed, then TRAVEL_EASE_S of easing (0.6 / 0.4). */
 const CRUISE_WINDOW_S = MAX_TRAVEL_S + TRAVEL_EASE_S;
 const lowFull = (w: number) => 0.6 * w;
 const lowEase = (w: number) => 0.4 * w;
-/** Times on the GPU are seconds from here, small enough for float precision. */
 const EPOCH_MS = Date.now();
-/** A new report is blended in over this long instead of jumping. */
 const CATCH_UP_S = 2.5;
-/** Larger gaps than this (about 64 km) are snapped: the report is a different track. */
 const MAX_CATCH_UP_RAD = 0.01;
-/** A report too far off to glide fades in at its new place over this long. */
 const FADE_IN_S = 1.2;
 const FADE_STAGGER_S = 3;
-/** Seconds an object that left its feed takes to fade out. */
 const LEAVE_S = 1.2;
-/** A correction cross-fade (s): long enough to read as a dissolve, not a blink. */
 const CROSS_FADE_S = 2;
-/** ...and over 3 s when it moves more than 60 px on screen. */
 const LONG_CROSS_FADE_S = 3;
-/** From this height (m) an aircraft that turned gently during the gap glides sideways. */
-/** Below CRUISE_TURN_ALT_M, sideways corrections this small on screen glide as at cruise. */
 const LOW_TURN_PX = 40;
-/**
- * Calm on screen: an aircraft's whole correction under CALM_MAX_PX at the current zoom glides
- * at no more than CALM_PX_S on average (peak extra speed at most its own), over up to
- * STRAIGHT_GLIDE_S, rather than dissolving. At regional zoom a slow light aircraft moves well
- * under 0.1 px/s, so even a 2-3 minute drift of 20-40 px reads as calm; a dissolve does not.
- */
 const CALM_MAX_PX = 48;
 const CALM_PX_S = 0.2;
-/**
- * A calm glide may run faster than the aircraft's own speed (peak extra) only while its extra
- * speed on screen stays at or under this at the zoom it was set for; zoomed in a level or more
- * (or selected), the rest of such a glide dissolves instead (dissolveRacingGlides).
- */
 const CALM_MIN_PX_S = 0.1;
-/** Catch-up chunks aim at this many ms of main-thread work each. */
 const CATCH_BUDGET_MS = 6;
-/** Cost per object assumed before one is measured: on the high side, so the first chunk is short. */
 const CATCH_START_MS_PER_OBJ = 0.006;
-/** Below CRUISE_TURN_ALT_M, a turned aircraft's correction this small on screen glides slowly. */
 const SMALL_TURN_PX = 60;
 const CRUISE_TURN_ALT_M = 6000;
-/**
- * An aircraft behind its report catches up at no more than this share of its own speed on
- * top (peak): faster reads as a surge across the map. Over 150 s at most, so lags up to
- * ~50 s glide; longer ones cross-fade.
- */
 const LAG_EXTRA = 0.5;
-/** Longest an aircraft's catch-up runs (its next report is about 5 minutes away). */
 const AIR_GLIDE_S = 240;
-/**
- * Seconds to run off `dist` (radians) at a peak extra speed of at most LAG_EXTRA of `speed`;
- * longer than AIR_GLIDE_S only if even 1.5x LAG_EXTRA cannot do it in that time (lagTooFar
- * then cross-fades it).
- */
 function lagSecs(dist: number, speed: number, maxS = AIR_GLIDE_S): number {
   const v = Math.max(speed, 1e-9);
   const easy = (1.5 * dist) / (LAG_EXTRA * v);
   return easy <= maxS ? easy : Math.max(maxS, (1.5 * dist) / (1.5 * LAG_EXTRA * v));
 }
-/**
- * An aircraft still on the heading it was reported on, only behind (its window ran out early
- * or it was slower): up to ~180 s of its motion catches up over up to 6 minutes, at the same
- * peak extra speed, rather than dissolving forward.
- */
 const STRAIGHT_LAG_S = 180;
 const STRAIGHT_GLIDE_S = 360;
-/**
- * A calm sideways glide may run this long where the aircraft keeps moving that long, so its
- * motion turns under ~20 degrees from its heading (4.3 x the sideways distance over its speed).
- * (The model is turned along its drawn motion, so a glide never reads as crabbing.)
- */
 const CALM_CRAB_S = 480;
-/**
- * A moving aircraft's sideways glide peaks at most this share of its speed (tan 35 degrees),
- * the most the shader turns its model toward its drawn motion: faster, its motion runs off
- * past its nose and it reads as crabbing. Smoothstep peaks at 1.5x its average, so it takes
- * at least SIDEWAYS_MIN_S_PER_RAD x the sideways distance over its speed.
- */
 const SIDEWAYS_MAX_SHARE = 0.7;
 const SIDEWAYS_MIN_S_PER_RAD = 1.5 / SIDEWAYS_MAX_SHARE;
-/**
- * A moving aircraft's sideways correction glides if it fits in this long at that peak: the
- * distance a minute at 1.5x its speed covered before (more, cross-fading at every update).
- */
 const SIDEWAYS_FIT_S = 130;
-/** Corrections under this many pixels lengthen a short window to glide (see catchUp). */
 const SMALL_GLIDE_PX = 20;
-/** A steady 0..FADE_STAGGER_S s delay for an object's cross-fade, from its id. */
 function fadeStagger(id: unknown): number {
   const str = String(id ?? '');
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
   return ((h >>> 0) / 4294967296) * FADE_STAGGER_S;
 }
-/**
- * Satellites slower than this over the ground (geostationary ones, a few m/s) are treated
- * as still: corrections glide across at SAT_GLIDE_RATE. Medium and inclined-geosynchronous
- * orbits (hundreds of m/s) keep the along-track treatment.
- */
 const SAT_MIN_RATE = 100 / EARTH_RADIUS_M;
 const SAT_GLIDE_RATE = 1000 / EARTH_RADIUS_M;
-/** Satellites' along-track corrections spread over about the time between their reports. */
 const SAT_SPREAD_S = 60;
-/** A satellite's height change between reports glides in over this long. */
 const SAT_HEIGHT_GLIDE_S = 30;
-/** Stopped (parked, taxiing) aircraft glide corrections no faster than taxiing, 25 m/s. */
 const TAXI_RATE = 25 / EARTH_RADIUS_M;
-/** Smallest a selected satellite is drawn (px). */
 const SEL_SAT_PX = 26;
 const LOD_ZOOM = 5.2;
-/** Below this zoom (about 20 px each) aircraft are drawn with a simpler version of their model. */
 const MID_ZOOM = 7.6;
-/** Below this zoom silhouettes are a few pixels: drawn from their tops alone. */
 const FLAT_LOD_ZOOM = 3.5;
-/** Dead-reckoning window of an aircraft moving on the ground (s). */
 const GROUND_ROLL_S = 45;
-/** A fixed-wing aircraft drawn under this height (m) is rolling, flaring or lifting off. */
 const SKIM_ALT_M = 45;
-/** A parked aircraft reported within this many metres of its last place keeps its heading. */
 const PARKED_STILL_M = 40;
-/**
- * Opacity that marks an aircraft on a take-off or landing roll (1 otherwise): once its window
- * is used up the shader turns it into a parked aircraft (grey, small, faint), rather than
- * leave it in full colour on the runway, looking live, until the next report.
- */
 const ROLL_ALPHA = 0.99;
-/** Objects per catch-up task when a queued feed update is applied. */
 const CATCH_CHUNK = 2000;
-/** Groups up to this size are caught up with their instance data in one task. */
 const CATCH_MIN = 100;
-/**
- * The bolder silhouette covers ~13% more area than the model at the same outline size: end
- * it 5% smaller, splitting the difference between outline and area at the switch.
- */
-const LOD_AREA_MATCH = 0.95; // where a full plane model reaches ~12 px, so the switch is not a jump
+const LOD_AREA_MATCH = 0.95;
 
-/** Drawn back to front within one model, so wings and panels go before the body. */
 function buildMesh(kind: AltitudeMesh): Float32Array {
   const m: MeshBuilder = [];
   if (isSatellite(kind)) return buildSatelliteMesh(kind);
   if (kind !== 'heli') return buildAircraftMesh(kind);
-  // Rounded cabin pod, nose at +y, narrowing into the tail boom
   loft(m, [
     [0.42, 0.015, -0.03, 0.0],
     [0.38, 0.09, -0.11, 0.05],
@@ -758,29 +512,22 @@ function buildMesh(kind: AltitudeMesh): Float32Array {
     [-0.6, 0.032, 0.035, 0.085],
     [-0.9, 0.02, 0.05, 0.08],
   ], 0, 8);
-  // Windscreen (tint 1: glass blue) over the nose
   slab(m, [[-0.1, 0.34], [0.1, 0.34], [0.15, 0.2], [0.13, 0.12], [-0.13, 0.12], [-0.15, 0.2]], 0.06, 0.135, TINT.dark);
-  // Tail fin, horizontal stabiliser and a two-blade tail rotor on the fin's side
   fin(m, [[-0.82, 0.07], [-0.93, 0.07], [-0.98, 0.27], [-0.9, 0.27]], -0.012, 0.012, 0);
   box(m, -0.17, 0.17, -0.78, -0.72, 0.05, 0.065, 0);
   fin(m, bladeXY(-0.93, 0.18, Math.PI / 4, 0.11, 0.014), 0.016, 0.026, 2);
   fin(m, bladeXY(-0.93, 0.18, -Math.PI / 4, 0.11, 0.014), 0.016, 0.026, 2);
-  // Skids on struts
   for (const sx of [-1, 1]) {
     box(m, sx > 0 ? 0.13 : -0.16, sx > 0 ? 0.16 : -0.13, -0.2, 0.3, -0.27, -0.24, 0);
     box(m, sx > 0 ? 0.1 : -0.14, sx > 0 ? 0.14 : -0.1, 0.14, 0.17, -0.25, -0.13, 0);
     box(m, sx > 0 ? 0.1 : -0.14, sx > 0 ? 0.14 : -0.1, -0.1, -0.07, -0.25, -0.12, 0);
   }
-  // Rotor mast and four main rotor blades (tint 2: light grey, always shown)
   box(m, -0.025, 0.025, 0.0, 0.05, 0.15, 0.22, 0);
   for (let i = 0; i < 2; i++) slab(m, bladeXY(0, 0.025, Math.PI / 4 + (i * Math.PI) / 2, 0.64, 0.028), 0.215, 0.23, 2);
   return new Float32Array(m);
 }
 
-// ─── Shaders ────────────────────────────────────────────────────────────────
 
-// Shared by the model and drop-line shaders: places one object from its instance data
-// with MapLibre's globe camera (blended with its flat camera at close zoom).
 const PLACE_GLSL = `
 layout(location=3) in vec4 i_up;    // unit up (= position on the unit sphere), k = 1 + alt / R
 layout(location=4) in vec4 i_east;  // east, cos(heading)
@@ -1115,7 +862,6 @@ in vec4 v_color;
 out vec4 fragColor;
 void main() { fragColor = vec4(v_color.rgb * v_color.a, v_color.a); }`;
 
-// Drop line from the ground point (a_end = 0) up to the object (a_end = 1).
 const LINE_VS = `#version 300 es
 precision highp float;
 layout(location=0) in float a_end;
@@ -1177,7 +923,6 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgr
   return prog;
 }
 
-// ─── Sizes ──────────────────────────────────────────────────────────────────
 
 function lerpZoom(zoom: number, stops: [number, number][]): number {
   if (zoom <= stops[0][0]) return stops[0][1];
@@ -1191,7 +936,6 @@ function lerpZoom(zoom: number, stops: [number, number][]): number {
   return stops[stops.length - 1][1];
 }
 
-/** On-screen length of each model in CSS pixels, by zoom, close to the old icon sizes. */
 function modelPixels(mesh: AltitudeMesh, zoom: number): number {
   if (isSatellite(mesh) && mesh !== 'station') {
     return lerpZoom(zoom, [
@@ -1219,7 +963,6 @@ function modelPixels(mesh: AltitudeMesh, zoom: number): number {
       [14, 28],
     ]);
   }
-  // Small while zoomed out, where thousands of aircraft overlap; full size from zoom 8.
   return lerpZoom(zoom, [
     [0, 4],
     [2, 5],
@@ -1227,27 +970,17 @@ function modelPixels(mesh: AltitudeMesh, zoom: number): number {
     [4.5, 10],
     [6, 16],
     [8, 27],
-    // Close up a little smaller again, so queues at gates and holding points stay apart.
     [11, 33],
     [14, 28],
   ]);
 }
 
-/**
- * Orbit shell sizing: low orbits full size, medium orbits (GPS and the like) smaller,
- * geostationary smallest, so the far shells read as depth instead of clutter. All stay
- * opaque: translucent models writing depth would hide each other in draw order.
- */
 export function orbitStyle(altM: number): { size: number; alpha: number } {
   if (altM < 2_000_000) return { size: 1, alpha: 1 };
   if (altM < 30_000_000) return { size: 0.78, alpha: 1 };
   return { size: 0.62, alpha: 1 };
 }
 
-/**
- * How much of the Sun an object sees: 1 in sunlight, 0 inside Earth's shadow
- * (a cylinder behind the planet), with a short soft edge. Unit-sphere coordinates.
- */
 export function sunlitFraction(p: Vec3, sun: Vec3): number {
   const along = p[0] * sun[0] + p[1] * sun[1] + p[2] * sun[2];
   if (along >= 0) return 1;
@@ -1259,10 +992,8 @@ export function sunlitFraction(p: Vec3, sun: Vec3): number {
   return t * t * (3 - 2 * t);
 }
 
-// ─── Layer ──────────────────────────────────────────────────────────────────
 
 const MESH_ORDER: AltitudeMesh[] = [...SATELLITE_MESHES, ...AIRCRAFT_MESHES];
-/** Per-object instance data: up+k, east+cos, north+sin, mercator, colour, light, misc. */
 const INSTANCE_FLOATS = 36;
 const PANEL_RGB: Vec3 = [0.16, 0.4, 0.92];
 const UNIFORMS = [
@@ -1289,10 +1020,8 @@ const UNIFORMS = [
   'u_sun',
 ] as const;
 
-/** r: click radius (at least 9 px); dr: the radius actually drawn. */
 type Placed = { obj: AltitudeObject; x: number; y: number; r: number; dr: number; w: number };
 
-/** The camera of the last frame drawn, kept so clicks can be hit-tested on demand. */
 type Camera = {
   M: Float64Array;
   F: Float64Array;
@@ -1308,10 +1037,6 @@ type Camera = {
   gen: number;
 };
 
-/**
- * Close up (zoom 12+), an aircraft is drawn no smaller than a typical one of its kind really
- * is (airliner 32 m, helicopter 14 m), parked ones included, at the view's latitude.
- */
 function realAircraftPx(kind: AltitudeMesh, zoom: number, lat: number): number {
   if (zoom < 12 || !isAircraftMesh(kind)) return 0;
   const metresPerPx = (40_075_016 * Math.max(0.05, Math.cos(lat * DEG))) / (512 * 2 ** zoom);
@@ -1323,11 +1048,6 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Distance moved along the heading (Earth radii) at time `now`, as the shader's travel(). */
-/**
- * Where instance `o` is drawn at `now`, as the shader places it: its up vector into `up`
- * (unit, before the height factor) and its mercator x/y into `merc`.
- */
 function moveInstance(buf: Float32Array, o: number, now: number, up: Vec3, merc: [number, number]) {
   const win = buf[o + 25] > 0.5 ? buf[o + 20] : 0;
   const th =
@@ -1361,24 +1081,20 @@ function moveInstance(buf: Float32Array, o: number, now: number, up: Vec3, merc:
   merc[1] = my;
 }
 
-/** Height factor (1 + altitude / R) instance `o` is drawn at, as the shader's heightLeft(). */
 function drawnK(buf: Float32Array, o: number, now: number): number {
   const k = buf[o + 3];
   const air = buf[o + 25] > 0.5;
   const dk = air ? buf[o + 21] : buf[o + 23];
   if (!dk) return k;
-  if (buf[o + 34] === 0 && buf[o + 35] < 0) return k; // fading in at its report
+  if (buf[o + 34] === 0 && buf[o + 35] < 0) return k;
   const dur = air ? buf[o + 22] : SAT_HEIGHT_GLIDE_S;
   return k + dk * (1 - smoothstep(buf[o + 30], buf[o + 30] + dur, now));
 }
 
-/** Flat-projection height of an instance drawn at radius `k` (its height glide included). */
 function flatZ(buf: Float32Array, o: number, k: number): number {
   return buf[o + 15] + (k - buf[o + 3]) * buf[o + 14];
 }
 
-/** `low`: a low aircraft's report interval in seconds, else 0. */
-/** Share of its full speed a dead-reckoned mover still has (1, easing to 0 after its window). */
 function travelRate(t0: number, now: number, low = 0): number {
   const A = low > 0 ? lowFull(low) : MAX_TRAVEL_S;
   const T = low > 0 ? lowEase(low) : TRAVEL_EASE_S;
@@ -1386,7 +1102,6 @@ function travelRate(t0: number, now: number, low = 0): number {
   return dt <= A ? 1 : Math.exp(-(dt - A) / T);
 }
 
-/** Seconds of full-speed motion done by `now`, as the shader's travelTime(). */
 function travelTime(t0: number, now: number, low = 0): number {
   const A = low > 0 ? lowFull(low) : MAX_TRAVEL_S;
   const T = low > 0 ? lowEase(low) : TRAVEL_EASE_S;
@@ -1399,10 +1114,8 @@ function travelRad(speed: number, t0: number, now: number, low = 0): number {
   return speed * travelTime(t0, now, low);
 }
 
-/** Unit up, east and north at a point, as the instance data stores them. */
 function frameAt(lng: number, lat: number): [Vec3, Vec3, Vec3] {
   const lam = lng * DEG;
-  // The true latitude: a clamped one leaves north not square to up near the poles.
   const phi = Math.max(-90, Math.min(90, lat)) * DEG;
   return [
     spherePoint(lng, lat),
@@ -1410,13 +1123,11 @@ function frameAt(lng: number, lat: number): [Vec3, Vec3, Vec3] {
     [-Math.sin(lam) * Math.sin(phi), Math.cos(phi), -Math.cos(lam) * Math.sin(phi)],
   ];
 }
-/** A low aircraft's report interval (seconds), or 0 for everything else. */
 function lowWindow(o: AltitudeObject): number {
   if (!isAircraftMesh(o.mesh)) return 0;
   return o.travelS ?? (o.altM < LOW_ALT_M ? LOW_WINDOW_S : CRUISE_WINDOW_S);
 }
 const trackIds = new WeakMap<AltitudeObject, string>();
-/** An object's track key, built once per object (feeds of ~8k are scanned on every update). */
 const trackId = (o: AltitudeObject) => {
   let id = trackIds.get(o);
   if (id === undefined) {
@@ -1425,7 +1136,6 @@ const trackId = (o: AltitudeObject) => {
   }
   return id;
 };
-/** Each feed's track keys, kept while the feed is: an unchanged feed is not scanned again. */
 const groupIds = new WeakMap<AltitudeObject[], Set<string>>();
 function idsOf(group: AltitudeObject[]): Set<string> {
   let ids = groupIds.get(group);
@@ -1436,7 +1146,6 @@ function idsOf(group: AltitudeObject[]): Set<string> {
   }
   return ids;
 }
-/** An empty slot: nothing drawn (size 0), no object (index -1). */
 function clearSlot(buf: Float32Array, slot: number) {
   const o = slot * INSTANCE_FLOATS;
   buf.fill(0, o, o + INSTANCE_FLOATS);
@@ -1444,7 +1153,6 @@ function clearSlot(buf: Float32Array, slot: number) {
 }
 const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/** Where the shader draws a report at angle `th` along its heading plus an N/E offset. */
 function drawnUp(lng: number, lat: number, headingDeg: number, th: number, off: [number, number]): Vec3 {
   const [u, e, n] = frameAt(lng, lat);
   const ch = Math.cos(headingDeg * DEG);
@@ -1458,11 +1166,6 @@ function drawnUp(lng: number, lat: number, headingDeg: number, th: number, off: 
   return [v[0] / len, v[1] / len, v[2] / len];
 }
 
-/** What is left of a catch-up offset at `now`, as the shader's catchUp(). */
-/**
- * The along-track correction still to run off (radii), as the shader's travel(): with the
- * distance the mover travels (speed, report time t0 and window low as it is drawn with).
- */
 function alongLeft(
   c: AltitudeObject['catchUp'] | number[] | undefined,
   now: number,
@@ -1479,27 +1182,23 @@ function alongLeft(
 }
 function catchUpLeft(c: AltitudeObject['catchUp'] | number[] | undefined, now: number): [number, number] {
   if (!c || (c[0] === 0 && c[1] === 0)) return [0, 0];
-  // Fading in: the offset is where its fading-out copy is drawn, not a glide.
   if (!c[4] && (c[5] ?? 0) < 0) return [0, 0];
   const k = 1 - smoothstep(c[2], c[2] + (c[3] || CATCH_UP_S), now);
   return [c[0] * k, c[1] * k];
 }
 
-/** Writes one object's instance data (everything that does not depend on the camera). */
 function writeInstance(out: Float32Array, o: number, obj: AltitudeObject, index: number, sun: Vec3) {
   const lam = obj.lng * DEG;
   const phi = Math.max(-85, Math.min(85, obj.lat)) * DEG;
   const up = spherePoint(obj.lng, obj.lat);
   const east: Vec3 = [Math.cos(lam), 0, -Math.sin(lam)];
-  // North from the true latitude, so it stays square to up near the poles (the clamped
-  // latitude is only for mercator).
   const tphi = Math.max(-90, Math.min(90, obj.lat)) * DEG;
   const north: Vec3 = [-Math.sin(lam) * Math.sin(tphi), Math.cos(tphi), -Math.cos(lam) * Math.sin(tphi)];
   const h = obj.headingDeg * DEG;
   const ch = Math.cos(h);
   const sh = Math.sin(h);
   const k = 1 + obj.altM / EARTH_RADIUS_M;
-  const mUnit = 1 / (2 * Math.PI * Math.cos(phi)); // mercator units per Earth radius here
+  const mUnit = 1 / (2 * Math.PI * Math.cos(phi));
   const aircraft = isAircraftMesh(obj.mesh);
   const orbit = aircraft ? { size: 1, alpha: 1 } : orbitStyle(obj.altM);
   out[o] = up[0];
@@ -1528,13 +1227,10 @@ function writeInstance(out: Float32Array, o: number, obj: AltitudeObject, index:
     out[o + 22] = obj.altGlide?.[1] ?? 1;
     out[o + 23] = -1;
   } else {
-    // Sun in the model frame: x right (east), y forward (north), z up.
     const dot = (a: Vec3) => a[0] * sun[0] + a[1] * sun[1] + a[2] * sun[2];
     out[o + 20] = dot(east);
     out[o + 21] = dot(north);
     out[o + 22] = dot(up);
-    // Sunlight is worked out in the shader from where it is drawn; this slot holds its
-    // height glide (radii).
     out[o + 23] = obj.altGlide?.[0] ?? 0;
   }
   out[o + 24] = orbit.size * (obj.scale ?? 1);
@@ -1558,26 +1254,20 @@ type MeshGpu = {
   inst: WebGLBuffer;
   count: number;
   instances: number;
-  /** Aircraft only: the low-detail model, sharing the instance buffer. */
   lod?: {
     vao: WebGLVertexArrayObject;
     vbo: WebGLBuffer;
     count: number;
     scale: number;
-    /** Tops only, below FLAT_LOD_ZOOM. */
     flat: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; count: number };
-    /** The simpler model, below MID_ZOOM (the generic helicopter has only the full one). */
     mid: { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; count: number } | null;
   };
-  /** Aircraft only: the same models over a buffer of just the aircraft on screen (zoomed in). */
   near?: { inst: WebGLBuffer; full: WebGLVertexArrayObject; mid: WebGLVertexArrayObject | null; count: number; sel: number };
 };
 
-/** The camera, as far as deciding what is on screen goes. */
 export type CullView = {
   M: ArrayLike<number>;
   F: ArrayLike<number>;
-  /** 1: globe camera, 0: MapLibre's flat one, between: the blend of both. */
   t: number;
   W: number;
   H: number;
@@ -1586,22 +1276,14 @@ export type CullView = {
   metresPerPx: number;
 };
 
-/**
- * Copies the instances that can be on screen from `buf` to `out`, in order, and returns how
- * many there are and where instance `selSlot` went (-1: none). Works from each one's reported
- * position with room for how far it can have moved since, so it needs no trigonometry and
- * never drops one that shows; a few just off screen are kept.
- */
 export function cullInstances(buf: Float32Array, view: CullView, out: Float32Array, selSlot = -1): { count: number; sel: number } {
   const { M, F, t, W, H, eye, now } = view;
-  // Pixels per Earth radius, doubled: tilted views draw what is near the camera larger.
   const pxPerRad = (2 * EARTH_RADIUS_M) / view.metresPerPx;
   let count = 0;
   let sel = -1;
   for (let o = 0, slot = 0; o + INSTANCE_FLOATS <= buf.length; o += INSTANCE_FLOATS, slot++) {
     if (slot !== selSlot) {
-      if (buf[o + 26] < 0) continue; // an empty slot
-      // Fading in after a jump, it is still drawn where it was too: keep it.
+      if (buf[o + 26] < 0) continue;
       const fading = buf[o + 35] < 0 && now < buf[o + 30] - buf[o + 35] + 1;
       if (!fading) {
         const k = buf[o + 3];
@@ -1609,7 +1291,6 @@ export function cullInstances(buf: Float32Array, view: CullView, out: Float32Arr
         const y = buf[o + 1] * k;
         const z = buf[o + 2] * k;
         const moved = buf[o + 32] * Math.min(900, Math.max(0, now - buf[o + 33])) + Math.abs(buf[o + 28]) + Math.abs(buf[o + 29]) + Math.abs(buf[o + 34]);
-        // Well beyond the horizon.
         if (eye && x * eye[0] + y * eye[1] + z * eye[2] < 0.8 - moved * 2) continue;
         const at = (r: number) => {
           const g = M[r] * x + M[4 + r] * y + M[8 + r] * z + M[12 + r];
@@ -1618,7 +1299,6 @@ export function cullInstances(buf: Float32Array, view: CullView, out: Float32Arr
           return t < 0.001 ? f : f + (g - f) * t;
         };
         const w = at(3);
-        // Behind the camera.
         if (w <= 0) continue;
         const room = moved * pxPerRad + 100;
         if (Math.abs(at(0) / w) > 1 + (2 * room) / W || Math.abs(at(1) / w) > 1 + (2 * room) / H) continue;
@@ -1647,9 +1327,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private groups: AltitudeObject[][] = [];
   private groupCache = new WeakMap<AltitudeObject[], Map<AltitudeMesh, Float32Array>>();
   private byMesh = new Map<AltitudeMesh, Float32Array>();
-  /** Storage behind byMesh, with spare room so a small change in count does not reallocate. */
   private backing = new Map<AltitudeMesh, Float32Array>();
-  /** Any aircraft moving on the GPU, and the pending redraw that moves them. */
   private hasMovers = false;
   private maxSpeed = 0;
   private visCheck: { at: number; speed: number; m: number[]; groups: AltitudeObject[][] | null } = {
@@ -1659,19 +1337,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     groups: null,
   };
   private groupSpeed = new WeakMap<AltitudeObject[], number>();
-  /** Per model kind, the float range [lo, hi) whose instance data changed since the last upload. */
   private dirtyRanges = new Map<AltitudeMesh, [number, number][]>();
-  /** Where each group's instances of each kind sat at the last rebuild: `${group}:${kind}` -> [at, length]. */
-  /**
-   * Each group's run of slots per model kind (`${group}:${kind}`), with spare room, and the
-   * slot each object keeps inside it (by id) while it stays in the feed. A feed growing,
-   * shrinking or reordering then rewrites only the slots that changed.
-   */
   private regions = new Map<
     string,
     { at: number; cap: number; base: number; slotOf: Map<string, number>; free: number[] }
   >();
-  /** The selected object's model kind and slot (drawn by slot in the shader). */
   private selSlot: { kind: AltitudeMesh; slot: number } | null = null;
   private changedGroups = new Set<number>();
   private markDirty(kind: AltitudeMesh, lo: number, hi: number) {
@@ -1683,16 +1353,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private dirty = true;
   private resized = new Set<AltitudeMesh>(MESH_ORDER);
   private placed: Placed[] = [];
-  /** Reused for the instances on screen, see cullInstances. */
   private nearScratch = new Float32Array(0);
   private placedGen = -1;
   private camera: Camera | null = null;
   private selected: { type: string; id: string } | null = null;
   private selIdx = -1;
-  /**
-   * A selection that is drawn: one that has left the feed (or was never in this layer) must
-   * not hide every other object, as the selection view does.
-   */
   private get selShown(): boolean {
     return this.selected != null && this.selIdx >= 0;
   }
@@ -1702,51 +1367,27 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.setObjectGroups([objects]);
   }
 
-  /**
-   * Objects in groups (one per feed). A group passed again as the same array reuses its
-   * instance data, so a position update of one feed does not redo the others.
-   */
-  /**
-   * How long aircraft go between new positions (seconds), learned from the time between
-   * each one's reports (feeds are polled far more often than positions change). It sets
-   * how long low aircraft are dead-reckoned.
-   */
-  /** Per aircraft feed: the time between its new positions (s), learned from its updates. */
   private reportEvery = new Map<string, number>();
 
   private pending: AltitudeObject[][] | null = null;
   private pendingPort: MessagePort | null = null;
   private pendingScheduled = false;
 
-  /**
-   * As setObjectGroups, but off the caller's task (a React commit): each changed group's
-   * instance data is worked out in a task of its own, then all are applied together. Newer
-   * groups passed meanwhile replace older ones.
-   */
-  /**
-   * Feeds to apply in tasks of their own (not the caller's). A feed may be a LazyGroup: it is
-   * built here, one feed per task, rather than in the caller (React's render).
-   */
   queueObjectGroups(groups: (AltitudeObject[] | LazyGroup)[]) {
     this.pendingRaw = groups;
     this.pending = null;
     this.schedulePending();
   }
 
-  /** Builds the next unbuilt lazy feed (true), or settles the queued feeds (false). */
   private resolveQueued(): boolean {
     const raw = this.pendingRaw;
     if (!raw) return false;
     const lazy = raw.find((g): g is LazyGroup => typeof g === 'function' && !g.built);
     if (lazy) {
-      // A slice of its build per task where it can be built in slices.
       if (lazy.step) lazy.step();
       else lazy();
       return true;
     }
-    // A feed rebuilt with the same content (same aircraft, places and looks) keeps its old
-    // array, so it is not processed and uploaded again. One feed compared per task (each is
-    // thousands of aircraft), and the next step (id sets) starts in a task of its own.
     const base = this.pendingSources ?? this.sources;
     const settled = this.settled?.raw === raw ? this.settled : (this.settled = { raw, base, out: [] });
     const i = settled.out.length;
@@ -1761,11 +1402,9 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.settled = null;
     this.pendingSources = settled.out;
     this.pending = null;
-    // Settled: what follows runs in the next task.
     return true;
   }
 
-  /** Feeds compared so far by resolveQueued, for the queued update `raw`. */
   private settled: {
     raw: (AltitudeObject[] | LazyGroup)[];
     base: AltitudeObject[][];
@@ -1774,18 +1413,12 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
 
   private pendingRaw: (AltitudeObject[] | LazyGroup)[] | null = null;
 
-  /** The feeds as handed in (this.groups adds copies of objects fading out after leaving). */
   private sources: AltitudeObject[][] = [];
   private pendingSources: AltitudeObject[][] | null = null;
 
-  /**
-   * The groups to draw for these feeds: a changed feed also keeps, for LEAVE_S, a fading copy
-   * of each object that left it (and is in no other feed), so nothing blinks out.
-   */
   private withLeavers(src: AltitudeObject[][]): AltitudeObject[][] {
     const now = (Date.now() - EPOCH_MS) / 1000;
     let sets: Set<string>[] | null = null;
-    // Still in some feed (an aircraft can move from one feed to another): not leaving.
     const kept = (id: string) => {
       sets ??= src.map(idsOf);
       for (const set of sets) if (set.has(id)) return true;
@@ -1816,7 +1449,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private schedulePending() {
     if (this.pendingScheduled) return;
     this.pendingScheduled = true;
-    // A message, not setTimeout: background tabs throttle timers to once a second.
     if (!this.pendingPort && typeof MessageChannel !== 'undefined') {
       const ch = new MessageChannel();
       ch.port1.onmessage = () => this.flushPending();
@@ -1835,15 +1467,12 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const src = this.pendingSources;
     if (!src) return;
     if (!this.pending) {
-      // Each changed feed's id set (thousands of ids) is built in a task of its own first.
       const cold = src.find((g, i) => g !== this.sources[i] && g.length > 0 && !groupIds.has(g));
       if (cold) {
         idsOf(cold);
         this.schedulePending();
         return;
       }
-      // Finding the aircraft that left (scanning every feed's ids) is a task of its own, so
-      // it never adds to the first catch-up step's.
       this.pending = this.withLeavers(src);
       this.schedulePending();
       return;
@@ -1851,24 +1480,15 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const groups = this.pending;
     const todo = groups.find((g) => g.length > 0 && !this.groupCache.has(g));
     if (todo) {
-      // A feed's catch-up in tasks of about CATCH_BUDGET_MS each (at most CATCH_CHUNK
-      // objects), so an update never holds the main thread for long; then its instance data in
-      // one more task. Sized from the measured cost per object of that kind (a satellite costs
-      // ten times an aircraft), so each task stays near the budget however fast the machine is.
       const p = this.catchProgress?.group === todo ? this.catchProgress : { group: todo, at: 0 };
       const kind = todo[0]?.mesh ?? '';
       if (p.at < todo.length && todo.length > CATCH_MIN) {
         const cost = this.catchMsPerObj.get(kind) ?? CATCH_START_MS_PER_OBJ;
-        // An update's first chunk is at most half the cap: cheap once-a-minute re-sends lower
-        // the learned cost, and a real update's first chunk then measures it again (learned up
-        // at once) before the rest are sized.
         const cap = p.at === 0 ? CATCH_CHUNK / 2 : CATCH_CHUNK;
         const step = Math.max(CATCH_MIN, Math.min(cap, Math.floor(CATCH_BUDGET_MS / cost)));
         const t = performance.now();
         const done = Math.min(todo.length, p.at + step) - p.at;
         this.catchUp(todo, p.at, p.at + step);
-        // Learned up at once and down slowly: a cheap re-send (nothing changed) must not size
-        // the next real update's chunks.
         if (done >= 50) {
           const per = (performance.now() - t) / done;
           this.catchMsPerObj.set(kind, per > cost ? per : 0.9 * cost + 0.1 * per);
@@ -1895,10 +1515,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private applyGroups(src: AltitudeObject[][], groups: AltitudeObject[][]) {
     this.sources = src;
     if (groups.length === this.groups.length && groups.every((g, i) => g === this.groups[i])) return;
-    // Only model kinds in groups that changed need uploading, unless a size change shifts
-    // every later group's object indexes.
     const old = this.groups;
-    // Every group keeps its own slots, so only the groups that changed are rewritten.
     if (old.length !== groups.length) for (const kind of MESH_ORDER) this.resized.add(kind);
     this.changedGroups = new Set(groups.map((_, i) => i).filter((i) => groups[i] !== old[i]));
     this.groups = groups;
@@ -1906,10 +1523,8 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.rebuild();
   }
 
-  /** Sun direction from the point where it is overhead; relights the satellites. */
   setSubsolarPoint(lng: number, lat: number) {
     this.sun = spherePoint(lng, lat);
-    // Only satellites are sunlit; aircraft keep their instance data.
     this.changedGroups = new Set();
     this.groups.forEach((g, i) => {
       if (g.some((o) => isSatellite(o.mesh))) {
@@ -1920,10 +1535,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     if (this.changedGroups.size) this.rebuild();
   }
 
-  /**
-   * Where each moving aircraft was last drawn, to blend new reports in. For every aircraft
-   * seen before, works out how far ahead along its new heading the old prediction is now.
-   */
   private tracks = new Map<
     string,
     {
@@ -1938,34 +1549,18 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       trust: number;
       c?: AltitudeObject['catchUp'];
       ag?: AltitudeObject['altGlide'];
-      /** A report held back as an impossible jump; accepted if the next report agrees. */
       rej?: [number, number];
     }
   >();
   private slots = new Map<string, { kind: AltitudeMesh; o: number }>();
-  /** A big feed's catch-up in progress: its gaps and leads so far. */
   private catchAcc = new WeakMap<AltitudeObject[], { gaps: number[]; leads: number[] }>();
-  /** How far a queued group's chunked catch-up has got. */
   private catchMsPerObj = new Map<string, number>();
-  /** Slots of regions left behind by growRegion, per kind, until the next full layout. */
   private deadSlots = new Map<AltitudeMesh, number>();
-  /** Running calm glides, by track id, with the zoom each was planned for (replanCalmGlides). */
   private calmGlides = new Map<string, { zoom: number; until: number; obj: AltitudeObject; group: AltitudeObject[] }>();
   private calmZoom = -1;
   private catchProgress: { group: AltitudeObject[]; at: number } | null = null;
-  /** Until when (s from EPOCH_MS) some object is cross-fading: the copies fading out are drawn. */
   private fadeUntil = -Infinity;
-  /**
-   * Per aircraft feed: how much older its positions are than their report times (s), learned
-   * from the leads at each update. Upstream sources deliver positions some time after they
-   * were taken; dead-reckoned from too late a time, a whole feed runs ahead and is pulled back.
-   */
   private feedDelay = new Map<string, number>();
-  /**
-   * A moving aircraft whose new report is farther from its last than it could have flown
-   * (feeds sometimes alternate between two places hundreds of km apart): keeps it on its old
-   * report and returns the rejected place. A second report there in a row is accepted.
-   */
   private holdImpossibleJump(o: AltitudeObject, prev: { lng: number; lat: number; alt: number; h: number; speed: number; t0: number; rej?: [number, number] } | undefined): [number, number] | undefined {
     if (!prev || o.baseTimeMs == null || !(o.speedRadS! > 0) || !(prev.speed > 0)) return undefined;
     if (!isAircraftMesh(o.mesh)) return undefined;
@@ -1974,7 +1569,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     if (dist < 50_000) return undefined;
     if (prev.rej && greatCircleM(prev.rej[0], prev.rej[1], o.lng, o.lat) < 50_000) return undefined;
     const dt = Math.abs((o.baseTimeMs - EPOCH_MS) / 1000 - prev.t0);
-    const vMax = 2 * Math.max(o.speedRadS!, prev.speed) * EARTH_RADIUS_M; // m/s
+    const vMax = 2 * Math.max(o.speedRadS!, prev.speed) * EARTH_RADIUS_M;
     if (dist <= vMax * dt + 30_000) return undefined;
     const rejected: [number, number] = [o.lng, o.lat];
     o.lng = prev.lng;
@@ -1986,11 +1581,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return rejected;
   }
 
-  /**
-   * Blends each object's new report in (see catchUp's rules below). Objects `from`..`to` of
-   * the group: a big feed is done in chunks, one task each; the feed's statistics (delay,
-   * report interval) are learned when its last chunk is done.
-   */
   private catchUp(group: AltitudeObject[], from = 0, to = group.length) {
     const now = (Date.now() - EPOCH_MS) / 1000;
     let acc = this.catchAcc.get(group);
@@ -2006,7 +1596,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const o = group[gi];
       if (o.props?.id == null || o.leavingUntil != null) continue;
       const id = trackId(o);
-      // A missing height: keep the one it was last drawn at, rather than a new estimate.
       if (o.altGuessed) {
         const last = this.tracks.get(id)?.alt;
         if (last != null && last > 0) o.altM = last;
@@ -2017,49 +1606,29 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const aircraft = isAircraftMesh(o.mesh);
       const prev = this.tracks.get(id);
       if (aircraft && speed > 0 && o.baseTimeMs != null) {
-        // A position seen before (heading or speed may have changed) keeps its time; a new
-        // one is dated back by the feed's learned delay.
         t0 = prev && prev.lng === o.lng && prev.lat === o.lat ? Math.min(t0, prev.t0) : t0 - delay;
         o.baseTimeMs = EPOCH_MS + t0 * 1000;
       }
-      // Its window for this report: low aircraft by how often positions arrive, cruise ones
-      // the full window; shortened for aircraft that have been overshooting (circling).
-      // Helicopters and slow low aircraft (police, news, training: often circling) start
-      // with a short window, about 2 minutes, and earn the full one by flying straight; full
-      // trust from the start ran them kilometres off their orbits, to dissolve back.
       const slowLow =
         aircraft &&
         o.altM < SLOW_LOW_ALT_M &&
         (isHeliMesh(o.mesh) || (speed > 0 && (speed * EARTH_RADIUS_M) / KNOT_MPS < SLOW_LOW_KT));
       let trust = prev?.trust ?? (slowLow ? SLOW_LOW_TRUST : 1);
-      // A position seen before keeps its time, so it keeps the window it got when it first
-      // arrived too: sized again now, from an age that has grown since, it came out longer
-      // and the aircraft jumped forward (heading, speed or height re-sent changed).
       const keptWindow =
         aircraft && speed > 0 && prev && prev.low > 0 && prev.lng === o.lng && prev.lat === o.lat ? prev.low : 0;
       const windowFor = (trust: number) =>
         keptWindow > 0
           ? keptWindow
           : o.altM < LOW_ALT_M
-          ? // Full speed (60% of the window) until its next report is due: the age this one
-            // arrived at (up to 2 minutes) plus the feed's interval, scaled by trust; easing
-            // only after that. Stopping earlier left it frozen in mid-air, behind, waiting.
-            // (Trust shortens it only below 0.6: circling aircraft and new helicopters.)
+          ?
             Math.max(30, (Math.min(ARRIVAL_AGE_MAX_S, Math.max(0, now - t0)) + reportEvery * Math.min(1, trust / 0.6)) / 0.6)
           : Math.max(30, CRUISE_WINDOW_S * trust);
       let low = aircraft ? windowFor(trust) : 0;
-      // On the ground and moving (a take-off or landing roll): it leaves the ground or stops
-      // within a minute; dead-reckoned for minutes it would drive across the countryside.
-      // So is a fixed-wing aircraft a few metres up at take-off or landing speed (ADS-B
-      // heights step by 25 ft): given a full window, one 6 m above Denver's runway at 143 kt
-      // skimmed the ground 10 km past it.
       const rolling = aircraft && speed > 0 && (o.altM <= 0 || (!isHeliMesh(o.mesh) && o.altM < SKIM_ALT_M));
       if (rolling) {
         low = Math.min(low, GROUND_ROLL_S);
         if ((o.alpha ?? 1) === 1) o.alpha = ROLL_ALPHA;
       }
-      // A parked aircraft keeps the heading it is drawn with while it stays put (under 40 m):
-      // parked transponders report headings that wander, and the model spun at the gate.
       if (aircraft && prev && speed <= 0 && prev.speed <= 0 && o.altM <= 0 && prev.alt <= 0) {
         const dN = (o.lat - prev.lat) * 111_200;
         const dE = (o.lng - prev.lng) * 111_200 * Math.cos(o.lat * DEG);
@@ -2068,17 +1637,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       o.travelS = aircraft ? low : undefined;
       o.catchUp = undefined;
       o.altGlide = undefined;
-      // Sent again without a new report (same position, heading and speed): keep its old
-      // report time, or it would be pulled back to where it was reported.
-      // Drawn now (has a slot)? One that left the map and returns (panned back into view)
-      // is new to the screen: it fades in, rather than gliding from, or leaving a fading copy
-      // at, a place it was never drawn.
-      // (A slot holding the copy that faded out when it left does not count.)
       const drawnSlot = this.slots.get(id);
       const drawnBuf = drawnSlot && this.byMesh.get(drawnSlot.kind);
       const drawn =
         drawnSlot != null &&
-        !(drawnBuf && drawnBuf[drawnSlot.o + 34] === 0 && drawnBuf[drawnSlot.o + 35] > 0); // leaving()
+        !(drawnBuf && drawnBuf[drawnSlot.o + 34] === 0 && drawnBuf[drawnSlot.o + 35] > 0);
       const same =
         drawn &&
         prev &&
@@ -2089,8 +1652,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         prev.alt === o.altM;
       if (same) {
         t0 = prev.t0;
-        // Its dead reckoning window was fixed when the report arrived; a newly learned feed
-        // interval only applies to new reports (else every low aircraft would jump).
         if (low > 0 && prev.low > 0) {
           low = prev.low;
           o.travelS = prev.low;
@@ -2105,10 +1666,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         o.altGlide = prev.ag;
       } else if (prev && drawn) {
         if (speed > 0 && isAircraftMesh(o.mesh) && t0 > prev.t0) gaps.push(t0 - prev.t0);
-        // Where it is drawn now under the old report (exactly as the shader places it), and
-        // where the new report would draw it.
-        // Where it is drawn now: read from its instance data (exactly what the shader draws),
-        // or worked out from its last report if it has none.
         let A: Vec3;
         let oldK = 1 + prev.alt / EARTH_RADIUS_M;
         const slot = this.slots.get(id);
@@ -2116,8 +1673,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         if (slot && buf && slot.o + INSTANCE_FLOATS <= buf.length) {
           const up: Vec3 = [0, 0, 0];
           moveInstance(buf, slot.o, now, up, [0, 0]);
-          // Normalised: float32 instance data leaves it 1 +- 2e-8 long, enough to clamp a dot
-          // product of a few hundred metres' gap to exactly 1 (no glide, no fade: a snap).
           const len = Math.hypot(up[0], up[1], up[2]);
           A = [up[0] / len, up[1] / len, up[2] / len];
           oldK = drawnK(buf, slot.o, now);
@@ -2125,14 +1680,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           const prevTh = travelRad(prev.speed, prev.t0, now, prev.low) + alongLeft(prev.c, now, prev.speed, prev.t0, prev.low);
           A = drawnUp(prev.lng, prev.lat, prev.h, prevTh, catchUpLeft(prev.c, now));
         }
-        // Aircraft climb and descend between reports: glide the height change in at a climb
-        // rate (15 m/s), as the ground correction glides.
         const aircraftObj = isAircraftMesh(o.mesh);
         const dk = oldK - (1 + o.altM / EARTH_RADIUS_M);
         if (aircraftObj && Math.abs(dk) * EARTH_RADIUS_M > 30) {
           o.altGlide = [dk, Math.min(120, Math.max(CATCH_UP_S, (1.5 * Math.abs(dk) * EARTH_RADIUS_M) / 15))];
         } else if (!aircraftObj && Math.abs(dk) * EARTH_RADIUS_M > 100) {
-          // Satellites on eccentric orbits change height between reports too.
           o.altGlide = [dk, SAT_HEIGHT_GLIDE_S];
         }
         const [u, e, n] = frameAt(o.lng, o.lat);
@@ -2145,57 +1697,36 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           const len = Math.hypot(v[0], v[1], v[2]);
           return [v[0] / len, v[1] / len, v[2] / len];
         };
-        // Angle between A and the new report's drawn point, accurate for small gaps too.
         const Bn = at(th);
         const cx = A[1] * Bn[2] - A[2] * Bn[1];
         const cy = A[2] * Bn[0] - A[0] * Bn[2];
         const cz = A[0] * Bn[1] - A[1] * Bn[0];
         const gap = Math.atan2(Math.hypot(cx, cy, cz), dot3(A, Bn));
-        // How well straight-line dead reckoning held for this aircraft, learned from every new
-        // report however far off (the worst ones most of all): the share of the time it was
-        // dead-reckoned not spent overshooting along its track or drifting off it sideways.
-        // Falling behind (a window that ended early) is not held against it. Circling and
-        // turning aircraft get a shorter window next time; straight flyers earn it back.
         if (aircraftObj && speed > 0 && now - prev.t0 > 30) {
           const dt = now - prev.t0;
           const side: Vec3 = [e[0] * ch - n[0] * sh, e[1] * ch - n[1] * sh, e[2] * ch - n[2] * sh];
-          // Falling behind counts too once it has turned right round (over 90 degrees): drawn
-          // flying on the old way, it is "behind" a report heading back - a reversal, which a
-          // helicopter's next report likely repeats.
           const alongNow = Math.atan2(dot3(A, dir), dot3(A, u)) - th;
           const turnedDeg = Math.abs(((o.headingDeg - prev.h + 540) % 360) - 180);
           const over =
             Math.max(0, alongNow) +
             (turnedDeg > 90 ? Math.max(0, -alongNow) : 0) +
             Math.abs(Math.asin(Math.max(-1, Math.min(1, dot3(A, side)))));
-          // Earned back faster than lost: one that only fell behind regains most of it at once.
           const r = Math.min(1, Math.max(0.1, (dt - over / speed) / dt));
           trust = r > trust ? 0.3 * trust + 0.7 * r : 0.5 * trust + 0.5 * r;
-          // This report's window from the trust just learned (not the last one's), unless it
-          // is a take-off or landing roll (kept short).
           if (aircraft && !rolling) {
             low = windowFor(trust);
             o.travelS = low;
           }
         }
-        // Fast movers (satellites) are corrected further at each report: allow about 30 s of
-        // their motion to glide too, rather than jump.
-        // Satellites, with their less regular reports, may glide and catch up further.
         const sat = isSatellite(o.mesh);
-        // Where it was drawn, as an offset from where the new report draws it now: the copy
-        // that fades out there while it fades in (when the two are not half a world apart).
         const ghostAt = (): AltitudeObject['catchUp'] => {
           const B = at(th);
           const da = dot3(A, u);
           if (da < 0.2) return [0, 0, now, 0, 0, -FADE_IN_S];
           const lam = dot3(B, u) / da;
           const v: Vec3 = [lam * A[0] - B[0], lam * A[1] - B[1], lam * A[2] - B[2]];
-          // Staggered over up to FADE_STAGGER_S by id: after a feed stall many aircraft are
-          // corrected at once, and all fading together reads as a shimmer across the screen.
-          // Until its turn the copy stays where it was drawn, moving on.
           const chosen = this.selected != null && String(o.props?.id) === this.selected.id;
           const start = now + (chosen ? 0 : fadeStagger(o.props?.id));
-          // A big move on screen dissolves more slowly, so it reads as calm rather than a flash.
           const mpp = this.camera
             ? this.metresPerPx(o.lat, this.camera.zoom)
             : Infinity;
@@ -2203,14 +1734,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           this.fadeUntil = Math.max(this.fadeUntil, start + dur);
           return [dot3(v, n), dot3(v, e), start, 0, 0, -dur];
         };
-        // Nearly still satellites (geostationary) glide sub-km corrections at an orbit-like rate.
         const slowSat = sat && speed < SAT_MIN_RATE;
-        // Up to ~95 s of an aircraft's motion may glide (the lead, lag and sideways rules below
-        // still decide); beyond that it cross-fades.
-        // A low aircraft that turned during the gap, when the correction is small on screen
-        // (under 60 px at the current zoom: approach and climb-out turns at regional zoom):
-        // the same long, slow catch-up as one still on its heading - one calm drift over up to
-        // 6 minutes rather than a dissolve. Bigger ones (zoomed in) still dissolve.
         const gapPx = this.camera
           ? (gap * EARTH_RADIUS_M) /
             (this.metresPerPx(o.lat, this.camera.zoom))
@@ -2219,10 +1743,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         const straight =
           aircraftObj && speed > 0 && (Math.abs(((o.headingDeg - prev.h + 540) % 360) - 180) < 20 || smallLowTurn);
         const glideMax = sat ? 150 : straight ? STRAIGHT_GLIDE_S : AIR_GLIDE_S;
-        // Calm on screen (see CALM_MAX_PX): how long a glide of the whole correction takes
-        // to stay calm, and whether that fits.
-        // Peak extra speed at most its own (so never over double speed, even zoomed in later),
-        // and never for the selected aircraft, which is watched zoomed in.
         const chosenNow = this.selected != null && String(o.props?.id) === this.selected.id;
         const calmSecs =
           aircraftObj && speed > 0 && o.altM > 0 && gapPx <= CALM_MAX_PX && !chosenNow
@@ -2234,66 +1754,38 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           (calm || gap < Math.max(MAX_CATCH_UP_RAD, speed * (sat ? 150 : straight ? STRAIGHT_LAG_S + 5 : 125))) &&
           dot3(A, u) > 0.2
         ) {
-          // Along the new track the mover slows down (to no less than 30% of its speed) or
-          // speeds up (to at most double) until it is back on its report, never reversing;
-          // whatever that cannot cover is a glide across.
           let along = 0;
           let lagBeyond = 0;
           if (speed > 0 && !slowSat) {
             along = Math.atan2(dot3(A, dir), dot3(A, u)) - th;
             if (aircraft && now - prev.t0 > 30 && t0 > prev.t0) leads.push(along / speed);
-            // Catching up: satellites at most double speed; aircraft at most LAG_EXTRA on top
-            // (1.5x that for the longest), over up to AIR_GLIDE_S: lags up to ~120 s of motion.
             const cap = sat ? -(speed * 180) / 1.5 : -speed * (straight ? STRAIGHT_LAG_S : (AIR_GLIDE_S * LAG_EXTRA * 1.5) / 1.5);
-            // (A calm one is caught up whole, at its own slower rate below.)
             lagBeyond = calm ? 0 : Math.max(0, cap - along);
             along = calm ? along : Math.max(cap, along);
           }
           const B = at(th + along);
-          // Offset in the report's north/east frame that puts the drawn point back on A.
           const lam = dot3(B, u) / dot3(A, u);
           const v: Vec3 = [lam * A[0] - B[0], lam * A[1] - B[1], lam * A[2] - B[2]];
           const cN = dot3(v, n);
           const cE = dot3(v, e);
-          // Never backwards: running off a lead may use at most half the mover's speed along
-          // the track and a fifth across it (smoothstep's steepest rate is 1.5 / duration),
-          // and must be done while it is still dead-reckoned at full speed. Sideways glides
-          // stay under about 1.5 times its speed. What cannot be done that way fades in.
           const ref = slowSat ? SAT_GLIDE_RATE : speed > 0 ? speed : prev.speed;
           const hh = (speed > 0 ? o.headingDeg : prev.h) * DEG;
           const ahead = cN * Math.cos(hh) + cE * Math.sin(hh);
           const crossRad = Math.hypot(cN, cE);
           let crossSecs = Math.min(20, CATCH_UP_S + crossRad * 6371);
           if (ref > 0) crossSecs = Math.max(crossSecs, crossRad / ref);
-          // A moving aircraft: within the turn its model takes toward its motion.
           if (aircraftObj && speed > 0) crossSecs = Math.max(crossSecs, (SIDEWAYS_MIN_S_PER_RAD * crossRad) / speed);
           if (ahead > 0 && ref > 0) crossSecs = Math.max(crossSecs, (7.5 * ahead) / ref);
-          // Stopped before and after: no faster than taxiing (longer than 60 s cross-fades).
           if (ref <= 0 && !sat) crossSecs = Math.max(crossSecs, (1.5 * crossRad) / TAXI_RATE);
           let alongSecs =
             along > 0
               ? Math.max(CATCH_UP_S, (3 * along) / speed)
               : Math.max(CATCH_UP_S, sat ? (1.5 * -along) / Math.max(speed, 1e-9) : lagSecs(-along, speed, glideMax));
-          // Satellites: every one leads or lags its new report by about as much at once, so
-          // a quick correction makes the whole shell slow or hurry together. Spread over the
-          // time to the next report it stays under ~15% of their speed.
           if (sat) alongSecs = Math.max(alongSecs, SAT_SPREAD_S);
-          // Catching up while gliding sideways: both run over one duration, long enough that
-          // the extra velocity (along and across together) stays within its own speed, so it
-          // never goes faster than double.
-          // The sideways glide's own length (before it shares a catch-up's): over a minute fades.
           const sidewaysSecs = crossSecs;
-          // A cruising aircraft (6 km and up) glides any sideways correction averaging half its
-          // speed (peak ~0.75), so it never visibly sprints; over up to 3 minutes after a turn,
-          // 4 if its heading barely changed (a drift off the straight line), rather than
-          // blinking. (Under 60 s at full speed, which glided before, always fits.)
           const turnDeg = Math.abs(((o.headingDeg - prev.h + 540) % 360) - 180);
           const fullLeftNow = speed > 0 ? (low > 0 ? lowFull(low) : MAX_TRAVEL_S) - Math.max(0, now - t0) : 0;
           const halfSpeedSecs = ref > 0 ? (Math.max(2, aircraftObj && speed > 0 ? SIDEWAYS_MIN_S_PER_RAD : 0) * crossRad) / ref : Infinity;
-          // Lower down (approach and climb-out turns) the same, when the correction is small on
-          // screen (under 40 px at the current zoom): half a minute to three of a gentle drift
-          // across reads as the turn it was; a dissolve of nearly half the local traffic at
-          // every update does not.
           const crossPx = this.camera
             ? (crossRad * EARTH_RADIUS_M) /
               (this.metresPerPx(o.lat, this.camera.zoom))
@@ -2303,11 +1795,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
             (o.altM >= CRUISE_TURN_ALT_M || (speed > 0 && o.altM > 0 && crossPx < LOW_TURN_PX)) &&
             halfSpeedSecs <= (smallLowTurn ? STRAIGHT_GLIDE_S : turnDeg < 20 ? AIR_GLIDE_S : 180);
           if (cruiseTurn) crossSecs = Math.max(crossSecs, halfSpeedSecs);
-          // On an unchanged heading, a drift across at a third of its speed or less (peak ~0.35)
-          // when that fits: the model, which keeps pointing along its track, then crabs under
-          // ~20 degrees instead of ~40 once zoomed in.
-          // After any turn too, where it fits in 4 minutes (and, with a lead, in its full-speed
-          // time): ~30-degree crabbing for a minute or more after turns read as sliding.
           if (cruiseTurn && ref > 0) {
             const crabSecs = Math.min(AIR_GLIDE_S, (4.3 * crossRad) / ref);
             crossSecs = Math.max(crossSecs, ahead > 1e-6 ? Math.min(crabSecs, Math.max(crossSecs, fullLeftNow)) : crabSecs);
@@ -2321,85 +1808,47 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
             alongSecs = both;
             crossSecs = both;
           }
-          // A small lead (under 40 px) on an unchanged heading, on an aircraft slowing towards
-          // the end of its window (approach, light aircraft): its window is lengthened, up to
-          // double, so the lead can run off with its travel, rather than dissolving a straight
-          // flight a few pixels ahead of its report.
           if (aircraftObj && speed > 0 && !rolling && low > 0 && along > 0 && turnDeg < 20 && this.camera) {
             const leadPx = (along * EARTH_RADIUS_M) / this.metresPerPx(o.lat);
             const needed = (3 * along) / speed / 0.9;
             if (leadPx < 40 && low - travelTime(t0, now, low) < needed) {
-              // Still at full speed now (60% of the window), it has the window less its age left.
               const age = Math.max(0, now - t0);
               low = Math.min(2 * low, Math.max(age + needed + 1, age / 0.6));
               o.travelS = low;
             }
           }
-          // A small correction (under 20 px) whose calm glide would not be done before the
-          // aircraft eases to a stop (slow, low-trust aircraft have short windows): its window
-          // is lengthened, up to double, so it glides instead of dissolving. (A third of the
-          // dissolves of low aircraft at hubs were such 10-20 px corrections.)
           if (aircraftObj && speed > 0 && !rolling && low > 0 && gapPx < SMALL_GLIDE_PX && calm) {
             const need = Math.max(calmSecs, (SIDEWAYS_MIN_S_PER_RAD * crossRad) / speed);
             const age = Math.max(0, now - t0);
-            // Moving until the first half of its easing: 0.6 + 0.2 of the window, less its age.
             if (0.8 * low - age < need) {
               low = Math.min(2 * low, (need + age) / 0.8 + 1);
               o.travelS = low;
             }
           }
-          // Seconds of full-speed dead reckoning left for the new report.
           const fullLeft = speed > 0 ? (low > 0 ? lowFull(low) : MAX_TRAVEL_S) - Math.max(0, now - t0) : 0;
-          // A lead runs off with the distance travelled (it cannot reverse the aircraft), so it
-          // may use all the motion still to come, easing included (with a margin); a sideways
-          // glide runs on the clock and must be done at full speed.
           const travelLeft =
             speed > 0
               ? (low > 0 ? lowFull(low) + lowEase(low) : MAX_TRAVEL_S + TRAVEL_EASE_S) - travelTime(t0, now, low)
               : 0;
-          // (A sideways part glided with a lead must be done while it still moves: full speed
-          // plus the first half of its easing, as for calm glides.)
           const leadTooLong =
             (along > 0 && (3 * along) / speed > 0.9 * travelLeft) ||
             (ahead > 1e-6 && crossSecs > Math.max(fullLeft, 0) + 0.5 * (low > 0 ? lowEase(low) : TRAVEL_EASE_S));
-          // Slowing to run off a lead while gliding sideways: both over one duration, so the
-          // aircraft eases over in one calm move instead of a quick swerve and then a long crawl.
-          // (The lead already fits its full-speed time, so the sideways part still does too.)
           if (along > 0 && crossRad > 0 && !leadTooLong && alongSecs <= Math.min(AIR_GLIDE_S, fullLeft)) {
             crossSecs = Math.max(crossSecs, alongSecs);
           }
-          // A stopped report with a lead to run off can only go backwards.
           const stoppedLead = speed <= 0 && !sat && ahead * 6371 > 0.03;
-          // Far behind (more than 5 s of motion past the catch-up cap): fade in rather than race.
           const lagTooFar = lagBeyond > speed * 5;
-          // A correction under ~3 px at the current zoom is glided whatever the rules say: a
-          // brief slow-down or sideways drift that small cannot be seen, a fade can.
           const zoom = this.camera?.zoom ?? 0;
           const metresPerPx = this.metresPerPx(o.lat, zoom);
-          // Zoomed out, where thousands of aircraft are a few pixels each, up to 16 px: a slide
-          // that small over a minute or more cannot be seen, a blink can.
           const tinyPx = 3 + 13 * (1 - smoothstep(5, 7, zoom));
-          // Only for movers: a stopped aircraft gliding a long way skates across the airport
-          // once zoomed in (the zoom when the report arrived decided it); for it, under 30 m.
-          // (A stopped report aloft, at cruise height with no speed, is no taxiing aircraft.)
           const tiny =
             speed > 0 || (aircraftObj && o.altM > 500)
               ? this.camera != null && (gap * EARTH_RADIUS_M) / metresPerPx < tinyPx
               : gap * EARTH_RADIUS_M < 30;
-          // Calm on screen: the whole correction glides together, slowly. A sideways part with a
-          // lead must still be done while the aircraft moves at full speed.
-          // With a lead, the sideways part must be done while it still moves: its full-speed time
-          // plus the first half of its easing (when it still has most of its speed), not the
-          // full-speed time alone (small leads of 14-15 px dissolved at hubs). The lead itself
-          // runs off with its travel, so only its own length can rule it out.
-          // Without a lead too, a sideways part of a few pixels or more: a slow aircraft that
-          // has eased to a stop would otherwise drift on sideways, its nose across its motion.
           const calmLimit =
             along <= 0 && ahead <= 1e-6 && crossPx < 3
               ? Infinity
               : Math.max(0, fullLeft) + 0.5 * (low > 0 ? lowEase(low) : TRAVEL_EASE_S);
-          // At least the time that keeps it crabbing under ~20 degrees, where that fits: over 6
-          // minutes (up to CALM_CRAB_S) only while it still moves at most of its speed.
           const movingLeft = Math.max(0, fullLeft) + 0.5 * (low > 0 ? lowEase(low) : TRAVEL_EASE_S);
           const crabCap = Math.min(CALM_CRAB_S, Math.max(STRAIGHT_GLIDE_S, movingLeft));
           const calmD = Math.min(
@@ -2416,8 +1865,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
             calmSecs <= calmLimit &&
             !(speed > 0 && calmD < (SIDEWAYS_MIN_S_PER_RAD * crossRad) / speed);
           const calmAlongD = along < 0 ? Math.min(STRAIGHT_GLIDE_S, Math.max(alongSecs, calmSecs)) : along ? alongSecs : 0;
-          // Every calm glide is remembered: planned for how calm it looks at this zoom, it is
-          // planned again for a closer look (replanCalmGlides).
           if (calmFits && !tiny) {
             this.calmGlides.set(id, { zoom, until: now + Math.max(calmD, calmAlongD), obj: o, group });
           } else this.calmGlides.delete(id);
@@ -2429,24 +1876,14 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
                     leadTooLong ||
                     stoppedLead ||
                     lagTooFar)
-                ? ghostAt() // too much to run off gracefully: cross-fade
+                ? ghostAt()
                 : [cN, cE, now, Math.min(crossSecs, glideMax), along, along ? Math.min(alongSecs, glideMax) : 0];
         } else if (gap > 0) {
-          // Too far to glide (a different track): cross-fade to the new place instead of a jump.
           o.catchUp = ghostAt();
         }
-        // Reported on the ground while drawn well above it (it has landed since): cross-fade,
-        // the copy in the air fading out at its height while it fades in on the taxiway,
-        // rather than hanging over the taxiway and then sliding across it.
         if (aircraftObj && o.altM <= 0 && dk * EARTH_RADIUS_M > 150) o.catchUp = ghostAt();
-        // A correction (ground and height together) under 1.5 px at the current zoom cannot be
-        // seen at all: snap it into place. No blink, and no slide left running for after a
-        // zoom-in (where it would show as skating across the airport).
         if (aircraftObj && this.camera && gap * EARTH_RADIUS_M >= 0) {
           const mpp = this.metresPerPx(o.lat, this.camera.zoom);
-          // A stopped aircraft (parked or holding) hops up to 3 px: a fade there reads as a blink.
-          // A mover snaps under 1.5 px zoomed out, 0.75 px from zoom 6, where models move about
-          // a pixel per redraw and a 1-1.5 px hop (even backwards) can be seen; smaller still glides.
           const snapPx = (o.speedRadS ?? 0) > 0 ? (this.camera.zoom >= 6 ? 0.75 : 1.5) : 3;
           if (Math.hypot(gap, dk) * EARTH_RADIUS_M < snapPx * mpp) {
             o.catchUp = undefined;
@@ -2454,11 +1891,9 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           }
         }
       } else if (this.tracks.size > 0) {
-        // New to the map (not the first load): fades in rather than popping up.
         o.catchUp = [0, 0, now, 0, 0, -FADE_IN_S];
         this.fadeUntil = Math.max(this.fadeUntil, now + FADE_IN_S);
       }
-      // A height glide needs a start time even when the ground position did not move.
       if (o.altGlide && !o.catchUp) o.catchUp = [0, 0, now, 0, 0, 0];
       this.tracks.set(id, {
         lng: o.lng,
@@ -2477,31 +1912,21 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     }
     if (to < group.length) return;
     this.catchAcc.delete(group);
-    // The feed's delay: half of this update's median lead each time (a lag lowers it), kept
-    // within 0..90 s, so a steady delay is learned in a few updates and noise averages out.
     if (feed && leads.length >= 20) {
       leads.sort((a, b) => a - b);
       const m = leads[leads.length >> 1];
       this.feedDelay.set(feed, Math.min(90, Math.max(0, delay + 0.5 * m)));
     }
-    // Learn the time between new positions from this update: the 85th percentile, so most
-    // low aircraft keep moving until their next one (the median let half ease to a stop in
-    // mid-air), smoothed slowly so one odd update does not swing it.
     if (gaps.length >= 10) {
       gaps.sort((a, b) => a - b);
-      // Per feed: a fast feed's interval must not stop a 5-minute feed's aircraft early.
       const p85 = Math.min(360, Math.max(30, gaps[Math.floor(gaps.length * 0.85)]));
-      // The first measurement is taken as it is; then half way each update (settled in a few).
       if (feed) this.reportEvery.set(feed, this.reportEvery.has(feed) ? 0.5 * reportEvery + 0.5 * p85 : p85);
     }
-    // Forget objects not reported for 15 minutes, rather than all history at once.
     if (this.tracks.size > 2 * Math.max(1000, this.objects.length)) {
       for (const [k, v] of this.tracks) if (now - v.seen > 900) this.tracks.delete(k);
     }
   }
 
-  /** One group's instance data per model kind, with indexes local to the group. */
-  /** `caughtUp`: its catch-up was already done (in chunks). */
   private groupData(group: AltitudeObject[], caughtUp = false): Map<AltitudeMesh, Float32Array> {
     const cached = this.groupCache.get(group);
     if (cached) return cached;
@@ -2523,15 +1948,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return data;
   }
 
-  /**
-   * While any entity is selected the flat map fades every other aircraft and satellite
-   * out; the globe does the same, keeping only the selected one (enlarged, with a drop line).
-   */
-  /**
-   * Metres per CSS pixel for an object at `lat`: on the globe MapLibre sets the screen scale by
-   * the view's centre latitude (objects away from the centre are foreshortened, so smaller
-   * still), in flat Mercator by the object's own latitude; blended through the switch.
-   */
   private metresPerPx(lat: number, zoom = this.camera?.zoom ?? 0): number {
     const c = this.camera;
     const t = Math.min(1, Math.max(0, c?.t ?? 0));
@@ -2539,14 +1955,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return (40_075_016 * Math.max(0.05, cosLat)) / (512 * 2 ** zoom);
   }
 
-  /**
-   * Calm glides (set for how calm they look at one zoom), once zoomed in a level or more past
-   * where they were set, or for `onlyId`, just selected: what is left of each is planned again
-   * from where it is drawn under the usual rules for watched aircraft - extra speed along its
-   * track at most half its own, sideways drift at most ~0.35 of it (crabbing under ~20
-   * degrees), over up to 6 minutes - and only where that cannot be done does the rest become a
-   * dissolve (as catchUp's cross-fade), so nothing is seen racing or sliding.
-   */
   private replanCalmGlides(onlyId?: string) {
     const now = (Date.now() - EPOCH_MS) / 1000;
     const zoom = this.camera?.zoom ?? 0;
@@ -2572,12 +1980,8 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const aLeft = alongLeft(c, now, speed, t0, low);
       const crossRad = Math.hypot(crossLeft[0], crossLeft[1]);
       const alongD = aLeft < 0 ? Math.max(30, (3 * -aLeft) / speed) : aLeft > 0 ? Math.max(CATCH_UP_S, (3 * aLeft) / speed) : 0;
-      // A sideways part must be done while it still moves.
       const fullLeft = (low > 0 ? lowFull(low) : MAX_TRAVEL_S) - Math.max(0, now - t0);
       const moving = Math.max(0, fullLeft) + 0.5 * (low > 0 ? lowEase(low) : TRAVEL_EASE_S);
-      // Watched closely now: sideways at most ~0.35 of its speed (4.3 x the distance over its
-      // speed), done while it still moves; where that does not fit it dissolves, rather than
-      // being hurried towards the 35-degree limit.
       const crabCap = Math.min(CALM_CRAB_S, Math.max(STRAIGHT_GLIDE_S, moving));
       const crossD = Math.max(30, (4.3 * crossRad) / speed);
       const fits =
@@ -2604,8 +2008,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         this.fadeUntil = Math.max(this.fadeUntil, now + dur);
       }
       track.c = o.catchUp;
-      // Its instance data rewritten in place (keeping its index), and its group's cached data
-      // dropped so a re-applied group cannot bring the old glide back.
       const tmp = new Float32Array(INSTANCE_FLOATS);
       writeInstance(tmp, 0, o, 0, this.sun);
       tmp[26] = buf[slot.o + 26];
@@ -2634,12 +2036,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return at ? { kind: at.kind, slot: at.o / INSTANCE_FLOATS } : null;
   }
 
-  /** Lays out one model kind afresh: each group's run of slots with spare room, all uploaded. */
-  /**
-   * Moves one feed's instances of `kind` to a new, bigger region at the end of the buffer:
-   * the rest stay where they are (copied over), its old region is emptied (dead space until
-   * the next full layout). The whole buffer is uploaded once, as after a layout.
-   */
   private growRegion(kind: AltitudeMesh, gi: number, d: Float32Array | undefined, base: number) {
     const old = this.byMesh.get(kind)!;
     const oldTotal = old.length / INSTANCE_FLOATS;
@@ -2708,11 +2104,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.resized.add(kind);
   }
 
-  /**
-   * Writes one group's instances into its slots: each object into the slot it had (by id),
-   * new ones into free slots, slots of objects gone emptied; only differing slots are marked
-   * for upload. The object index (float 26) is CPU-side only and never causes an upload.
-   */
   private fillRegion(
     kind: AltitudeMesh,
     r: { at: number; cap: number; base: number; slotOf: Map<string, number>; free: number[] },
@@ -2729,7 +2120,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     for (let j = 0; j < n; j++) {
       const li = d![j * INSTANCE_FLOATS + 26];
       const obj = group[li];
-      // By id; objects without one, or a repeated id, by their place in the group.
       let key = obj?.props?.id != null ? trackId(obj) : `#${li}`;
       if (seen.has(key)) key += `#${li}`;
       seen.add(key);
@@ -2737,7 +2127,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const s = r.slotOf.get(key);
       if (s != null) next.set(key, s);
     }
-    // Slots of objects no longer here are reused first, then the region's spare ones.
     const freed: number[] = [];
     for (const [key, s] of r.slotOf) if (!seen.has(key)) freed.push(s);
     for (let j = 0; j < n; j++) {
@@ -2761,8 +2150,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       }
       buf[o + 26] = d![src + 26] + base;
     }
-    // Where each object's instance now sits (by id), so the next report can start from
-    // where it is actually drawn; kept up to date for the groups rewritten.
     for (const [key, s] of r.slotOf) if (!seen.has(key) && this.slots.get(key)?.o === s * INSTANCE_FLOATS) this.slots.delete(key);
     for (const [key, s] of next) if (!key.includes('#')) this.slots.set(key, { kind, o: s * INSTANCE_FLOATS });
     for (const s of freed) {
@@ -2777,7 +2164,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private findSelected(): number {
     const sel = this.selected;
     if (!sel) return -1;
-    // By its slot first (no walk over every object), checking the type matches.
     for (const prefix of ['a', 's']) {
       const at = this.slots.get(`${prefix}:${sel.id}`);
       const buf = at && this.byMesh.get(at.kind);
@@ -2786,13 +2172,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       if (o && o.leavingUntil == null && String(o.props.id ?? '') === sel.id && String(o.props.type ?? '') === sel.type)
         return idx;
     }
-    // A copy fading out after leaving its feed is not the selected aircraft.
     return this.objects.findIndex(
       (o) => o.leavingUntil == null && String(o.props.id ?? '') === sel.id && String(o.props.type ?? '') === sel.type,
     );
   }
 
-  /** Instance data is rebuilt only when the objects or the Sun change, never per frame. */
   private rebuild() {
     const parts = this.groups.map((g) => this.groupData(g));
     const bases: number[] = [];
@@ -2808,9 +2192,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         const r = this.regions.get(`${gi}:${kind}`);
         return n === 0 || (r != null && n <= r.cap);
       });
-      // A feed that outgrew its slots gets a bigger region at the end of the buffer, rather
-      // than every feed of that kind being laid out again (~9 ms for the airline feed); the
-      // space it leaves is reclaimed by the next full layout, once it is half the buffer.
       const grow = (d: Float32Array | undefined, gi: number) => {
         const n = (d?.length ?? 0) / INSTANCE_FLOATS;
         const r = this.regions.get(`${gi}:${kind}`);
@@ -2838,7 +2219,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           if (!r || (canGrow && growing.includes(gi))) return;
           if (this.changedGroups.has(gi)) this.fillRegion(kind, r, d, this.groups[gi], bases[gi]);
           else if (r.base !== bases[gi]) {
-            // An earlier group changed size: only the (CPU-side) object indexes move.
             const buf = this.byMesh.get(kind)!;
             for (const slot of r.slotOf.values()) buf[slot * INSTANCE_FLOATS + 26] += bases[gi] - r.base;
             r.base = bases[gi];
@@ -2846,7 +2226,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         });
       }
     }
-    // Fastest mover (radii/s) sets the redraw rate: satellites cover far more ground.
     this.maxSpeed = 0;
     for (const g of this.groups) {
       let m = this.groupSpeed.get(g);
@@ -2865,14 +2244,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.map?.triggerRepaint();
   }
 
-  /**
-   * Where the selected object is drawn on screen (CSS pixels) and its radius, from the
-   * last frame; null when nothing is selected or it is out of view.
-   */
-  /**
-   * The selection is of a kind this layer draws (a type among its objects) but it is not in
-   * the feed now: its model is gone, so whatever marks it on the map should go too.
-   */
   selectionLost(): boolean {
     const sel = this.selected;
     if (!sel || this.selIdx >= 0) return false;
@@ -2880,17 +2251,12 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   }
 
   selectedScreenPoint(): { x: number; y: number; r: number } | null {
-    // Not drawn (left the feed): placed[] then holds every object, not the selected one.
     if (!this.selShown) return null;
     this.updatePlaced();
     const p = this.placed[0];
     return p ? { x: p.x, y: p.y, r: p.r } : null;
   }
 
-  /**
-   * Ground point [lng, lat] under the selected object as drawn now (dead-reckoned and with
-   * any catch-up glide), so rings and routes can sit under the model; null if none.
-   */
   selectedLngLat(): [number, number] | null {
     if (!this.selected || this.selIdx < 0) return null;
     const o = this.objects[this.selIdx];
@@ -2906,15 +2272,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return [Math.atan2(x, z) / DEG, Math.asin(Math.max(-1, Math.min(1, y))) / DEG];
   }
 
-  /**
-   * The object drawn under a screen point (CSS pixels), nearest the pointer, or null.
-   * Screen positions are worked out on demand from the last frame's camera, so drawing
-   * itself does no per-object work on the CPU.
-   */
-  /**
-   * The object under (x, y): within its click radius plus `slop`, or with `drawnOnly` only
-   * on the model as drawn (so a ground marker right under the pointer can win).
-   */
   pick(x: number, y: number, slop = 4, drawnOnly = false): AltitudePick | null {
     this.updatePlaced();
     let best: Placed | null = null;
@@ -2929,14 +2286,8 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return best ? { props: best.obj.props, x: best.x, y: best.y } : null;
   }
 
-  /**
-   * Where every object of one type is on screen in the last frame (CSS pixels), leaving out
-   * those behind the planet or off screen, for markers drawn over the map. Only that type is
-   * worked out, so it is cheap enough for every frame.
-   */
   screenPointsOf(type: string): {
     points: { props: Record<string, unknown>; x: number; y: number; r: number }[];
-    /** One object is selected and drawn alone. */
     othersHidden: boolean;
   } {
     const points: { props: Record<string, unknown>; x: number; y: number; r: number }[] = [];
@@ -2955,11 +2306,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     return { points, othersHidden: !!this.selShown };
   }
 
-  /**
-   * Where one aircraft's model is on screen in the last frame (CSS pixels), by its feature id:
-   * moved on from its report exactly as drawn, so a name placed here stays with the model.
-   * Null when it is not drawn, is behind the planet or is off screen. A lookup, not a search.
-   */
   aircraftScreenPoint(id: string): { x: number; y: number; r: number } | null {
     const at = this.slots.get(`a:${id}`);
     const buf = at && this.byMesh.get(at.kind);
@@ -2969,13 +2315,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     if (!obj || obj.leavingUntil != null || String(obj.props.id ?? '') !== id) return null;
     const p = this.instanceScreenPoint(at!.kind, buf, at!.o);
     if (!p) return null;
-    // Half its drawn length; close up it is drawn at its real size.
     const { zoom, lat } = this.camera!;
     const px = Math.max(modelPixels(at!.kind, zoom) * buf[at!.o + 24], realAircraftPx(at!.kind, zoom, lat));
     return { x: p.x, y: p.y, r: px / 2 };
   }
 
-  /** One instance on screen in the last frame; null behind the planet or off screen. */
   private instanceScreenPoint(
     kind: AltitudeMesh,
     buf: Float32Array,
@@ -3003,12 +2347,10 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const x = ((at(0) / w + 1) / 2) * W;
     const y = ((1 - at(1) / w) / 2) * H;
     if (x < -40 || y < -40 || x > W + 40 || y > H + 40) return null;
-    // Its size as the shader draws it (satellites).
     const px = modelPixels(kind, zoom) * buf[o + 24] * Math.min(1.2, Math.max(0.7, Math.sqrt(wRef / w)));
     return { x, y, r: Math.max(px, 9) * 0.88 };
   }
 
-  /** CPU mirror of the vertex shader's placement, for hit-testing. */
   private updatePlaced() {
     const cam = this.camera;
     if (!cam || cam.gen === this.placedGen) return;
@@ -3029,7 +2371,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         out[r] = t > 0.999 ? g : t < 0.001 ? f : f + (g - f) * t;
       }
     };
-    // Screen length of one model axis at the placed point.
     const axisLen = (gx: number, gy: number, gz: number, fx: number, fy: number, fz: number) => {
       cl(gx, gy, gz, fx, fy, fz, 0, a);
       const lx = ((a[0] * c[3] - c[0] * a[3]) / (c[3] * c[3])) * W * 0.5;
@@ -3043,14 +2384,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const realPx = realAircraftPx(kind, zoom, lat);
       for (let o = 0; o < buf.length; o += INSTANCE_FLOATS) {
         const idx = buf[o + 26];
-        if (idx < 0) continue; // an empty slot
-        // Gone from its feed (fading out, then invisible until the slot is reused): not there
-        // to be clicked or hovered.
+        if (idx < 0) continue;
         if (this.objects[idx]?.leavingUntil != null) continue;
         const isSel = selMode && idx === selIdx;
         if (selMode && !isSel) continue;
         const aircraft = buf[o + 25] > 0.5;
-        // Same motion as the shader.
         moveInstance(buf, o, now, P, M2);
         const [ux, uy, uz] = P;
         const [mx, my] = M2;
@@ -3059,13 +2397,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         P[1] = uy * k;
         P[2] = uz * k;
         if (eye && hiddenByPlanet(eye, P)) continue;
-        // Flat (from zoom ~12): at the drawn height too, as the shader (i_merc.w + dh * i_merc.z).
         cl(P[0], P[1], P[2], mx, my, flatZ(buf, o, k), 1, c);
         if (c[3] <= 1e-9) continue;
         const sx = ((c[0] / c[3] + 1) / 2) * W;
         const sy = ((1 - c[1] / c[3]) / 2) * H;
         if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
-        // Longest model axis on screen sets the size, as in the shader (close enough to pick).
         const mu = buf[o + 14];
         const ppu = Math.max(
           axisLen(buf[o + 4], buf[o + 5], buf[o + 6], mu, 0, 0),
@@ -3078,11 +2414,10 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
           ? 1 + (Math.min(1.15, Math.max(0.75, sat)) - 1) * airDepth
           : Math.min(1.2, Math.max(0.7, sat));
         let px = base * buf[o + 24] * depth * (isSel ? 1.5 : 1);
-        if (aircraft && !isSel && buf[o + 19] < 0.6) px *= parkedScale; // as the shader
+        if (aircraft && !isSel && buf[o + 19] < 0.6) px *= parkedScale;
         if (aircraft) px = Math.max(px, realPx * depth);
         if (!aircraft) px = Math.max(px, isSel ? SEL_SAT_PX : 9);
         else if (isSel) px = Math.max(px, 20);
-        // Small, slowly drifting satellites get a 9 px minimum target, like aircraft.
         placed.push({ obj: this.objects[idx], x: sx, y: sy, r: Math.max(px / 2, 9), dr: px / 2, w: c[3] });
       }
     }
@@ -3091,7 +2426,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
 
   onAdd(map: MaplibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext) {
     this.map = map;
-    if (!('createVertexArray' in gl)) return; // WebGL1: nothing drawn
+    if (!('createVertexArray' in gl)) return;
     const g = gl as WebGL2RenderingContext;
     this.gl = g;
     this.modelProg = compile(g, MODEL_VS, MODEL_FS);
@@ -3134,7 +2469,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       const data = buildMesh(kind);
       const inst = g.createBuffer()!;
       const { vao, vbo } = modelVao(data, inst);
-      // The silhouette grows to the full model's footprint by the switch, so it does not jump.
       const lodData = isAircraftMesh(kind) ? buildLodMesh(kind) : null;
       const lod =
         lodData && isAircraftMesh(kind)
@@ -3214,11 +2548,8 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         if (!range && !this.resized.has(kind)) continue;
         g.bindBuffer(g.ARRAY_BUFFER, mesh.inst);
         if (this.resized.has(kind) || !data) {
-          // Allocate the whole store (spare room included), then fill what is in use.
           g.bufferData(g.ARRAY_BUFFER, this.backing.get(kind) ?? new Float32Array(0), g.DYNAMIC_DRAW);
         } else {
-          // Only the instances that changed, nearby runs merged (fewer, larger uploads).
-          // Two rebuilds before one frame can leave a range past a shrunk list: clamp it.
           const runs = (range ?? [[0, data.length]]).slice().sort((a, b) => a[0] - b[0]);
           let cur: [number, number] | null = null;
           const flush = () => {
@@ -3252,15 +2583,11 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const W = canvas.clientWidth;
     const H = canvas.clientHeight;
     const zoom = map.getZoom();
-    // The main matrix is the globe camera even while MapLibre blends to its flat camera
-    // (zoom ~11-12), so the far side must stay hidden through that blend too.
     let eye: Vec3 | null = null;
-    // Fully flat (t = 0) the main matrix is the flat camera: no far side to hide.
     if (t >= 0.001) {
       const inv = invert4(M);
       if (inv && Math.abs(inv[11]) > 1e-12) eye = [inv[8] / inv[11], inv[9] / inv[11], inv[10] / inv[11]];
     }
-    // Depth reference: clip w of the map centre on the ground.
     const ctr = map.getCenter();
     const cu = spherePoint(ctr.lng, ctr.lat);
     const cphi = Math.max(-85, Math.min(85, ctr.lat)) * DEG;
@@ -3294,8 +2621,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const selSlot = this.selSlot;
     const setSel = (u: typeof this.modelU, kind: AltitudeMesh) =>
       g.uniform1f(u.u_sel_index ?? null, selSlot?.kind === kind ? selSlot.slot : -1);
-    // Zoomed in, most aircraft are off screen: hand the GPU only those that are on it, so the
-    // detailed models cost no more than the few that show.
     const culled = zoom >= LOD_ZOOM;
     if (culled) {
       const metresPerPx = (40_075_016 * Math.max(0.05, Math.cos(lat * DEG))) / (512 * 2 ** zoom);
@@ -3316,14 +2641,12 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       }
       g.bindBuffer(g.ARRAY_BUFFER, null);
     }
-    /** Draws one kind's models: all of them, or only those on screen when zoomed in. */
     const drawModels = (kind: AltitudeMesh, mesh: MeshGpu) => {
       const lod = isAircraftMesh(kind) && zoom < LOD_ZOOM && mesh.lod ? mesh.lod : null;
       const near = culled ? mesh.near : undefined;
       if (near && !near.count) return;
       if (near) g.uniform1f(this.modelU.u_sel_index ?? null, near.sel);
       else setSel(this.modelU, kind);
-      // Zoomed out, aircraft use the low-detail silhouette, sized to meet the model at the switch.
       const lodScale = lod ? 1 + (lod.scale - 1) * smoothstep(LOD_ZOOM - 1, LOD_ZOOM, zoom) : 1;
       g.uniform1f(this.modelU.u_base_px ?? null, modelPixels(kind, zoom) * lodScale);
       g.uniform1f(this.modelU.u_real_px ?? null, realAircraftPx(kind, zoom, lat));
@@ -3333,7 +2656,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       g.drawArraysInstanced(g.TRIANGLES, 0, model.count, near ? near.count : mesh.instances);
     };
 
-    // Own depth: cleared here (this layer is drawn last), so models hide each other properly.
     g.enable(g.DEPTH_TEST);
     g.depthFunc(g.LEQUAL);
     g.depthMask(true);
@@ -3346,7 +2668,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
 
     g.useProgram(this.lineProg);
     setCommon(this.lineU);
-    // Height lines only mean something with the camera tilted; fade them in with pitch.
     const pitch = map.getPitch();
     const tethers = zoom >= 4 ? Math.min(1, Math.max(0, (pitch - 15) / 20)) : 0;
     g.uniform1f(this.lineU.u_tethers ?? null, tethers);
@@ -3363,16 +2684,10 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     setCommon(this.modelU);
     g.uniform3f(this.modelU.u_panel ?? null, PANEL_RGB[0], PANEL_RGB[1], PANEL_RGB[2]);
     g.uniform3f(this.modelU.u_sun ?? null, this.sun[0], this.sun[1], this.sun[2]);
-    // Below zoom 5 aircraft are partly see-through (more so further out); they then skip depth writes (drawn
-    // after the satellites) so overlapping ones blend instead of cutting each other out.
-    // (0.5 at zoom 2.5 and below, so place names stay readable through dense traffic.)
     const aircraftAlpha = Math.min(1, Math.max(0.68, 0.68 + (zoom - 2.5) * 0.16));
     g.uniform1f(this.modelU.u_aircraft_alpha ?? null, aircraftAlpha);
-    // Zoomed in, satellites (hundreds of km up) let the labels below show through a little.
     g.uniform1f(this.modelU.u_sat_alpha ?? null, 1 - 0.3 * smoothstep(6, 9, zoom));
-    g.uniform1f(this.modelU.u_parked_scale ?? null, 0.55 + 0.45 * smoothstep(9.5, 12.5, zoom)); // also in updatePlaced
-    // From zoom 4 (the globe no longer fits) to 11 (models still under ~60 px): a 0.3 NDC
-    // margin, over 190 px on this page, clears any model drawn there.
+    g.uniform1f(this.modelU.u_parked_scale ?? null, 0.55 + 0.45 * smoothstep(9.5, 12.5, zoom));
     g.uniform1f(this.modelU.u_cull ?? null, zoom >= 4 && zoom < 11 ? 0.3 : 0);
     g.uniform1f(this.modelU.u_air_depth ?? null, airDepth);
     for (const kind of MESH_ORDER) {
@@ -3381,7 +2696,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       g.depthMask(!isAircraftMesh(kind) || aircraftAlpha >= 1);
       drawModels(kind, mesh);
     }
-    // While objects cross-fade, their fading-out copies where they were drawn before.
     if ((Date.now() - EPOCH_MS) / 1000 < this.fadeUntil + 0.1) {
       g.uniform1f(this.modelU.u_ghost ?? null, 1);
       g.depthMask(false);
@@ -3391,7 +2705,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         drawModels(kind, mesh);
       }
       g.uniform1f(this.modelU.u_ghost ?? null, 0);
-      // Keep drawing until the cross-fade is done.
       this.map?.triggerRepaint();
     }
     g.depthMask(true);
@@ -3400,14 +2713,8 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     this.scheduleMotionFrame();
   }
 
-  /**
-   * Aircraft and satellites move on the GPU, so the map must redraw for them to move.
-   * Redraw just often enough for the fastest to move a pixel or two.
-   */
   private scheduleMotionFrame() {
     if (!this.hasMovers || this.motionTimer != null) return;
-    // The on-screen check walks every mover: while the view keeps changing, reuse it for 200 ms;
-    // with the view and objects unchanged (an idle map), for 5 s.
     const t = performance.now();
     const v = this.visCheck;
     const M = this.camera?.M;
@@ -3417,8 +2724,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     }
     const speed = this.visCheck.speed;
     if (speed <= 0) return;
-    // About 1.5 px of motion for the fastest mover on screen per redraw; 1 px from zoom 6, where
-    // models (not dots) move and few are on screen, so a redraw is cheap and steps would show.
     const stepPx = (this.camera?.zoom ?? 0) >= 6 ? 1 : 1.5;
     const ms = Math.min(2000, Math.max(50, (stepPx / speed) * 1000));
     this.motionTimer = setTimeout(() => {
@@ -3427,11 +2732,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     }, ms);
   }
 
-  /**
-   * Fastest on-screen motion (CSS px/s) of the movers in view: each is moved as the shader
-   * moves it, projected with the last frame's camera, and its velocity carried through the
-   * projection, so tilted views and near or far objects are judged by their real screen speed.
-   */
   private visibleMaxSpeed(): number {
     const cam = this.camera;
     if (!cam) return 0;
@@ -3440,22 +2740,17 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const merc: [number, number] = [0, 0];
     const blend = (g: number, f: number) => (t > 0.999 ? g : t < 0.001 ? f : f + (g - f) * t);
     let best = 0;
-    // Reused for every mover: this runs over thousands of them each time the timer is set.
     const V: Vec3 = [0, 0, 0];
     const c = [0, 0, 0];
     const dc = [0, 0, 0];
     const rows = [0, 1, 3];
     for (const buf of this.byMesh.values()) {
       for (let o = 0; o < buf.length; o += INSTANCE_FLOATS) {
-        // Its speed now: aircraft past their dead-reckoning window have slowed or stopped.
         let sp = buf[o + 32] * travelRate(buf[o + 33], now, buf[o + 25] > 0.5 ? buf[o + 20] : 0);
         if (sp <= 1e-12) continue;
-        // With something selected, only it is drawn.
         if (this.selShown && buf[o + 26] !== this.selIdx) continue;
         const obj = this.objects[buf[o + 26]];
-        if (obj?.leavingUntil != null) continue; // gone from its feed
-        // A correction gliding in adds its own speed (up to ~2x on screen): paced from its
-        // base speed alone, its steps grew to ~2 px. (Counted along its heading: a bound.)
+        if (obj?.leavingUntil != null) continue;
         const cu = obj?.catchUp;
         if (cu && !(cu[4] === 0 && (cu[5] ?? 0) < 0) && obj.baseTimeMs != null && obj.speedRadS) {
           const t0 = (obj.baseTimeMs - EPOCH_MS) / 1000;
@@ -3472,7 +2767,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         P[1] *= k;
         P[2] *= k;
         if (eye && hiddenByPlanet(eye, P)) continue;
-        // Velocity along the heading: on the sphere (radii/s) and in mercator units.
         const ce = buf[o + 7];
         const se = buf[o + 11];
         const v = sp * k;
@@ -3491,7 +2785,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         }
         const cw = c[2];
         if (cw <= 1e-9) continue;
-        // On screen, with a margin of 40 px for the model's size.
         if (Math.abs(c[0] / cw) > 1 + 80 / W || Math.abs(c[1] / cw) > 1 + 80 / H) continue;
         const px = ((dc[0] * cw - c[0] * dc[2]) / (cw * cw)) * (W / 2);
         const py = ((dc[1] * cw - c[1] * dc[2]) / (cw * cw)) * (H / 2);

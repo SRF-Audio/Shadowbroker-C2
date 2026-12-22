@@ -2,24 +2,19 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-map-gl/maplibre';
 
-/** Where an aircraft's 3D model is on screen right now (CSS pixels), or null if not drawn. */
 export type ModelPoint = (id: string) => { x: number; y: number; r: number } | null;
 
 export type ModelLabel = {
   key: string;
-  /** Feature ids the model may be drawn under, tried in order. */
   ids: string[];
   node: React.ReactNode;
 };
 
-/** Labels closer than this would print over each other: the first in the list keeps its place. */
 const CLASH_X = 96;
 const CLASH_Y = 18;
-/** At least this far below the middle of the model, and this far below its edge. */
 const MIN_DROP = 10;
 const EDGE_GAP = 2;
 
-/** Screen spot of each label (top centre), or null for those with no model or no room. */
 export function placeModelLabels(
   labels: readonly Pick<ModelLabel, 'ids'>[],
   pointOf: ModelPoint,
@@ -36,12 +31,6 @@ export function placeModelLabels(
   });
 }
 
-/**
- * Names of aircraft drawn as 3D models on the globe. The 3D layer moves each model on from
- * the time its position was taken and draws it at its height, so a map marker put at the
- * reported position falls behind it (by miles when the feed is minutes old). These are put
- * under the model itself, each time the map draws.
- */
 export function ModelLabels({ labels, pointOf }: { labels: ModelLabel[]; pointOf: ModelPoint }) {
   const { current: mapRef } = useMap();
   const map = mapRef?.getMap?.();
@@ -53,7 +42,6 @@ export function ModelLabels({ labels, pointOf }: { labels: ModelLabel[]; pointOf
     placeModelLabels(list, at).forEach((p, i) => {
       const el = nodes.current.get(list[i].key);
       if (!el) return;
-      // Not drawn at all rather than invisible, so it takes no room in the label tidy-up.
       el.style.display = p ? '' : 'none';
       if (p) el.style.transform = `translate(${p.x}px, ${p.y}px) translateX(-50%)`;
     });

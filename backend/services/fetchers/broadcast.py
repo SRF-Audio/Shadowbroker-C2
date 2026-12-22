@@ -37,21 +37,15 @@ RADIO_BROWSER_COUNTRIES_URL = "https://all.api.radio-browser.info/json/countries
 LIVE_TV_REFRESH_S = 12 * 3600
 RADIO_REFRESH_S = 6 * 3600
 RADIO_STATION_LIMIT = 2000
-# The station picker asks for one country at a time, independent of the map layer.
 RADIO_COUNTRY_LIMIT = 300
 RADIO_COUNTRY_CACHE_S = 6 * 3600
 RADIO_COUNTRY_LIST_CACHE_S = 24 * 3600
 MAX_STREAMS_PER_CHANNEL = 3
-# After a failed download, how long before asking again. Many installs run this: without a
-# pause, an outage upstream would have every one of them asking on every refresh cycle.
 RETRY_AFTER_FAIL_S = 3600
-# ...and when someone is waiting with the player open.
 RETRY_AFTER_FAIL_USER_S = 60
 
 _COUNTRY_CENTERS_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "country_centers.json"
-# iptv-org uses a few codes that are not ISO 3166-1 alpha-2.
 _COUNTRY_ALIASES = {"UK": "GB"}
-# Dynamic-DNS and throwaway hosts are mostly unofficial re-broadcasts.
 _DENY_HOST_SUFFIXES = (
     "duckdns.org",
     "ddns.net",
@@ -60,7 +54,6 @@ _DENY_HOST_SUFFIXES = (
     "hopto.org",
     "zapto.org",
     "protokolldns.xyz",
-    # Redirector that hands out Pluto TV sessions minted for other people's IPs.
     "jmp2.uk",
 )
 _QUALITY_RANK = {"2160p": 6, "1440p": 5, "1080p": 4, "720p": 3, "576p": 2, "480p": 1}
@@ -110,7 +103,7 @@ def _is_acceptable_stream_url(url: str) -> bool:
         return False
     try:
         ipaddress.ip_address(host)
-        return False  # bare IP addresses are almost always unofficial relays
+        return False
     except ValueError:
         pass
     return not any(host == s or host.endswith("." + s) for s in _DENY_HOST_SUFFIXES)
@@ -149,7 +142,7 @@ def build_live_tv_countries(channels: list[dict], streams: list[dict]) -> list[d
         if cid not in news_channels:
             continue
         if st.get("user_agent") or st.get("referrer"):
-            continue  # needs spoofed headers a browser player can't send
+            continue
         url = str(st.get("url") or "").strip()
         if not _is_acceptable_stream_url(url):
             continue
@@ -190,8 +183,6 @@ def build_live_tv_countries(channels: list[dict], streams: list[dict]) -> list[d
                 "network": ch.get("network") or None,
                 "website": ch.get("website") or None,
                 "streams": stream_list[:MAX_STREAMS_PER_CHANNEL],
-                # Big broadcasters are carried by many relays; the count is a
-                # usable stand-in for popularity, which iptv-org doesn't publish.
                 "_rank": len(stream_list),
             }
         )
@@ -328,9 +319,6 @@ def fetch_radio_stations(force: bool = False) -> None:
     logger.info("Radio: %s stations with coordinates", len(stations))
 
 
-# ─── On-demand lookups for the player windows' pickers ────────────────────────
-# These work whether or not the map layers are switched on: someone who just
-# wants to watch or listen should not have to turn on map dots first.
 
 _radio_cache_lock = threading.Lock()
 _radio_country_cache: dict[str, tuple[float, list[dict]]] = {}

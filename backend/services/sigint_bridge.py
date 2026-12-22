@@ -748,8 +748,9 @@ class MeshtasticBridge:
             for value in (data.get("type"), decoded.get("portnum"), data.get("portnum"))
         } - {""}
         is_text_kind = "text" in kinds
+        packet_kind = "text"
         if not is_text_kind and kinds & self._NON_TEXT_JSON_TYPES:
-            return None
+            packet_kind = sorted(kinds & self._NON_TEXT_JSON_TYPES)[0]
 
         text = self._first_text_value(
             data.get("text"),
@@ -771,6 +772,12 @@ class MeshtasticBridge:
                 decoded.get("payload") if isinstance(decoded.get("payload"), str) else "",
             )
             text = raw_payload if is_text_kind or not raw_payload else self._normalize_text_payload(raw_payload)
+            if raw_payload and not text:
+                packet_kind = "binary"
+        if packet_kind == "binary":
+            text = "[non-text packet]"
+        elif packet_kind != "text":
+            text = f"[{packet_kind} packet]"
         if not text:
             return None
 
@@ -823,6 +830,7 @@ class MeshtasticBridge:
             "from": sender or topic.split("/")[-1],
             "to": recipient,
             "text": text[:500],
+            "kind": packet_kind,
             "region": topic_meta["region"],
             "root": topic_meta["root"],
             "channel": topic_meta["channel"],

@@ -85,7 +85,7 @@ describe('applyTelegramAlertAvoidance', () => {
     const placed = applyTelegramAlertAvoidance(geo, [{ coords: [31.046, 34.851] }]);
     const israel = placed?.features.find((f) => f.properties?.id === telegramClusterKey(31.046, 34.851));
     const kyiv = placed?.features.find((f) => f.properties?.id === telegramClusterKey(50.45, 30.52));
-    const [ilLng, ilLat] = israel!.geometry!.coordinates as [number, number];
+    const [, ilLat] = israel!.geometry!.coordinates as [number, number];
     const [uaLng, uaLat] = kyiv!.geometry!.coordinates as [number, number];
     expect(ilLat).toBeGreaterThan(31.046);
     expect(uaLat).toBeCloseTo(50.45, 2);

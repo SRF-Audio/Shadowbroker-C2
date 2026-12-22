@@ -37,7 +37,7 @@ const pick = async (button: RegExp, option: RegExp) => {
 describe('live TV window', () => {
   beforeEach(async () => {
     localStorage.clear();
-    Element.prototype.scrollIntoView = () => {}; // jsdom has none
+    Element.prototype.scrollIntoView = () => {};
     media.url = null;
     render(<MediaWindows />);
     await act(async () => openLiveTvWindow({ countryCode: 'US', channelId: 'us-one' }));
@@ -51,7 +51,6 @@ describe('live TV window', () => {
     expect(media.url).toBe('https://tv.example/us-one.m3u8');
     await pick(/country/i, /Germany/);
     expect(media.url).toBe('https://tv.example/de-dead.m3u8');
-    // ...and passes over a channel that does not play.
     await act(async () => media.fail());
     expect(media.url).toBe('https://tv.example/de-live.m3u8');
   });

@@ -33,7 +33,6 @@ ASN = {
     "8.8.8.8": {"autonomous_system_number": 15169, "autonomous_system_organization": "Google LLC"},
     "1.1.1.1": {"autonomous_system_number": 13335, "autonomous_system_organization": "Cloudflare, Inc."},
 }
-# IP2Location LITE DB11 MMDB uses the same layout and adds location.time_zone.
 LITE_CITY = {
     "8.8.8.8": {
         "city": {"names": {"en": "Mountain View"}},
@@ -386,7 +385,6 @@ def test_entity_graph_uses_the_offline_database_and_skips_the_cache_while_downlo
     assert "ip:8.8.8.8" in saved
 
 
-# ── Opt-in IP2Location LITE ────────────────────────────────────────────────
 
 TOKEN = "unit-test-download-token"
 SIGNED = "https://ip2location.example-bucket.r2.cloudflarestorage.com/lite.zip?sig=abc"
@@ -457,7 +455,6 @@ def test_ip2location_reads_its_own_files_with_time_zone_and_credit(lite):
     assert hit["attribution_url"] == "https://www.ip2location.com"
     assert g.status()["provider"] == "ip2location"
     assert lite.server["requests"] == []
-    # The DB-IP files are left alone for when the operator switches back.
     assert (lite.folder / "dbip-city-lite-2026-11.mmdb").exists()
 
 
@@ -593,7 +590,6 @@ def test_subnet_sweep_returns_the_ip2location_credit_link(lite, monkeypatch):
 
 
 def test_ip2location_file_built_before_the_release_day_is_not_downloaded_again_daily(lite):
-    # The zip entry is dated 30 November, just before the 1 December release.
     lite.server["released"] = (2026, 11, 30)
     assert g.update_databases(DEC) == {"ok": True, "city": "2026-12-01", "asn": "2026-12-01"}
     assert sorted(p.name for p in lite.folder.iterdir()) == [
@@ -601,11 +597,10 @@ def test_ip2location_file_built_before_the_release_day_is_not_downloaded_again_d
         "ip2location-lite-db11-2026-12-01.mmdb",
     ]
     requests_after_first = len(lite.server["requests"])
-    assert requests_after_first == 4  # token link and signed link, for each of the two files
+    assert requests_after_first == 4
     for day in (3, 7, 14):
         assert g.update_databases(datetime(2026, 12, day, tzinfo=timezone.utc), only_existing=True)["city"] == "2026-12-01"
     assert len(lite.server["requests"]) == requests_after_first
-    # The next release window downloads once more, then stops again.
     lite.server["released"] = (2026, 12, 14)
     result = g.update_databases(datetime(2026, 12, 16, tzinfo=timezone.utc))
     assert result == {"ok": True, "city": "2026-12-15", "asn": "2026-12-15"}

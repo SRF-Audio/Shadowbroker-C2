@@ -64,14 +64,14 @@ def test_places_published_satellites_and_carries_their_orbits(monkeypatch):
     monkeypatch.setattr(tinygs_fetcher.requests, "get", fake_get)
     sats = tinygs_fetcher.fetch_tinygs_satellites()
 
-    assert asked == [tinygs_fetcher.ORBITS_URL_DEFAULT]  # nothing else: no CelesTrak, no TinyGS
+    assert asked == [tinygs_fetcher.ORBITS_URL_DEFAULT]
     assert len(sats) == 1
     s = sats[0]
     assert s["name"] == "TESTSAT-1" and s["norad_id"] == "90001"
     assert s["tle1"] == l1 and s["tle2"] == l2
     assert -90 <= s["lat"] <= 90 and -180 <= s["lng"] <= 180
     assert 450 < s["alt_km"] < 650
-    assert 13000 < s["speed_knots"] < 15500  # ~7 km/s ground speed
+    assert 13000 < s["speed_knots"] < 15500
     assert s["pos_ts"] > 0
 
 
@@ -96,7 +96,6 @@ def test_uses_the_saved_copy_when_the_site_is_unreachable(monkeypatch):
     assert tinygs_fetcher.fetch_tinygs_satellites()
     assert tinygs_fetcher._CACHE_PATH.exists()
 
-    # A fresh start (new process) with the site down still has the satellites.
     tinygs_fetcher._orbits.update({"sats": None, "next_fetch": 0.0})
     tinygs_fetcher._last_result.clear()
 

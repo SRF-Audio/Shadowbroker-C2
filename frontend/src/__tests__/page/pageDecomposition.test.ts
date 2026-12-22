@@ -160,7 +160,7 @@ describe('page.tsx decomposition — child component integration', () => {
 
   it('MaplibreViewer receives activeLayers and viewBoundsRef props', () => {
     const mapIdx = page.indexOf('<MaplibreViewer');
-    const mapBlock = page.slice(mapIdx, mapIdx + 1500);
+    const mapBlock = page.slice(mapIdx, page.indexOf('\n          />', mapIdx));
     expect(mapBlock).toContain('activeLayers');
     expect(mapBlock).toContain('viewBoundsRef');
   });

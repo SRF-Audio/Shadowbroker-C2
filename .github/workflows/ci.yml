@@ -3,6 +3,13 @@ name: CI - Lint & Test
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/images/**"
+      - LICENSE
+      - viewer/**
+      - openclaw-skills/**
+      - .github/ISSUE_TEMPLATE/**
   pull_request:
     branches: [main]
   workflow_call:
@@ -30,20 +37,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      backend: ${{ steps.paths.outputs.backend }}
+      windows: ${{ steps.paths.outputs.windows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install the pinned YAML reader
+        run: python3 -m pip install --require-hashes --no-deps -r tooling/ci/requirements.txt
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}" --before "$BEFORE"
+
+  secret-scan:
+    name: Secret Scan
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Run secret scan
+        run: bash backend/scripts/scan-secrets.sh --all
+
   frontend:
     name: Frontend Tests & Build
-    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: cc rust wasm_bindgen
+      - name: Build the privacy core wasm
+        run: npm run build:privacy-core-wasm
       - name: Check React runtime versions match
         run: >-
           node -e "const react = require('react/package.json').version;
@@ -64,15 +110,15 @@ jobs:
 
   backend:
     name: Backend Lint & Test
-    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: rainsong-shadowbroker
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run secret scan
-        run: bash backend/scripts/scan-secrets.sh --all
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: ./.github/actions/toolchain
         with:
-          enable-cache: true
+          tools: uv
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -89,13 +135,11 @@ jobs:
           cd backend
           uv export --locked --no-hashes --no-emit-project --no-emit-workspace -o "$RUNNER_TEMP/req.txt" > /dev/null
           sed -E 's/ ;.*$//' "$RUNNER_TEMP/req.txt" | grep -vE '^\s*(#|$)' | sort -u > "$RUNNER_TEMP/req-all.txt"
-          # A package locked at two versions (one per Python range) is a duplicate
-          # requirement to pip-audit, so audit the extra versions in a second pass.
           awk -F'==' '!seen[$1]++' "$RUNNER_TEMP/req-all.txt" > "$RUNNER_TEMP/req-audit.txt"
           awk -F'==' 'seen[$1]++' "$RUNNER_TEMP/req-all.txt" > "$RUNNER_TEMP/req-audit-extra.txt"
-          uvx --python 3.11 --with "filelock>=4.2.1" pip-audit -r "$RUNNER_TEMP/req-audit.txt" --no-deps --disable-pip --progress-spinner off
+          uvx --python 3.11 --with "filelock>=4.2.1" pip-audit --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r "$RUNNER_TEMP/req-audit.txt" --no-deps --disable-pip --progress-spinner off
           if [ -s "$RUNNER_TEMP/req-audit-extra.txt" ]; then
-            uvx --python 3.11 --with "filelock>=4.2.1" pip-audit -r "$RUNNER_TEMP/req-audit-extra.txt" --no-deps --disable-pip --progress-spinner off
+            uvx --python 3.11 --with "filelock>=4.2.1" pip-audit --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r "$RUNNER_TEMP/req-audit-extra.txt" --no-deps --disable-pip --progress-spinner off
           fi
       - run: cd backend && uv run ruff check .
       - run: cd backend && uv run black --check .
@@ -137,10 +181,12 @@ jobs:
 
   desktop-runtime-portability:
     name: Windows Runtime Portability
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
       - name: Verify portable desktop backend staging
