@@ -248,8 +248,8 @@
     "fork_blocked_by": [
       47
     ],
-    "fork_pr": null,
-    "fork_pr_state": "none",
+    "fork_pr": 333,
+    "fork_pr_state": "open",
     "issue": 50,
     "issue_state": "open",
     "priority": 22,
