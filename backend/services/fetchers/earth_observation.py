@@ -23,6 +23,7 @@ from services.network_utils import (
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.nuforc_enrichment import enrich_sighting
 from services.fetchers.retry import with_retry
+from services.fetchers.marker_details import fire_intensity
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def fetch_firms_fires():
                             "lat": lat,
                             "lng": lng,
                             "frp": frp,
+                            "intensity": fire_intensity(frp),
                             "brightness": bright,
                             "confidence": conf,
                             "daynight": daynight,
@@ -169,6 +171,7 @@ def fetch_firms_country_fires():
                         "lat": lat,
                         "lng": lng,
                         "frp": frp,
+                        "intensity": fire_intensity(frp),
                         "brightness": float(row.get("bright_ti4", 0)),
                         "confidence": row.get("confidence", "nominal"),
                         "daynight": row.get("daynight", ""),

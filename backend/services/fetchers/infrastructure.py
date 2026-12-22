@@ -9,6 +9,7 @@ from cachetools import TTLCache
 from services.network_utils import fetch_with_curl, outbound_user_agent
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.retry import with_retry
+from services.fetchers.marker_details import ioda_outage_details, ripe_outage_details, ripe_severity
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def fetch_internet_outages():
                         "level": level,
                         "datasource": datasource,
                         "severity": severity,
+                        **ioda_outage_details(datasource, severity),
                     }
             geocoded = []
             for rcode, r in region_outages.items():
@@ -188,8 +190,7 @@ def fetch_ripe_atlas_probes():
                 continue
 
             disc_count = len(probes)
-            # Severity: scale 10-80 based on disconnected probe count
-            severity = min(80, 10 + disc_count * 2)
+            severity = ripe_severity(disc_count)
 
             ripe_alerts.append({
                 "region_code": f"RIPE-{cc}",
@@ -202,6 +203,7 @@ def fetch_ripe_atlas_probes():
                 "lat": sum(lats) / len(lats),
                 "lng": sum(lngs) / len(lngs),
                 "probe_count": disc_count,
+                **ripe_outage_details(disc_count, severity),
             })
 
         # 6. Merge into internet_outages — keep IODA entries, replace old RIPE entries
