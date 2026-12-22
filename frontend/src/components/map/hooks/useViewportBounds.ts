@@ -17,10 +17,6 @@ export const VIEWPORT_COMMITTED_EVENT = 'shadowbroker:viewport-committed';
 
 type MapBounds = [number, number, number, number];
 
-function sameBounds(a: MapBounds, b: MapBounds): boolean {
-  return a.every((value, index) => value === b[index]);
-}
-
 function boundsChanged(a: ViewBounds | null, b: ViewBounds): boolean {
   if (!a) return true;
   return (
@@ -59,7 +55,8 @@ export function useViewportBounds(
       b.getEast() + lngRange * buf,
       b.getNorth() + latRange * buf,
     ];
-    setMapBounds((prev) => (sameBounds(prev, next) ? prev : next));
+    const tol = Math.max(lngRange, latRange) * 0.002;
+    setMapBounds((prev) => (prev.every((v, i) => Math.abs(v - next[i]) <= tol) ? prev : next));
 
     const normalized = normalizeViewBounds({
       south: b.getSouth(),

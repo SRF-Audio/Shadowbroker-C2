@@ -30,6 +30,7 @@ from services.meshtastic_mqtt_settings import (
     mqtt_psk_hex,
     mqtt_subscription_settings,
 )
+from services.mesh_message_log import create_message_log
 from services.mesh.meshtastic_topics import all_available_roots, build_subscription_topics, known_roots, parse_topic_metadata
 
 logger = logging.getLogger("services.sigint")
@@ -500,7 +501,7 @@ class MeshtasticBridge:
 
     def __init__(self):
         self.signals: deque[dict] = deque(maxlen=_MAX_SIGNALS)
-        self.messages: deque[dict] = deque(maxlen=500)
+        self.messages: deque[dict] = create_message_log()
         self._message_dedupe: dict[str, float] = {}
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -639,12 +640,48 @@ class MeshtasticBridge:
             "mapreport",
             "routing",
             "admin",
-            "store_forward",
-            "range_test",
+            "storeforward",
+            "rangetest",
             "paxcounter",
         }
     )
+    _PORTNUM_KINDS = {
+        1: "text",
+        3: "position",
+        4: "nodeinfo",
+        5: "routing",
+        6: "admin",
+        8: "waypoint",
+        34: "paxcounter",
+        65: "storeforward",
+        66: "rangetest",
+        67: "telemetry",
+        70: "traceroute",
+        71: "neighborinfo",
+        73: "mapreport",
+    }
     _BASE64_BLOB_RE = re.compile(r"^[A-Za-z0-9+/]{24,}={0,2}$")
+
+    @staticmethod
+    def _packet_kind(value) -> str:
+        """Normalize a JSON ``type`` or ``portnum`` to a bare lowercase kind.
+
+        Accepts names such as ``text``, ``POSITION_APP`` and ``store_forward``
+        as well as numeric portnums, so every spelling of one kind compares
+        equal.
+        """
+        if value is None or isinstance(value, bool):
+            return ""
+        if isinstance(value, (int, float)):
+            return MeshtasticBridge._PORTNUM_KINDS.get(int(value), "")
+        raw = str(value).strip().lower()
+        if not raw:
+            return ""
+        if raw.isdigit():
+            return MeshtasticBridge._PORTNUM_KINDS.get(int(raw), "")
+        raw = re.sub(r"_app$", "", raw)
+        kind = raw.replace("_", "")
+        return "text" if kind in {"text", "textmessage"} else kind
 
     @staticmethod
     def _normalize_text_payload(text: str) -> str:
@@ -706,36 +743,41 @@ class MeshtasticBridge:
         decoded_payload_obj = decoded.get("payload") if decoded else None
         decoded_payload = decoded_payload_obj if isinstance(decoded_payload_obj, dict) else {}
 
+        kinds = {
+            self._packet_kind(value)
+            for value in (data.get("type"), decoded.get("portnum"), data.get("portnum"))
+        } - {""}
+        is_text_kind = "text" in kinds
+        packet_kind = "text"
+        if not is_text_kind and kinds & self._NON_TEXT_JSON_TYPES:
+            packet_kind = sorted(kinds & self._NON_TEXT_JSON_TYPES)[0]
+
         text = self._first_text_value(
             data.get("text"),
             data.get("message"),
             data.get("msg"),
-            payload_obj if isinstance(payload_obj, str) else "",
             payload.get("text"),
             payload.get("message"),
             payload.get("msg"),
-            payload.get("payload") if isinstance(payload.get("payload"), str) else "",
             decoded.get("text"),
             decoded.get("message"),
-            decoded.get("payload") if isinstance(decoded.get("payload"), str) else "",
             decoded_payload.get("text"),
             decoded_payload.get("message"),
             decoded_payload.get("msg"),
         )
-        message_type = str(
-            self._first_present(data.get("type"), decoded.get("portnum"), data.get("portnum")) or ""
-        ).strip().lower()
-        kind = "text"
-        if message_type in self._NON_TEXT_JSON_TYPES:
-            kind = message_type
-            text = f"[{message_type} packet]"
-        else:
-            normalized = self._normalize_text_payload(text) if text else ""
-            if text and not normalized:
-                kind = "binary"
-                text = "[non-text packet]"
-            else:
-                text = normalized
+        if not text:
+            raw_payload = self._first_text_value(
+                payload_obj if isinstance(payload_obj, str) else "",
+                payload.get("payload") if isinstance(payload.get("payload"), str) else "",
+                decoded.get("payload") if isinstance(decoded.get("payload"), str) else "",
+            )
+            text = raw_payload if is_text_kind or not raw_payload else self._normalize_text_payload(raw_payload)
+            if raw_payload and not text:
+                packet_kind = "binary"
+        if packet_kind == "binary":
+            text = "[non-text packet]"
+        elif packet_kind != "text":
+            text = f"[{packet_kind} packet]"
         if not text:
             return None
 
@@ -788,7 +830,7 @@ class MeshtasticBridge:
             "from": sender or topic.split("/")[-1],
             "to": recipient,
             "text": text[:500],
-            "kind": kind,
+            "kind": packet_kind,
             "region": topic_meta["region"],
             "root": topic_meta["root"],
             "channel": topic_meta["channel"],

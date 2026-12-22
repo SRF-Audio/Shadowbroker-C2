@@ -49,12 +49,24 @@ def build_airports(text: str) -> list[dict[str, Any]]:
     return airports
 
 
-BUILDERS: dict[str, tuple[str, Callable[[str], list[dict[str, Any]]]]] = {
+def build_airport_elevations(text: str) -> list[list[float]]:
+    rows = []
+    for row in csv.DictReader(io.StringIO(text)):
+        if row["type"] in ("large_airport", "medium_airport") and row["elevation_ft"]:
+            rows.append(
+                [float(row["latitude_deg"]), float(row["longitude_deg"]), float(row["elevation_ft"])]
+            )
+    rows.sort()
+    return rows
+
+
+BUILDERS: dict[str, tuple[str, Callable[[str], list[Any]]]] = {
     "airports": (AIRPORTS_URL, build_airports),
+    "airport_elevations": (AIRPORTS_URL, build_airport_elevations),
 }
 
 
-def serialize(records: list[dict[str, Any]]) -> str:
+def serialize(records: list[Any]) -> str:
     return json.dumps(records, ensure_ascii=False, indent=1) + "\n"
 
 

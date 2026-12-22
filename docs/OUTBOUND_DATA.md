@@ -4,30 +4,30 @@ Shadowbroker is **self-hosted**: each install uses its own backend egress IP. Th
 
 ## Architecture
 
-| Path | Who calls third parties |
-|------|-------------------------|
-| Map UI → `/api/*` → fetchers | **This install’s backend** |
-| Basemap tiles / fonts | **Operator’s browser** (CARTO, demotiles.maplibre.org) |
-| CCTV still/video proxy | **Backend** (Referer/Origin set per agency — see #349) |
+| Path                         | Who calls third parties                                |
+| ---------------------------- | ------------------------------------------------------ |
+| Map UI → `/api/*` → fetchers | **This install’s backend**                             |
+| Basemap tiles / fonts        | **Operator’s browser** (CARTO, demotiles.maplibre.org) |
+| CCTV still/video proxy       | **Backend** (Referer/Origin set per agency — see #349) |
 
 ---
 
 ## Issue disposition summary
 
-| Issue | Status | Approach |
-|-------|--------|----------|
-| **#351** | Fixed | Region dossier via backend proxy |
-| **#352** | Fixed | Geocode via `/api/geocode` only |
-| **#360** | Fixed | Wikipedia/Wikidata via backend |
-| **#362** | Fixed | `DEEPSTATE_MIRROR_COMMIT` optional pin |
-| **#363** | Fixed | Madrid KML HTTPS-first |
-| **#364** | Fixed | KiwiSDR HTTPS-first + validation |
-| **#348** | Accepted + gated | Windows UI opt-in; env override; stealth documented |
-| **#349** | Accepted + documented | Agency-required Referer on backend proxy only |
-| **#350** | Mitigated | Callsign in UA **off by default**; opt-in `MESHTASTIC_SEND_CALLSIGN_HEADER=true` |
-| **#354** | Accepted + documented | Default basemap CDN; optional self-hosted tiles |
-| **#361** | Mitigated | UA is **install handle only** (`operator-…`), not shared `Shadowbroker/` token |
-| **#366** | Accepted + documented | Honest per-install scrape; feature degrades if blocked |
+| Issue    | Status                | Approach                                                                         |
+| -------- | --------------------- | -------------------------------------------------------------------------------- |
+| **#351** | Fixed                 | Region dossier via backend proxy                                                 |
+| **#352** | Fixed                 | Geocode via `/api/geocode` only                                                  |
+| **#360** | Fixed                 | Wikipedia/Wikidata via backend                                                   |
+| **#362** | Fixed                 | `DEEPSTATE_MIRROR_COMMIT` optional pin                                           |
+| **#363** | Fixed                 | Madrid KML HTTPS-first                                                           |
+| **#364** | Fixed                 | KiwiSDR HTTPS-first + validation                                                 |
+| **#348** | Accepted + gated      | Windows UI opt-in; env override; stealth documented                              |
+| **#349** | Accepted + documented | Agency-required Referer on backend proxy only                                    |
+| **#350** | Mitigated             | Callsign in UA **off by default**; opt-in `MESHTASTIC_SEND_CALLSIGN_HEADER=true` |
+| **#354** | Accepted + documented | Default basemap CDN; optional self-hosted tiles                                  |
+| **#361** | Mitigated             | UA is **install handle only** (`operator-…`), not shared `Shadowbroker/` token   |
+| **#366** | Accepted + documented | Honest per-install scrape; feature degrades if blocked                           |
 
 ---
 
@@ -100,10 +100,26 @@ Shadowbroker is **self-hosted**: each install uses its own backend egress IP. Th
 
 ---
 
+## Live TV and radio
+
+- **Code:** `backend/services/fetchers/broadcast.py`, `backend/routers/broadcast.py`, `frontend/src/components/MediaWindows.tsx`
+- **Backend fetches:** iptv-org channel/stream lists (`iptv-org.github.io`, every 12h while in use) and the Radio Browser directory (`all.api.radio-browser.info`, every 6h, plus one country at a time when someone opens the radio picker). Per-install handle UA.
+- **Viewer's browser:** the TV and radio streams themselves play directly from the broadcaster in the viewer's browser (not proxied), so the broadcaster sees the viewer's IP. This is why the page CSP allows `media-src https:`.
+- **Filtering:** only https streams; bare-IP and dynamic-DNS hosts and streams that need spoofed headers are dropped.
+- **Off by default:** nothing is fetched until the layer is switched on or WATCH / LISTEN is pressed.
+
+---
+
 ## Ukraine frontline mirror (#362)
 
 - **Layer:** `ukraine_frontline` / `frontlines`
 - **Pin:** `DEEPSTATE_MIRROR_COMMIT`, optional `DEEPSTATE_MIRROR_REPO`
+
+## Amateur satellite orbits (TinyGS layer)
+
+- **Layer:** `tinygs` / `tinygs_satellites`
+- **Destination:** the ShadowBroker public data site (`bigbodycobain.github.io/shadowbroker-live-data/orbits/amateur.json`), at most twice a day, kept on disk in between. Override with `SB_ORBITS_URL`.
+- Installs no longer contact CelesTrak or TinyGS for this layer. The public collector fetches the amateur and cubesat orbits from CelesTrak once per run and publishes them; each install computes positions itself (SGP4 in the backend, orbit math in the map).
 
 ## Madrid CCTV (#363) / KiwiSDR (#364)
 

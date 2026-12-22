@@ -34,15 +34,19 @@ import StartupWarmupModal, { useStartupWarmupNotice } from '@/components/Startup
 import type { ActiveLayers, DashboardData, KiwiSDR, Scanner } from '@/types/dashboard';
 import {
   getDefaultActiveLayers,
+  getDefaultMapProjection,
   getDefaultMapStyle,
   loadActiveFilters,
   loadFilterHighlight,
   loadActiveLayers,
+  loadMapProjection,
   loadMapStyle,
   saveActiveFilters,
   saveFilterHighlight,
   saveActiveLayers,
+  saveMapProjection,
   saveMapStyle,
+  type MapProjection,
   type MapStyle,
 } from '@/lib/layerPreferences';
 import type { ShodanSearchMatch } from '@/types/shodan';
@@ -254,6 +258,7 @@ export default function Dashboard() {
   // persisted and never pushed back — the operator's own toggles stay theirs.
   const [layerOverrides, setLayerOverrides] = useState<Partial<ActiveLayers>>({});
   const [activeStyle, setActiveStyle] = useState<MapStyle>(getDefaultMapStyle);
+  const [mapProjection, setMapProjection] = useState<MapProjection>(getDefaultMapProjection);
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
   const [filterFitRevision, setFilterFitRevision] = useState(0);
   const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
@@ -270,6 +275,7 @@ export default function Dashboard() {
     setActiveStyle(loadMapStyle());
     const restoredFilters = loadActiveFilters();
     setLiveDataFilterActive(hasActiveFilter(restoredFilters));
+    setMapProjection(loadMapProjection());
     setActiveFilters(restoredFilters);
     setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
@@ -284,6 +290,11 @@ export default function Dashboard() {
     if (!layerPrefsHydrated) return;
     saveMapStyle(activeStyle);
   }, [activeStyle, layerPrefsHydrated]);
+
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    saveMapProjection(mapProjection);
+  }, [mapProjection, layerPrefsHydrated]);
 
   // exposes the basemap to CSS so sensor filters can tame bright satellite imagery
   useEffect(() => {
@@ -721,6 +732,7 @@ export default function Dashboard() {
           <MaplibreViewer
             activeLayers={firstPaintActiveLayers}
             activeStyle={activeStyle}
+            projection={mapProjection}
             activeFilters={activeFilters}
             filterFitRevision={filterFitRevision}
             filterHighlightEnabled={filterHighlight}
@@ -824,6 +836,8 @@ export default function Dashboard() {
                         setActiveStyle(style);
                         setActiveLayers((l) => ({ ...l, highres_satellite: style === 'SATELLITE' }));
                       }}
+                      mapProjection={mapProjection}
+                      onMapProjectionChange={setMapProjection}
                       onOpenSarAoiEditor={() => setSarAoiEditorOpen(true)}
                       gibsDate={gibsDate}
                       setGibsDate={setGibsDate}
@@ -1112,6 +1126,20 @@ export default function Dashboard() {
                     <span className="text-[14px] text-cyan-400 font-mono font-bold">
                       {activeStyle === 'DEFAULT' ? 'MAP' : activeStyle}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMapProjection((p) => (p === 'GLOBE' ? 'FLAT' : 'GLOBE'))}
+                    title={`Switch to ${mapProjection === 'GLOBE' ? 'the flat map' : 'the 3D globe'} (also under VIEW)`}
+                    aria-label={`Map view: ${mapProjection === 'GLOBE' ? 'globe' : 'flat'}. Click to switch.`}
+                    aria-pressed={mapProjection === 'GLOBE'}
+                    className="sb-style-cell group flex flex-col items-center w-[84px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                  >
+                    <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em] group-hover:text-cyan-300">
+                      {t('controls.projection')} ⇄
+                    </span>
+                    <span className="text-[14px] text-cyan-400 font-mono font-bold">{mapProjection}</span>
                   </button>
 
                   {/* Divider */}

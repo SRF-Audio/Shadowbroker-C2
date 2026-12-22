@@ -1,4 +1,5 @@
 'use client';
+import { greatCircleLine } from '@/utils/greatCircleLine';
 import type * as GeoJSON from 'geojson';
 
 import { API_BASE } from '@/lib/api';
@@ -32,14 +33,28 @@ function formatDossierTime(raw: unknown): string {
   if (Number.isNaN(d.getTime())) return text;
   return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-import { computeNightPolygon } from '@/utils/solarTerminator';
+import { computeNightPolygon, subsolarPoint } from '@/utils/solarTerminator';
+import { GLOBE_NIGHT_LAYER_ID, GlobeNightLayer } from '@/components/map/globeNightLayer';
 import {
   buildBasemapStyle,
   applyBasemapPalette,
   CARTO_ATTRIBUTION_HTML,
   OPENFREEMAP_ATTRIBUTION_HTML,
   OSM_ATTRIBUTION_HTML,
+  syncGlobeSky,
 } from '@/components/map/styles/mapStyles';
+import {
+  ALTITUDE_LAYER_ID,
+  collectionFingerprint,
+  dropGhosts,
+  lazyGroup,
+  AltitudeObjectsLayer,
+  aircraftObjectsSteps,
+  satelliteObjects,
+  serverReportTime,
+} from '@/components/map/altitudeObjectsLayer';
+import { tinygsObjects } from '@/components/map/tinygsAltitude';
+import { attachTinygsGlobeNames } from '@/components/map/tinygsGlobeNames';
 import { useBasemapConfig } from '@/hooks/useBasemapConfig';
 import { useOperatorSession } from '@/hooks/useOperatorSession';
 import * as maplibregl from 'maplibre-gl';
@@ -178,6 +193,7 @@ import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/Sat
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
+import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { selectionOpacity } from '@/components/map/selectionDim';
 import SecondaryTrackMarker from '@/components/map/SecondaryTrackMarker';
 import BraaLine from '@/components/map/BraaLine';
@@ -221,6 +237,9 @@ import {
 } from '@/components/map/geoJSONBuilders';
 
 import { useViewportBounds } from '@/components/map/hooks/useViewportBounds';
+import { buildLiveTvGeoJSON, buildRadioStationGeoJSON } from '@/components/map/geoJSONBuilders';
+import { MediaWindows, openLiveTvWindow, openRadioWindow } from '@/components/MediaWindows';
+import { openMediaWindow } from '@/lib/mediaWindows';
 import { getLiveDataBounds } from '@/lib/liveDataViewport';
 import { MeasurementLayers } from '@/components/map/layers/MeasurementLayers';
 import { sameEntityId } from '@/components/map/featureIds';
@@ -350,6 +369,8 @@ function flightPayloadHasKnownRoute(entity: ReturnType<typeof findSelectedEntity
 
 const MAP_EXTRA_DATA_KEYS = [
   'air_quality',
+  'live_tv',
+  'radio_stations',
   'cctv',
   'correlations',
   'crowdthreat',
@@ -423,9 +444,62 @@ function buildPolymarketUrl(prediction: { slug?: string; title?: string } | null
     : 'https://polymarket.com/markets';
 }
 
+
+function useAircraftFeed(
+  fc: GeoJSON.FeatureCollection | null,
+  enabled: boolean,
+  baseTime: React.MutableRefObject<number>,
+  exclude?: Set<string>,
+) {
+  const key = useMemo(() => (enabled ? collectionFingerprint(fc) : ''), [enabled, fc]);
+  const fcRef = useLatest(fc);
+  return useMemo(
+    () =>
+      lazyGroup(function* () {
+        if (!enabled || !key) return [];
+        const objs = dropGhosts(yield* aircraftObjectsSteps(fcRef.current, baseTime.current));
+        return exclude?.size
+          ? objs.filter((o) => !exclude.has(String(o.props.id)) && !exclude.has(String(o.props.icao24 ?? '')))
+          : objs;
+      }),
+    [enabled, key, exclude, fcRef, baseTime],
+  );
+}
+
+function idsFingerprint(fc: GeoJSON.FeatureCollection | null): string {
+  let n = 0;
+  let sum = 0;
+  let xor = 0;
+  for (const f of fc?.features ?? []) {
+    const id = f.properties?.id;
+    if (id == null) continue;
+    const str = String(id);
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    sum = (sum + h) | 0;
+    xor ^= h;
+    n++;
+  }
+  return `${n}:${sum}:${xor}`;
+}
+
+function useFeedIds(fc: GeoJSON.FeatureCollection | null, enabled: boolean, above?: Set<string>) {
+  const key = useMemo(() => (enabled ? idsFingerprint(fc) : ''), [enabled, fc]);
+  const fcRef = useLatest(fc);
+  return useMemo(
+    () => {
+      const ids = new Set<string>(above);
+      if (enabled && key) for (const f of fcRef.current?.features ?? []) if (f.properties?.id != null) ids.add(String(f.properties.id));
+      return ids;
+    },
+    [enabled, key, above, fcRef],
+  );
+}
+
 const MaplibreViewer = ({
   activeLayers,
   activeStyle,
+  projection = 'FLAT',
   activeFilters,
   filterFitRevision = 0,
   filterHighlightEnabled,
@@ -485,7 +559,9 @@ const MaplibreViewer = ({
   const theme = sensor !== 'off' ? 'dark' : uiTheme;
   // Sensor modes (FLIR / NVG / CRT) grade the whole map canvas with the website's optic
   // filters (globals.css), so the basemap itself always uses the navy palette.
-  const basemapPalette = 'navy' as const;
+  const isGlobe = projection === 'GLOBE';
+  const ensureAltitudeLayerRef = useRef<((map: maplibregl.Map) => void) | null>(null);
+  const basemapPalette = isGlobe ? ('globe' as const) : ('navy' as const);
   const { cartoApiKey, loaded: basemapConfigLoaded } = useBasemapConfig();
   const mapThemeStyle = useMemo<maplibregl.StyleSpecification | string>(
     () => buildBasemapStyle(theme === 'light' ? 'light' : 'dark', cartoApiKey, activeStyle),
@@ -630,6 +706,7 @@ const MaplibreViewer = ({
 
   const [dynamicRoute, setDynamicRoute] = useState<DynamicRoute | null>(null);
   const [selectedTrailPoints, setSelectedTrailPoints] = useState<TrailPoint[]>([]);
+  const trailSelRef = useRef('');
   const prevCallsign = useRef<string | null>(null);
 
   // Oracle region intel for map entity popups
@@ -654,6 +731,7 @@ const MaplibreViewer = ({
     interpTick,
     dtSeconds,
     resetTimestamp,
+    dataTimestamp,
   } =
     useInterpolation();
 
@@ -731,6 +809,7 @@ const MaplibreViewer = ({
     let cancelled = false;
     const entity = findSelectedEntity(selectedEntity, data);
     if (!selectedEntity || !entity) {
+      trailSelRef.current = '';
       setSelectedTrailPoints([]);
       return () => {
         cancelled = true;
@@ -755,11 +834,10 @@ const MaplibreViewer = ({
 
     const kind: TrailKind = isShip ? 'ship' : 'flight';
     const fallback = parseTrailPoints((entity as Flight | Ship).trail, kind);
-    if (fallback.length >= 2) {
-      setSelectedTrailPoints(fallback);
-    } else {
-      setSelectedTrailPoints([]);
-    }
+    const selKeyNow = `${selectedEntity.type}:${selectedEntity.id}`;
+    const sameSel = trailSelRef.current === selKeyNow;
+    trailSelRef.current = selKeyNow;
+    setSelectedTrailPoints((prev) => (sameSel && prev.length > fallback.length ? prev : fallback));
 
     const trailId = String(selectedEntity.id || '').trim();
     if (!trailId) {
@@ -782,10 +860,11 @@ const MaplibreViewer = ({
         .then((payload) => {
           if (cancelled || !payload) return;
           const points = parseTrailPoints(payload.trail, kind);
-          setSelectedTrailPoints(points.length >= 2 ? points : fallback);
+          const best = points.length >= fallback.length ? points : fallback;
+          setSelectedTrailPoints((prev) => (prev.length > best.length ? prev : best));
         })
         .catch(() => {
-          if (!cancelled) setSelectedTrailPoints(fallback);
+          if (!cancelled) setSelectedTrailPoints((prev) => (prev.length > fallback.length ? prev : fallback));
         });
     };
     refreshSelectedTrail();
@@ -1134,6 +1213,8 @@ const MaplibreViewer = ({
       loadImg('svgSatDish', svgSatDish);
       loadImg('svgLoRaSat', svgLoRaSat);
       loadImg('svgScannerTower', svgScannerTower);
+      loadImg('svgLiveTv', "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2230%22%20height%3D%2230%22%20viewBox%3D%220%200%2030%2030%22%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2215%22%20r%3D%2214%22%20fill%3D%22%23111a05%22%20stroke%3D%22%23a3e635%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M11%208.5l4%203.5%204-3.5%22%20fill%3D%22none%22%20stroke%3D%22%23bef264%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%227.5%22%20y%3D%2212%22%20width%3D%2215%22%20height%3D%2210%22%20rx%3D%222%22%20fill%3D%22%23a3e635%22%2F%3E%3Crect%20x%3D%229.5%22%20y%3D%2214%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%221%22%20fill%3D%22%23111a05%22%2F%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2217%22%20r%3D%221.4%22%20fill%3D%22%23bef264%22%2F%3E%3C%2Fsvg%3E");
+      loadImg('svgRadioStation', "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2211%22%20fill%3D%22%23140f24%22%20stroke%3D%22%23a78bfa%22%20stroke-width%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.2%22%20fill%3D%22%23c4b5fd%22%2F%3E%3Cpath%20d%3D%22M8.2%208.2a5.4%205.4%200%200%200%200%207.6M15.8%208.2a5.4%205.4%200%200%201%200%207.6%22%20fill%3D%22none%22%20stroke%3D%22%23a78bfa%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M5.6%205.6a9%209%200%200%200%200%2012.8M18.4%205.6a9%209%200%200%201%200%2012.8%22%20fill%3D%22none%22%20stroke%3D%22%23a78bfa%22%20stroke-opacity%3D%220.55%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E");
       loadImg('svgPlanePink', svgPlanePink);
       loadImg('svgPlaneAlertRed', svgPlaneAlertRed);
       loadImg('svgPlaneDarkBlue', svgPlaneDarkBlue);
@@ -1237,14 +1318,24 @@ const MaplibreViewer = ({
   const onMapLoad = useCallback((e: { target: maplibregl.Map }) => {
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
     initializeMap(e.target);
+    syncGlobeSky(e.target, isGlobe);
     setMapReady(true);
-  }, [initializeMap, theme, basemapPalette]);
+  }, [initializeMap, theme, basemapPalette, isGlobe]);
 
   const onMapStyleData = useCallback((e: { target: maplibregl.Map }) => {
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
     initializeMap(e.target);
+    syncGlobeSky(e.target, isGlobe);
+    ensureAltitudeLayerRef.current?.(e.target);
     setMapReady(true);
-  }, [initializeMap, theme, basemapPalette]);
+  }, [initializeMap, theme, basemapPalette, isGlobe]);
+
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    if (theme !== 'light') applyBasemapPalette(map, basemapPalette);
+    syncGlobeSky(map, isGlobe);
+  }, [isGlobe, theme, basemapPalette]);
 
 
 
@@ -1272,9 +1363,10 @@ const MaplibreViewer = ({
   const satellitesGeoJSON = useMemo(
     () => {
       void interpTick;
-      return activeLayers.satellites ? buildSatellitesGeoJSON(data?.satellites, inView, interpSat) : null;
+      const keep = isGlobe ? () => true : inView;
+      return activeLayers.satellites ? buildSatellitesGeoJSON(data?.satellites, keep, interpSat) : null;
     },
-    [activeLayers.satellites, data?.satellites, inView, interpSat, interpTick],
+    [activeLayers.satellites, data?.satellites, inView, interpSat, interpTick, isGlobe],
   );
 
   const commConfig = useMemo<FlightLayerConfig>(
@@ -1333,6 +1425,33 @@ const MaplibreViewer = ({
   const staticPskReporter = activeLayers.psk_reporter ? data?.psk_reporter : undefined;
   const staticSatnogsStations = activeLayers.satnogs ? data?.satnogs_stations : undefined;
   const staticScanners = activeLayers.scanners ? data?.scanners : undefined;
+  const liveTvGeoJSON = useMemo(
+    () => (activeLayers.live_tv ? buildLiveTvGeoJSON(data?.live_tv) : null),
+    [activeLayers.live_tv, data?.live_tv],
+  );
+  const radioStationsGeoJSON = useMemo(
+    () => (activeLayers.radio_stations ? buildRadioStationGeoJSON(data?.radio_stations) : null),
+    [activeLayers.radio_stations, data?.radio_stations],
+  );
+  useEffect(() => {
+    if (selectedEntity?.type === 'live_tv') {
+      const country = data?.live_tv?.find((c) => c.id === selectedEntity.id);
+      if (country) {
+        const p = mapRef.current?.project([country.lng, country.lat]);
+        openLiveTvWindow({ countryCode: country.country, seed: country, anchor: p ? { x: p.x, y: p.y } : undefined });
+      }
+      onEntityClick?.(null);
+    } else if (selectedEntity?.type === 'radio_station') {
+      const station = data?.radio_stations?.find((s) => s.id === selectedEntity.id);
+      if (station && station.lat != null && station.lng != null) {
+        const p = mapRef.current?.project([station.lng, station.lat]);
+        openRadioWindow({ station, anchor: p ? { x: p.x, y: p.y } : undefined });
+      } else if (station) {
+        openRadioWindow({ station });
+      }
+      onEntityClick?.(null);
+    }
+  }, [selectedEntity, data?.live_tv, data?.radio_stations, onEntityClick]);
   const staticFirmsFires = activeLayers.firms ? data?.firms_fires : undefined;
   const staticInternetOutages = activeLayers.internet_outages ? data?.internet_outages : undefined;
   const staticDatacenters = activeLayers.datacenters ? data?.datacenters : undefined;
@@ -1697,12 +1816,16 @@ const MaplibreViewer = ({
     [activeLayers.sar, sarAoisList],
   );
 
+  const altitudeLayerRef = useRef<AltitudeObjectsLayer | null>(null);
+  const drawnModelPoint = useCallback((id: string) => altitudeLayerRef.current?.aircraftScreenPoint(id) ?? null, []);
   const getSelectedEntityLiveCoords = useCallback(
     (
       entity: ReturnType<typeof findSelectedEntity>,
       type: string | undefined = selectedEntity?.type,
     ): [number, number] | null => {
       if (!entity || entity.lat == null || entity.lng == null) return null;
+      const drawn = isGlobe && type === selectedEntity?.type ? altitudeLayerRef.current?.selectedLngLat() : null;
+      if (drawn) return drawn;
       switch (type) {
         case 'ship':
           return interpShip(entity);
@@ -1717,7 +1840,7 @@ const MaplibreViewer = ({
           return [entity.lng, entity.lat];
       }
     },
-    [interpFlight, interpShip, selectedEntity?.type],
+    [interpFlight, interpShip, selectedEntity?.type, isGlobe],
   );
 
   const activeRouteGeoJSON = useMemo(() => {
@@ -1749,7 +1872,7 @@ const MaplibreViewer = ({
       features.push({
         type: 'Feature',
         properties: { type: 'route-origin' },
-        geometry: { type: 'LineString', coordinates: [currentLoc, originLoc] },
+        geometry: { type: 'LineString', coordinates: greatCircleLine(currentLoc, originLoc) },
       });
       features.push({
         type: 'Feature',
@@ -1761,7 +1884,7 @@ const MaplibreViewer = ({
       features.push({
         type: 'Feature',
         properties: { type: 'route-dest' },
-        geometry: { type: 'LineString', coordinates: [currentLoc, destLoc] },
+        geometry: { type: 'LineString', coordinates: greatCircleLine(currentLoc, destLoc) },
       });
       features.push({
         type: 'Feature',
@@ -1778,7 +1901,7 @@ const MaplibreViewer = ({
   const trailGeoJSON = useMemo(() => {
     void interpTick;
     const entity = findSelectedEntity(selectedEntity, data);
-    if (!entity || selectedTrailPoints.length < 2) return null;
+    if (!entity || selectedTrailPoints.length < 1) return null;
     if (selectedEntity && FLIGHT_SELECTION_TYPES.has(selectedEntity.type) && flightPayloadHasKnownRoute(entity)) {
       return null;
     }
@@ -1788,6 +1911,22 @@ const MaplibreViewer = ({
     const points = [...selectedTrailPoints];
 
     const currentLoc = getSelectedEntityLiveCoords(entity);
+    const heading = Number((entity as { heading?: number | null }).heading);
+    const rep = entity as { pos_ts?: number | null; _seen_at?: number };
+    const reportTs = typeof rep.pos_ts === 'number' ? rep.pos_ts : rep._seen_at;
+    if (currentLoc && Number.isFinite(heading)) {
+      const h = (heading * Math.PI) / 180;
+      const cosLat = Math.cos((currentLoc[1] * Math.PI) / 180);
+      const keep = Math.max(1, points.length - 2);
+      while (points.length > keep) {
+        const p = points[points.length - 1];
+        if (typeof reportTs === 'number' && typeof p.ts === 'number' && p.ts <= reportTs + 1) break;
+        const dLng = ((((p.lng - currentLoc[0]) % 360) + 540) % 360) - 180;
+        const ahead = dLng * cosLat * Math.sin(h) + (p.lat - currentLoc[1]) * Math.cos(h);
+        if (ahead > 0.002) points.pop();
+        else break;
+      }
+    }
     if (currentLoc && points.length > 0) {
       const lastPt = points[points.length - 1];
       points.push({
@@ -1837,8 +1976,10 @@ const MaplibreViewer = ({
 
   // Predictive vector GeoJSON: dotted line projecting ~5 min ahead based on heading + speed
   // Skip when entity has a known route (origin+dest) — the route line already shows where it's going
+  const predictiveEntityRef = useRef<Record<string, unknown> | null>(null);
   const predictiveGeoJSON = useMemo(() => {
     void interpTick;
+    predictiveEntityRef.current = null;
     const entity = findSelectedEntity(selectedEntity, data);
     if (dynamicRoute?.orig_loc || dynamicRoute?.dest_loc) {
       return null;
@@ -1851,14 +1992,17 @@ const MaplibreViewer = ({
     ) {
       return null;
     }
-    const currentLoc = getSelectedEntityLiveCoords(entity);
+    const currentLoc =
+      (isGlobe && selectedEntity ? altitudeLayerRef.current?.selectedLngLat() : null) ??
+      getSelectedEntityLiveCoords(entity);
     if (!entity || !currentLoc) return buildPredictiveGeoJSON(entity);
+    predictiveEntityRef.current = entity as unknown as Record<string, unknown>;
     return buildPredictiveGeoJSON({
       ...entity,
       lng: currentLoc[0],
       lat: currentLoc[1],
     });
-  }, [selectedEntity, data, dynamicRoute, getSelectedEntityLiveCoords, interpTick]);
+  }, [selectedEntity, data, dynamicRoute, getSelectedEntityLiveCoords, interpTick, isGlobe]);
 
   // Proximity range rings: 10nm, 50nm, 100nm around selected entity
   const proximityRingsGeoJSON = useMemo(() => {
@@ -1904,6 +2048,24 @@ const MaplibreViewer = ({
     return spreadAlertItems(sorted.slice(0, maxAlerts), mapZoom, dismissedAlerts);
   }, [news, mapZoom, dismissedAlerts]);
 
+  const newsGroundGeoJSON = useMemo<GeoJSON.FeatureCollection | null>(() => {
+    if (!isGlobe || !activeLayers.global_incidents || !spreadAlerts.length) return null;
+    return {
+      type: 'FeatureCollection',
+      features: spreadAlerts.map((n) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: n.alertKey,
+          type: 'news',
+          name: n.title,
+          risk: n.risk_score || 0,
+          count: n.cluster_count || 1,
+        },
+        geometry: { type: 'Point' as const, coordinates: [n.coords[1], n.coords[0]] },
+      })),
+    };
+  }, [isGlobe, activeLayers.global_incidents, spreadAlerts]);
+
   const uavGeoJSON = useMemo(
     () => (activeLayers.military ? buildUavGeoJSON(data?.uavs, inView) : null),
     [activeLayers.military, data?.uavs, inView],
@@ -1927,6 +2089,8 @@ const MaplibreViewer = ({
     carriersGeoJSON && 'carriers-layer',
     trackedFlightsGeoJSON && 'tracked-flights-layer',
     uavGeoJSON && 'uav-layer',
+    newsGroundGeoJSON && 'news-ground-layer',
+    isGlobe && telegramOsintGeoJSON && 'telegram-osint-layer',
     gdeltGeoJSON && 'gdelt-layer',
     liveuaGeoJSON && 'liveuamap-layer',
     frontlineGeoJSON && 'ukraine-frontline-layer',
@@ -1945,6 +2109,9 @@ const MaplibreViewer = ({
     tinygsGeoJSON && 'tinygs-layer',
     scannerGeoJSON && 'scanner-clusters',
     scannerGeoJSON && 'scanner-layer',
+    liveTvGeoJSON && 'live-tv-layer',
+    radioStationsGeoJSON && 'radio-clusters',
+    radioStationsGeoJSON && 'radio-layer',
     internetOutagesGeoJSON && 'internet-outages-layer',
     dataCentersGeoJSON && 'datacenters-clusters',
     dataCentersGeoJSON && 'datacenters-layer',
@@ -2038,19 +2205,551 @@ const MaplibreViewer = ({
     'filter-match-highlight',
     highlightOn ? interpolatedDynamicMapLayers.filterMatches.geojson : null,
   );
-  useImperativeSource(mapForHook, 'commercial-flights', commFlightsGeoJSON);
-  useImperativeSource(mapForHook, 'private-flights', privFlightsGeoJSON);
-  useImperativeSource(mapForHook, 'private-jets', privJetsGeoJSON);
-  useImperativeSource(mapForHook, 'military-flights', milFlightsGeoJSON);
-  useImperativeSource(mapForHook, 'tracked-flights', trackedFlightsGeoJSON);
-  useImperativeSource(mapForHook, 'uavs', uavGeoJSON);
-  useImperativeSource(mapForHook, 'satellites', satellitesGeoJSON);
+  useImperativeSource(mapForHook, 'commercial-flights', isGlobe ? null : commFlightsGeoJSON);
+  useImperativeSource(mapForHook, 'private-flights', isGlobe ? null : privFlightsGeoJSON);
+  useImperativeSource(mapForHook, 'private-jets', isGlobe ? null : privJetsGeoJSON);
+  useImperativeSource(mapForHook, 'military-flights', isGlobe ? null : milFlightsGeoJSON);
+  useImperativeSource(mapForHook, 'tracked-flights', isGlobe ? null : trackedFlightsGeoJSON);
+  useImperativeSource(mapForHook, 'uavs', isGlobe ? null : uavGeoJSON);
+
+  const nightLayerRef = useRef<GlobeNightLayer | null>(null);
+  const dayNightOn = Boolean(activeLayers.day_night);
+  useEffect(() => {
+    if (!isGlobe) return;
+    const tick = () => {
+      const sun = subsolarPoint(new Date());
+      nightLayerRef.current?.setSubsolarPoint(sun.lng, sun.lat);
+      altitudeLayerRef.current?.setSubsolarPoint(sun.lng, sun.lat);
+      const map = mapRef.current?.getMap();
+      if (map) syncGlobeSky(map, true);
+    };
+    tick();
+    const timer = window.setInterval(tick, 60_000);
+    const map = mapRef.current?.getMap();
+    const onMoveEnd = () => {
+      if (map) syncGlobeSky(map, true);
+    };
+    map?.on('moveend', onMoveEnd);
+    return () => {
+      window.clearInterval(timer);
+      map?.off('moveend', onMoveEnd);
+    };
+  }, [mapReady, isGlobe, dayNightOn]);
+  const ensureAltitudeLayer = useCallback(
+    (map: maplibregl.Map | undefined) => {
+      if (!map) return;
+      try {
+        if (isGlobe) {
+          if (!altitudeLayerRef.current) {
+            const sun = subsolarPoint(new Date());
+            altitudeLayerRef.current = new AltitudeObjectsLayer();
+            altitudeLayerRef.current.setSubsolarPoint(sun.lng, sun.lat);
+          }
+          const current = map.getLayer(ALTITUDE_LAYER_ID) as { implementation?: unknown } | undefined;
+          if (current && current.implementation !== altitudeLayerRef.current) map.removeLayer(ALTITUDE_LAYER_ID);
+          if (!map.getLayer(ALTITUDE_LAYER_ID)) map.addLayer(altitudeLayerRef.current);
+          const order = map.getLayersOrder();
+          if (order[order.length - 1] !== ALTITUDE_LAYER_ID) map.moveLayer(ALTITUDE_LAYER_ID);
+        } else if (map.getLayer(ALTITUDE_LAYER_ID)) {
+          map.removeLayer(ALTITUDE_LAYER_ID);
+        }
+        if (isGlobe) {
+          if (!nightLayerRef.current) {
+            const sun = subsolarPoint(new Date());
+            nightLayerRef.current = new GlobeNightLayer();
+            nightLayerRef.current.setSubsolarPoint(sun.lng, sun.lat);
+          }
+          nightLayerRef.current.setNightVisible(dayNightOn);
+          const currentNight = map.getLayer(GLOBE_NIGHT_LAYER_ID) as { implementation?: unknown } | undefined;
+          if (currentNight && currentNight.implementation !== nightLayerRef.current) {
+            map.removeLayer(GLOBE_NIGHT_LAYER_ID);
+          }
+          if (!map.getLayer(GLOBE_NIGHT_LAYER_ID)) {
+            const layers = map.getStyle()?.layers ?? [];
+            const base = (layers.find((l) => l.id === 'water') as { source?: string } | undefined)?.source;
+            let lastGround = -1;
+            layers.forEach((l, i) => {
+              const src = (l as { source?: string }).source;
+              if ((l.type === 'fill' || l.type === 'line') && src === base && !/boundary|admin/.test(l.id)) lastGround = i;
+            });
+            const firstAbove =
+              lastGround >= 0
+                ? layers[lastGround + 1]
+                : layers.find((l) => l.type === 'symbol' || /boundary|admin/.test(l.id));
+            map.addLayer(nightLayerRef.current, firstAbove?.id);
+            if (firstAbove) {
+              for (const l of layers) {
+                if (l.id.startsWith('aeroway') && (l.type === 'fill' || l.type === 'line')) map.moveLayer(l.id, firstAbove.id);
+              }
+            }
+          }
+        } else if (map.getLayer(GLOBE_NIGHT_LAYER_ID)) {
+          map.removeLayer(GLOBE_NIGHT_LAYER_ID);
+        }
+      } catch {
+      }
+    },
+    [isGlobe, dayNightOn],
+  );
+  useEffect(() => {
+    if (mapReady) ensureAltitudeLayer(mapRef.current?.getMap());
+  }, [mapReady, ensureAltitudeLayer]);
+  useEffect(() => {
+    ensureAltitudeLayerRef.current = ensureAltitudeLayer;
+  }, [ensureAltitudeLayer]);
+  const [satStamp, setSatStamp] = useState(() =>
+    serverReportTime(data?.freshness?.satellites, Date.now()),
+  );
+  const [satStampFor, setSatStampFor] = useState(data?.satellites);
+  if (satStampFor !== data?.satellites) {
+    setSatStampFor(data?.satellites);
+    setSatStamp(serverReportTime(data?.freshness?.satellites, Date.now()));
+  }
+  const satObjs = useMemo(
+    () =>
+      isGlobe && activeLayers.satellites && satStampFor === data?.satellites
+        ? satelliteObjects(
+            buildSatellitesGeoJSON(data?.satellites, () => true, (s) => [s.lng, s.lat]),
+            satStamp,
+          )
+        : [],
+    [isGlobe, activeLayers.satellites, data?.satellites, satStamp, satStampFor],
+  );
+  const [orbitTick, setOrbitTick] = useState(0);
+  useEffect(() => {
+    if (!isGlobe || !activeLayers.tinygs) return;
+    const t = setInterval(() => setOrbitTick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, [isGlobe, activeLayers.tinygs]);
+  const tinygsObjs = useMemo(
+    () => {
+      void orbitTick;
+      return isGlobe && activeLayers.tinygs ? tinygsObjects(data?.tinygs_satellites, Date.now()) : [];
+    },
+    [isGlobe, activeLayers.tinygs, data?.tinygs_satellites, orbitTick],
+  );
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!mapReady || !map || !isGlobe || !activeLayers.tinygs) return;
+    return attachTinygsGlobeNames(map, () => altitudeLayerRef.current);
+  }, [mapReady, isGlobe, activeLayers.tinygs]);
+  const trackedIds = useFeedIds(dynamicMapLayers.trackedFlightsGeoJSON, isGlobe);
+  const aboveJets = useFeedIds(dynamicMapLayers.militaryFlightsGeoJSON, isGlobe, trackedIds);
+  const abovePriv = useFeedIds(dynamicMapLayers.privateJetsGeoJSON, isGlobe, aboveJets);
+  const aboveComm = useFeedIds(dynamicMapLayers.privateFlightsGeoJSON, isGlobe, abovePriv);
+  const trackedObjs = useAircraftFeed(dynamicMapLayers.trackedFlightsGeoJSON, isGlobe, dataTimestamp);
+  const milObjs = useAircraftFeed(dynamicMapLayers.militaryFlightsGeoJSON, isGlobe, dataTimestamp, trackedIds);
+  const jetObjs = useAircraftFeed(dynamicMapLayers.privateJetsGeoJSON, isGlobe, dataTimestamp, aboveJets);
+  const privObjs = useAircraftFeed(dynamicMapLayers.privateFlightsGeoJSON, isGlobe, dataTimestamp, abovePriv);
+  const commObjs = useAircraftFeed(dynamicMapLayers.commercialFlightsGeoJSON, isGlobe, dataTimestamp, aboveComm);
+  const uavGlobeGeoJSON = useMemo(
+    () => (isGlobe && activeLayers.military ? buildUavGeoJSON(data?.uavs) : null),
+    [isGlobe, activeLayers.military, data?.uavs],
+  );
+  const allAircraftIds = useFeedIds(dynamicMapLayers.commercialFlightsGeoJSON, isGlobe, aboveComm);
+  const uavObjs = useAircraftFeed(uavGlobeGeoJSON, isGlobe && !!activeLayers.military, dataTimestamp, allAircraftIds);
+  useEffect(() => {
+    altitudeLayerRef.current?.queueObjectGroups([commObjs, privObjs, jetObjs, milObjs, trackedObjs, uavObjs, satObjs, tinygsObjs]);
+  }, [mapReady, isGlobe, satObjs, tinygsObjs, commObjs, privObjs, jetObjs, milObjs, trackedObjs, uavObjs]);
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !isGlobe) return;
+    const container = map.getContainer().closest('[data-map-projection]') as HTMLElement | null;
+    if (!container) return;
+    const layers = 19;
+    const move = () => {
+      const c = map.getCenter();
+      const b = map.getBearing();
+      const dx = Math.round((-c.lng * 2.2 - b * 1.5) * 10) / 10;
+      const dy = Math.round(c.lat * 2.2 * 10) / 10;
+      container.style.backgroundPosition = `${Array(layers).fill(`${dx}px ${dy}px`).join(', ')}, 0 0`;
+    };
+    move();
+    map.on('move', move);
+    return () => {
+      map.off('move', move);
+      container.style.backgroundPosition = '';
+    };
+  }, [isGlobe, mapReady]);
+
+  const satPopupRef = useRef<maplibregl.Popup | null>(null);
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !isGlobe || selectedEntity?.type !== 'satellite') return;
+    let last = '';
+    let hidden: HTMLElement | null = null;
+    const NS = 'http://www.w3.org/2000/svg';
+    const leader = document.createElementNS(NS, 'svg');
+    leader.setAttribute('class', 'sb-sat-leader');
+    leader.style.cssText =
+      'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible';
+    const line = document.createElementNS(NS, 'line');
+    const ring = document.createElementNS(NS, 'circle');
+    for (const el of [line, ring]) {
+      el.setAttribute('stroke', 'rgba(0,200,255,0.75)');
+      el.setAttribute('stroke-width', '1.5');
+      el.setAttribute('fill', 'none');
+    }
+    line.setAttribute('stroke-dasharray', '4 3');
+    const mask = document.createElementNS(NS, 'mask');
+    mask.setAttribute('id', 'sb-sat-leader-mask');
+    mask.setAttribute('maskUnits', 'userSpaceOnUse');
+    const maskAll = document.createElementNS(NS, 'rect');
+    maskAll.setAttribute('fill', '#fff');
+    const maskPanels = [0, 1].map(() => {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('fill', '#8a8a8a');
+      return r;
+    });
+    mask.append(maskAll, ...maskPanels);
+    const defs = document.createElementNS(NS, 'defs');
+    defs.append(mask);
+    line.setAttribute('mask', 'url(#sb-sat-leader-mask)');
+    leader.append(defs, line, ring);
+    leader.style.display = 'none';
+    document.body.appendChild(leader);
+    const drawLeader = () => {
+      const at = altitudeLayerRef.current?.selectedScreenPoint();
+      const popEl = satPopupRef.current?.getElement();
+      if (!at || !popEl || popEl.style.visibility === 'hidden') {
+        leader.style.display = 'none';
+        return;
+      }
+      const box = map.getContainer().getBoundingClientRect();
+      const r = popEl.querySelector('.maplibregl-popup-content')?.getBoundingClientRect() ?? popEl.getBoundingClientRect();
+      const ax = box.left + at.x;
+      const ay = box.top + at.y;
+      const px = Math.min(Math.max(ax, r.left), r.right);
+      const py = Math.min(Math.max(ay, r.top), r.bottom);
+      const d = Math.hypot(px - ax, py - ay);
+      if (d < at.r + 24) {
+        leader.style.display = 'none';
+        return;
+      }
+      const ringR = Math.max(at.r + 3, 7);
+      const ux = (px - ax) / d;
+      const uy = (py - ay) / d;
+      line.setAttribute('x1', String(ax + ux * ringR));
+      line.setAttribute('y1', String(ay + uy * ringR));
+      line.setAttribute('x2', String(px));
+      line.setAttribute('y2', String(py));
+      ring.setAttribute('cx', String(ax));
+      ring.setAttribute('cy', String(ay));
+      ring.setAttribute('r', String(ringR));
+      const set = (el: Element, x: number, y: number, w: number, h: number) => {
+        el.setAttribute('x', String(x));
+        el.setAttribute('y', String(y));
+        el.setAttribute('width', String(Math.max(0, w)));
+        el.setAttribute('height', String(Math.max(0, h)));
+      };
+      set(maskAll, 0, 0, window.innerWidth, window.innerHeight);
+      ['.sb-left-col', '.sb-right-col'].forEach((sel, i) => {
+        const pr = document.querySelector(sel)?.getBoundingClientRect();
+        if (pr && pr.width > 0) set(maskPanels[i], pr.left, pr.top, pr.width, pr.height);
+        else set(maskPanels[i], 0, 0, 0, 0);
+      });
+      leader.style.display = '';
+    };
+    const place = () => {
+      const popup = satPopupRef.current;
+      const at = altitudeLayerRef.current?.selectedScreenPoint();
+      if (!popup) return;
+      const popEl = popup.getElement();
+      if (!at) {
+        if (popEl) popEl.style.visibility = 'hidden';
+        hidden = popEl;
+        return;
+      }
+      if (popEl?.style.visibility) popEl.style.visibility = '';
+      hidden = null;
+      const ground = map.project(popup.getLngLat());
+      const el = popup.getElement();
+      const content = el?.querySelector('.maplibregl-popup-content') as HTMLElement | null;
+      const zoomNow = Number(content?.style.zoom || 1) || 1;
+      const natW = (el?.offsetWidth ?? 0) / zoomNow;
+      const natH = (el?.offsetHeight ?? 0) / zoomNow;
+      {
+        const b = map.getCanvas().getBoundingClientRect();
+        const lc = document.querySelector('.sb-left-col')?.getBoundingClientRect();
+        const rc = document.querySelector('.sb-right-col')?.getBoundingClientRect();
+        const freeW =
+          (rc && rc.width > 0 ? rc.left - b.left : b.width) - (lc && lc.width > 0 ? lc.right - b.left : 0) - 16;
+        const fit = natW > 0 && natH > 0 ? Math.min(1, freeW / natW, (b.height - 24) / natH) : 1;
+        const z = Math.max(0.8, fit);
+        if (content && Math.abs(z - zoomNow) > 0.02) {
+          content.style.zoom = z < 0.999 ? String(z) : '';
+          last = '';
+        }
+      }
+      const zoomed = Number(content?.style.zoom || 1) || 1;
+      const height = natH * zoomed;
+      const width = natW * zoomed;
+      const current = popup.options.anchor ?? 'bottom';
+      const vertical = current.startsWith('top')
+        ? at.y - at.r - height > 40
+          ? 'bottom'
+          : 'top'
+        : at.y - at.r - height < 12
+          ? 'top'
+          : 'bottom';
+      const box = map.getCanvas().getBoundingClientRect();
+      const leftCol = document.querySelector('.sb-left-col')?.getBoundingClientRect();
+      const rightCol = document.querySelector('.sb-right-col')?.getBoundingClientRect();
+      const minX = (leftCol && leftCol.width > 0 ? leftCol.right - box.left : 0) + 8;
+      const maxX = (rightCol && rightCol.width > 0 ? rightCol.left - box.left : box.width) - 8;
+      const side =
+        at.x + width / 2 > maxX && at.x - width >= minX - 40
+          ? '-right'
+          : at.x - width / 2 < minX && at.x + width <= maxX + 40
+            ? '-left'
+            : '';
+      const gap = at.r + 6;
+      const container = map.getContainer();
+      const strips = [...document.querySelectorAll('.sb-scalebar, .sb-dock')]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      const boxCovered = (left: number, top: number) => {
+        const x0 = box.left + left;
+        const y0 = box.top + top;
+        for (const r of strips)
+          if (x0 < r.right && x0 + width > r.left && y0 < r.bottom && y0 + height > r.top) return true;
+        for (const fx of [0.01, 0.25, 0.5, 0.75, 0.99])
+          for (const fy of [0.01, 0.25, 0.5, 0.75, 0.99]) {
+            const hit = document.elementFromPoint(box.left + left + width * fx, box.top + top + height * fy);
+            if (!hit || !container.contains(hit)) return true;
+          }
+        return false;
+      };
+      const covered = (v: string) =>
+        boxCovered(
+          side === '-right' ? at.x - width : side === '-left' ? at.x : at.x - width / 2,
+          v === 'top' ? at.y + gap : at.y - gap - height,
+        );
+      const other = vertical === 'top' ? 'bottom' : 'top';
+      const finalVertical = height && covered(vertical) && !covered(other) ? other : vertical;
+      let anchor = `${finalVertical}${side}` as typeof current;
+      let tipFar = false;
+      let offset: [number, number] = [
+        Math.round(at.x - ground.x),
+        Math.round(at.y + (finalVertical === 'top' ? gap : -gap) - ground.y),
+      ];
+      if (height && covered(finalVertical)) {
+        const leftEdge = Math.min(at.x - gap, maxX);
+        const rightEdge = Math.max(at.x + gap, minX);
+        const toLeft = leftEdge - minX >= maxX - rightEdge;
+        const clampY = (v: number) => Math.min(Math.max(v, height / 2 + 8), box.height - height / 2 - 8);
+        const bx = toLeft ? leftEdge - width : rightEdge;
+        let y = clampY(at.y);
+        for (let d = 0; d < box.height; d += 16) {
+          const up = clampY(at.y - d);
+          if (!boxCovered(bx, up - height / 2)) {
+            y = up;
+            break;
+          }
+          const down = clampY(at.y + d);
+          if (!boxCovered(bx, down - height / 2)) {
+            y = down;
+            break;
+          }
+        }
+        anchor = toLeft ? 'right' : 'left';
+        offset = [Math.round((toLeft ? leftEdge : rightEdge) - ground.x), Math.round(y - ground.y)];
+        tipFar = Math.abs(y - at.y) > 60;
+      }
+      if (tipFar !== popup.getElement()?.classList.contains('sb-popup-notip')) {
+        if (tipFar) popup.addClassName('sb-popup-notip');
+        else popup.removeClassName('sb-popup-notip');
+      }
+      if (popup.options.anchor !== anchor) {
+        popup.options.anchor = anchor;
+        last = '';
+      }
+      const key = offset.join(',');
+      if (key === last) return;
+      last = key;
+      popup.setOffset(offset);
+    };
+    const follow = () => {
+      place();
+      drawLeader();
+    };
+    map.on('render', follow);
+    follow();
+    return () => {
+      map.off('render', follow);
+      leader.remove();
+      if (hidden) hidden.style.visibility = '';
+    };
+  }, [isGlobe, selectedEntity, mapReady]);
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !isGlobe || selectedEntity?.type !== 'telegram_osint') return;
+    const timer = setTimeout(() => {
+      const el = map.getContainer().querySelector('.maplibregl-popup.threat-popup') as HTMLElement | null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const container = map.getContainer();
+      const box = container.getBoundingClientRect();
+      let minX = box.left + 8;
+      let maxX = box.right - 8;
+      let minY = box.top + 8;
+      let maxY = box.bottom - 8;
+      for (const fy of [0.05, 0.3, 0.5, 0.7, 0.95]) {
+        const y = r.top + r.height * fy;
+        for (const side of [-1, 1]) {
+          const hit = document.elementFromPoint(side < 0 ? r.left + 2 : r.right - 2, y);
+          if (!hit || container.contains(hit)) continue;
+          const h = hit.getBoundingClientRect();
+          if (h.left <= r.left + 4 && h.right >= r.right - 4 && h.height < 120) {
+            if (h.top > r.top + r.height / 2) maxY = Math.min(maxY, h.top - 12);
+            else minY = Math.max(minY, h.bottom + 12);
+          } else if (side < 0) minX = Math.max(minX, h.right + 12);
+          else maxX = Math.min(maxX, h.left - 12);
+        }
+      }
+      const fit = (lo: number, hi: number, a: number, b: number) =>
+        a < lo || b - a > hi - lo ? lo - a : b > hi ? hi - b : 0;
+      const dx = fit(minX, maxX, r.left, r.right);
+      const dy = fit(minY, maxY, r.top, r.bottom);
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) map.panBy([-dx, -dy], { duration: 300 });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [isGlobe, selectedEntity, mapReady]);
+  const activeRouteRef = useRef(activeRouteGeoJSON);
+  const trailRef = useRef(trailGeoJSON);
+  const followStaleRef = useRef(false);
+  useEffect(() => {
+    activeRouteRef.current = activeRouteGeoJSON;
+    trailRef.current = trailGeoJSON;
+    followStaleRef.current = true;
+  }, [activeRouteGeoJSON, trailGeoJSON]);
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map || !isGlobe || !selectedEntity) return;
+    let lastT = 0;
+    let lastCleared = -Infinity;
+    let lastAt: [number, number] | null = null;
+    const follow = () => {
+      const t = performance.now();
+      if (t - lastT < 150) return;
+      lastT = t;
+      const layer = altitudeLayerRef.current;
+      const at = layer?.selectedLngLat();
+      if (!at && layer?.selectionLost() && t - lastCleared > 1000) {
+        lastCleared = t;
+        lastAt = null;
+        for (const id of ['proximity-rings', 'active-route', 'flight-trail']) {
+          (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
+        }
+        return;
+      }
+      if (
+        !at ||
+        (!followStaleRef.current && lastAt && Math.abs(at[0] - lastAt[0]) < 1e-6 && Math.abs(at[1] - lastAt[1]) < 1e-6)
+      )
+        return;
+      lastAt = at;
+      followStaleRef.current = false;
+      try {
+        const rings = map.getSource('proximity-rings') as maplibregl.GeoJSONSource | undefined;
+        rings?.setData(buildProximityRingsGeoJSON(at[1], at[0], [10, 50, 100]) as GeoJSON.FeatureCollection);
+        const predEntity = predictiveEntityRef.current;
+        const predSrc = map.getSource('predictive-path') as maplibregl.GeoJSONSource | undefined;
+        if (predEntity && predSrc) {
+          const pred = buildPredictiveGeoJSON({ ...predEntity, lng: at[0], lat: at[1] } as never);
+          if (pred) predSrc.setData(pred as GeoJSON.FeatureCollection);
+        }
+        const route = activeRouteRef.current;
+        const src = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
+        if (route && src) {
+          src.setData({
+            ...route,
+            features: route.features.map((f) =>
+              f.geometry.type === 'LineString' &&
+              (f.properties?.type === 'route-origin' || f.properties?.type === 'route-dest')
+                ? { ...f, geometry: { ...f.geometry, coordinates: greatCircleLine(at, f.geometry.coordinates[f.geometry.coordinates.length - 1]) } }
+                : f,
+            ),
+          });
+        }
+        const trail = trailRef.current;
+        const trailSrc = map.getSource('flight-trail') as maplibregl.GeoJSONSource | undefined;
+        const lastSeg = trail?.features[trail.features.length - 1];
+        if (trail && trailSrc && lastSeg?.geometry.type === 'LineString') {
+          trailSrc.setData({
+            ...trail,
+            features: [
+              ...trail.features.slice(0, -1),
+              { ...lastSeg, geometry: { ...lastSeg.geometry, coordinates: [lastSeg.geometry.coordinates[0], at] } },
+            ],
+          });
+        }
+      } catch {
+      }
+    };
+    map.on('render', follow);
+    return () => {
+      map.off('render', follow);
+    };
+  }, [isGlobe, selectedEntity, mapReady]);
+  const selKey = selectedEntity ? `${selectedEntity.type}:${selectedEntity.id}` : '';
+  const prevSelKey = useRef(selKey);
+  useEffect(() => {
+    if (prevSelKey.current === selKey) return;
+    prevSelKey.current = selKey;
+    const map = mapRef.current?.getMap();
+    if (!map || !isGlobe) return;
+    for (const id of ['proximity-rings', 'active-route', 'flight-trail']) {
+      (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
+    }
+  }, [selKey, isGlobe]);
+  useEffect(() => {
+    altitudeLayerRef.current?.setSelected(
+      selectedEntity ? { type: selectedEntity.type, id: selectedEntity.id } : null,
+    );
+  }, [selectedEntity, mapReady, isGlobe]);
+  const drawnSelected = useCallback(
+    () => (isGlobe && selectedEntity ? (altitudeLayerRef.current?.selectedLngLat() ?? null) : null),
+    [isGlobe, selectedEntity],
+  );
+  const trailForMap = useMemo(() => {
+    const at = drawnSelected();
+    const lastSeg = trailGeoJSON?.features[trailGeoJSON.features.length - 1];
+    if (!at || !trailGeoJSON || lastSeg?.geometry.type !== 'LineString') return trailGeoJSON;
+    return {
+      ...trailGeoJSON,
+      features: [
+        ...trailGeoJSON.features.slice(0, -1),
+        { ...lastSeg, geometry: { ...lastSeg.geometry, coordinates: [lastSeg.geometry.coordinates[0], at] } },
+      ],
+    };
+  }, [trailGeoJSON, drawnSelected]);
+  const routeForMap = useMemo(() => {
+    const at = drawnSelected();
+    if (!at || !activeRouteGeoJSON) return activeRouteGeoJSON;
+    return {
+      ...activeRouteGeoJSON,
+      features: activeRouteGeoJSON.features.map((f) =>
+        f.geometry.type === 'LineString' &&
+        (f.properties?.type === 'route-origin' || f.properties?.type === 'route-dest')
+          ? { ...f, geometry: { ...f.geometry, coordinates: greatCircleLine(at, f.geometry.coordinates[f.geometry.coordinates.length - 1]) } }
+          : f,
+      ),
+    };
+  }, [activeRouteGeoJSON, drawnSelected]);
+  const ringsForMap = useMemo(() => {
+    const at = drawnSelected();
+    return at && proximityRingsGeoJSON ? buildProximityRingsGeoJSON(at[1], at[0], [10, 50, 100]) : proximityRingsGeoJSON;
+  }, [proximityRingsGeoJSON, drawnSelected]);
+  useImperativeSource(mapForHook, 'satellites', isGlobe ? null : satellitesGeoJSON);
   useImperativeSource(mapForHook, 'tinygs', tinygsGeoJSON);
   useImperativeSource(mapForHook, 'cctv', cctvGeoJSON, 75);
   useImperativeSource(mapForHook, 'kiwisdr', kiwisdrGeoJSON, 75);
   useImperativeSource(mapForHook, 'psk-reporter', pskReporterGeoJSON, 75);
   useImperativeSource(mapForHook, 'satnogs', satnogsGeoJSON, 75);
   useImperativeSource(mapForHook, 'scanners', scannerGeoJSON, 75);
+  useImperativeSource(mapForHook, 'live-tv', liveTvGeoJSON, 75);
+  useImperativeSource(mapForHook, 'radio-stations', radioStationsGeoJSON, 75);
   useImperativeSource(mapForHook, 'firms-fires', firmsGeoJSON, 900);
   useImperativeSource(mapForHook, 'internet-outages', internetOutagesGeoJSON, 100);
   useImperativeSource(mapForHook, 'datacenters', dataCentersGeoJSON, 120);
@@ -2066,7 +2765,13 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'wastewater-source', wastewaterGeoJSON, 100);
   useImperativeSource(mapForHook, 'crowdthreat-source', crowdthreatGeoJSON, 100);
   useImperativeSource(mapForHook, 'malware-source', malwareGeoJSON, 100);
-  useImperativeSource(mapForHook, 'telegram-osint-source', telegramOsintGeoJSONPlaced, 100);
+  useImperativeSource(
+    mapForHook,
+    'telegram-osint-source',
+    isGlobe ? telegramOsintGeoJSON : telegramOsintGeoJSONPlaced,
+    100,
+  );
+  useImperativeSource(mapForHook, 'news-ground', newsGroundGeoJSON, 150);
   useImperativeSource(mapForHook, 'submarine-cables-source', submarineCablesGeoJSON, 600);
   useImperativeSource(mapForHook, 'ships', shipsGeoJSON, 75);
   useImperativeSource(mapForHook, 'meshtastic-source', meshtasticGeoJSON, 60);
@@ -2079,7 +2784,7 @@ const MaplibreViewer = ({
   const routeReportFC = useMemo(() => routeReportGeoJSON(routeReport), [routeReport]);
   useImperativeSource(mapForHook, 'route-report', routeReportFC);
   // Remaining reactive sources → imperative (avoids React reconciling FeatureCollections)
-  useImperativeSource(mapForHook, 'night-overlay', nightGeoJSON, 250);
+  useImperativeSource(mapForHook, 'night-overlay', isGlobe ? null : nightGeoJSON, 250);
   // Twilight feather: the terminator line alone (no polygon closing edges), drawn wide and
   // blurred over the night fill's hard edge so day fades into night instead of a seam.
   const terminatorLine = useMemo<GeoJSON.FeatureCollection>(() => {
@@ -2091,7 +2796,7 @@ const MaplibreViewer = ({
       features: line.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }] : [],
     };
   }, [nightGeoJSON]);
-  useImperativeSource(mapForHook, 'night-twilight', terminatorLine, 250);
+  useImperativeSource(mapForHook, 'night-twilight', isGlobe ? null : terminatorLine, 250);
   useImperativeSource(mapForHook, 'frontlines', frontlineGeoJSON, 200);
   useImperativeSource(mapForHook, 'earthquakes', earthquakesGeoJSON, 100);
   useImperativeSource(mapForHook, 'gps-jamming', jammingGeoJSON, 150);
@@ -2104,10 +2809,10 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'weather-alerts-source', weatherAlertsGeoJSON, 120);
   useImperativeSource(mapForHook, 'weather-alert-labels-source', weatherAlertLabelsGeoJSON, 120);
   useImperativeSource(mapForHook, 'carriers', carriersGeoJSON, 75);
-  useImperativeSource(mapForHook, 'active-route', activeRouteGeoJSON, 50);
-  useImperativeSource(mapForHook, 'flight-trail', trailGeoJSON, 40);
+  useImperativeSource(mapForHook, 'active-route', routeForMap, 50);
+  useImperativeSource(mapForHook, 'flight-trail', trailForMap, 40);
   useImperativeSource(mapForHook, 'predictive-path', predictiveGeoJSON, 40);
-  useImperativeSource(mapForHook, 'proximity-rings', proximityRingsGeoJSON, 60);
+  useImperativeSource(mapForHook, 'proximity-rings', ringsForMap, 60);
 
   const interactiveLayerIdsRef = useRef<string[]>([]);
   useEffect(() => {
@@ -2224,6 +2929,10 @@ const MaplibreViewer = ({
   const handleMouseMove = useCallback(
     (evt: MapLayerMouseEvent) => {
       if (onMouseCoords) onMouseCoords({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
+      const globeModelHit =
+        isGlobe && !evt.originalEvent.buttons && !evt.target.isMoving()
+          ? altitudeLayerRef.current?.pick(evt.point.x, evt.point.y)
+          : null;
       if (hoverFrameRef.current !== null) cancelAnimationFrame(hoverFrameRef.current);
       const point = evt.point;
       hoverFrameRef.current = requestAnimationFrame(() => {
@@ -2231,12 +2940,12 @@ const MaplibreViewer = ({
         if (hoverSuppressedRef.current) return;
         const picked = pickTrackAt(point);
         setHoverRing(picked);
-        setHoverCursor(picked ? 'pointer' : undefined);
+        setHoverCursor(picked || globeModelHit ? 'pointer' : undefined);
         const summary = summarizeHover(pickAllAt(point));
         setHoverTip(summary ? { x: point.x, y: point.y, summary } : null);
       });
     },
-    [onMouseCoords, pickTrackAt, pickAllAt, setHoverRing],
+    [onMouseCoords, pickTrackAt, pickAllAt, setHoverRing, isGlobe],
   );
 
   const handleMouseLeave = useCallback(() => {
@@ -2251,6 +2960,7 @@ const MaplibreViewer = ({
 
   return (
     <div
+      data-map-projection={isGlobe ? 'globe' : 'flat'}
       className={`relative h-full w-full z-0 isolate ${selectedEntity && ['region_dossier', 'gdelt', 'liveuamap', 'news', 'telegram_osint', 'gt_risk'].includes(selectedEntity.type) ? 'map-focus-active' : ''}`}
       style={pinPlacementMode || sarAoiDropMode ? { cursor: 'crosshair' } : undefined}
     >
@@ -2260,10 +2970,12 @@ const MaplibreViewer = ({
       <Map
         ref={mapRef}
         reuseMaps
+        canvasContextAttributes={{ antialias: true }}
         maxTileCacheSize={200}
         fadeDuration={0}
         style={{ width: '100%', height: '100%' }}
         initialViewState={initialViewState}
+        projection={isGlobe ? 'globe' : 'mercator'}
         onMoveStart={() => {
           setIsMapInteracting((prev) => (prev ? prev : true));
         }}
@@ -2352,7 +3064,24 @@ const MaplibreViewer = ({
               return;
             }
           }
-          if (!isBlankMapClick(hitFeatures) && hitFeatures) {
+          const storyLayers = ['news-ground-layer', 'telegram-osint-layer'].filter((id) => e.target.getLayer(id));
+          const groundStory =
+            hitFeatures?.some((f) => f.layer?.id === 'news-ground-layer' || f.layer?.id === 'telegram-osint-layer') ||
+            (isGlobe && storyLayers.length > 0 && e.target.queryRenderedFeatures(e.point, { layers: storyLayers }).length > 0);
+          const directPick = isGlobe ? altitudeLayerRef.current?.pick(e.point.x, e.point.y, 0, true) : null;
+          const altitudePick =
+            isGlobe && !groundStory ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : directPick;
+          if (altitudePick) {
+            const pickProps = altitudePick.props as Record<string, string | number | undefined>;
+            const clickedModel = {
+              id: pickProps.id as string | number,
+              type: String(pickProps.type ?? ''),
+              name: pickProps.name as string | undefined,
+              media_url: pickProps.media_url as string | undefined,
+              extra: pickProps,
+            };
+            onEntityClick?.(sameTrack(selectedEntity, clickedModel) ? null : clickedModel);
+          } else if (!isBlankMapClick(hitFeatures) && hitFeatures) {
             // SAR AOI fill spans large polygons (often hundreds of km wide)
             // and renders above entity layers. If an entity (flight, ship,
             // SDR receiver, etc.) is also under the cursor, prefer it — the
@@ -2360,7 +3089,10 @@ const MaplibreViewer = ({
             const nonAoiFeature = hitFeatures.find(
               (f) => f.layer?.id !== 'sar-aois-fill',
             );
-            const feature = nonAoiFeature ?? hitFeatures[0];
+            const storyFeature = hitFeatures.find(
+              (f) => f.layer?.id === 'news-ground-layer' || f.layer?.id === 'telegram-osint-layer',
+            );
+            const feature = storyFeature ?? nonAoiFeature ?? hitFeatures[0];
             const props = feature.properties || {};
 
             // If the clicked feature is a cluster, zoom into it instead of selecting an entity
@@ -2605,11 +3337,11 @@ const MaplibreViewer = ({
             <Layer
               id="night-overlay-layer"
               type="fill"
+              layout={{ visibility: isGlobe ? 'none' : 'visible' }}
               paint={{
                 // light tone: a faint blue dusk instead of a grey lens
-                'fill-color': theme === 'light' ? '#1d3a66' : '#0a0e1a',
-                // softer on the light basemap so the terminator isn't a hard grey slab
-                'fill-opacity': theme === 'light' ? 0.08 : 0.35,
+                'fill-color': theme === 'light' ? '#1d3a66' : isGlobe ? '#01040c' : '#0a0e1a',
+                'fill-opacity': theme === 'light' ? 0.08 : isGlobe ? 0.55 : 0.35,
                 'fill-antialias': true,
               }}
             />
@@ -2620,11 +3352,12 @@ const MaplibreViewer = ({
             <Layer
               id="night-twilight-layer"
               type="line"
+              layout={{ visibility: isGlobe ? 'none' : 'visible' }}
               paint={{
-                'line-color': theme === 'light' ? '#1d3a66' : '#0a0e1a',
+                'line-color': theme === 'light' ? '#1d3a66' : isGlobe ? '#01040c' : '#0a0e1a',
                 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 180, 4, 320, 7, 460],
                 'line-blur': ['interpolate', ['linear'], ['zoom'], 1, 180, 4, 320, 7, 460],
-                'line-opacity': theme === 'light' ? 0.08 : 0.34,
+                'line-opacity': theme === 'light' ? 0.08 : isGlobe ? 0.5 : 0.34,
               }}
             />
           </Source>
@@ -3264,6 +3997,7 @@ const MaplibreViewer = ({
             id="tinygs-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': 'svgLoRaSat',
               'icon-size': 0.8,
               'icon-allow-overlap': true,
@@ -3345,6 +4079,85 @@ const MaplibreViewer = ({
             layout={{
               'icon-image': 'svgScannerTower',
               'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.5, 8, 0.8, 14, 1.0],
+              'icon-allow-overlap': true,
+            }}
+          />
+        </Source>
+
+
+        {
+}
+        <Source id="live-tv" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="live-tv-glow"
+            type="circle"
+            paint={{
+              'circle-translate': ['interpolate', ['linear'], ['zoom'], 1, ['literal', [19.6, 0]], 4, ['literal', [23.8, 0]], 8, ['literal', [28, 0]]],
+              'circle-radius': ['interpolate', ['linear'], ['get', 'channel_count'], 1, 10, 20, 16, 100, 24, 300, 30],
+              'circle-color': 'rgba(245, 158, 11, 0.10)',
+              'circle-stroke-width': 1,
+              'circle-stroke-color': 'rgba(245, 158, 11, 0.45)',
+              'circle-blur': 0.3,
+            }}
+          />
+          <Layer
+            id="live-tv-layer"
+            type="symbol"
+            layout={{
+              'icon-image': 'svgLiveTv',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.7, 4, 0.85, 8, 1],
+              'icon-offset': [28, 0],
+              'icon-allow-overlap': true,
+              'text-field': ['concat', ['to-string', ['get', 'channel_count']], ' CH'],
+              'text-size': 9,
+              'text-offset': ['interpolate', ['linear'], ['zoom'], 1, ['literal', [2.18, 1.7]], 4, ['literal', [2.64, 1.7]], 8, ['literal', [3.11, 1.7]]],
+              'text-allow-overlap': false,
+              'text-optional': true,
+              'text-font': ['Noto Sans Bold'],
+            }}
+            paint={{
+              'text-color': '#bef264',
+              'text-halo-color': '#000000',
+              'text-halo-width': 1.5,
+            }}
+          />
+        </Source>
+
+        <Source id="radio-stations" type="geojson" data={EMPTY_FC} cluster={true} clusterRadius={40} clusterMaxZoom={12}>
+          <Layer
+            id="radio-clusters"
+            type="circle"
+            filter={['has', 'point_count']}
+            paint={{
+              'circle-radius': ['step', ['get', 'point_count'], 10, 10, 14, 50, 18, 200, 24],
+              'circle-color': 'rgba(139, 92, 246, 0.35)',
+              'circle-stroke-width': 1.5,
+              'circle-stroke-color': '#a78bfa',
+            }}
+          />
+          <Layer
+            id="radio-cluster-count"
+            type="symbol"
+            filter={['has', 'point_count']}
+            layout={{
+              'text-field': '{point_count_abbreviated}',
+              'text-size': 10,
+              'text-allow-overlap': true,
+              'text-font': ['Noto Sans Bold'],
+            }}
+            paint={{
+              'text-color': '#ede9fe',
+              'text-halo-color': '#000000',
+              'text-halo-width': 1.2,
+            }}
+          />
+          <Layer
+            id="radio-layer"
+            type="symbol"
+            filter={['!', ['has', 'point_count']]}
+            layout={{
+              'icon-image': 'svgRadioStation',
+              'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.6, 8, 0.85, 14, 1],
               'icon-allow-overlap': true,
             }}
           />
@@ -4349,8 +5162,9 @@ const MaplibreViewer = ({
           <Layer
             id="telegram-osint-layer"
             type="circle"
-            minzoom={2}
+            minzoom={isGlobe ? 0 : 2}
             paint={{
+              'circle-pitch-alignment': isGlobe ? 'map' : 'viewport',
               'circle-radius': [
                 'interpolate',
                 ['linear'],
@@ -4363,11 +5177,56 @@ const MaplibreViewer = ({
                 ['case', ['>', ['get', 'post_count'], 1], 26, 22],
               ],
               'circle-color': '#ef4444',
-              'circle-stroke-width': 1,
+              'circle-stroke-width': isGlobe ? 2 : 1,
               'circle-stroke-color': '#fca5a5',
               // Keep a visible MapLibre fallback while the HTML pins are
-              // temporarily suppressed during map interaction.
-              'circle-opacity': 0.65,
+              'circle-opacity': isGlobe ? 0.85 : 0.65,
+            }}
+          />
+        </Source>
+
+        <Source id="news-ground" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="news-ground-glow"
+            type="circle"
+            paint={{
+              'circle-pitch-alignment': 'map',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 13, 4, 18, 8, 26],
+              'circle-color': [
+                'step',
+                ['get', 'risk'],
+                '#22d3ee',
+                4,
+                '#eab308',
+                7,
+                '#f97316',
+                9,
+                '#ef4444',
+              ],
+              'circle-opacity': 0.18,
+              'circle-blur': 0.6,
+            }}
+          />
+          <Layer
+            id="news-ground-layer"
+            type="circle"
+            paint={{
+              'circle-pitch-alignment': 'map',
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 6, 4, 8, 8, 12],
+              'circle-color': ['step', ['get', 'risk'], '#0b3440', 4, '#3d3209', 7, '#43230b', 9, '#45110f'],
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': [
+                'step',
+                ['get', 'risk'],
+                '#22d3ee',
+                4,
+                '#eab308',
+                7,
+                '#f97316',
+                9,
+                '#ef4444',
+              ],
+              'circle-opacity': 0.9,
             }}
           />
         </Source>
@@ -4684,6 +5543,7 @@ const MaplibreViewer = ({
             id="commercial-flights-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 8, 1.0, 12, 2.0],
               'icon-allow-overlap': true,
@@ -4699,6 +5559,7 @@ const MaplibreViewer = ({
             id="private-flights-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 8, 1.0, 12, 2.0],
               'icon-allow-overlap': true,
@@ -4714,6 +5575,7 @@ const MaplibreViewer = ({
             id="private-jets-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 8, 1.0, 12, 2.0],
               'icon-allow-overlap': true,
@@ -4729,6 +5591,7 @@ const MaplibreViewer = ({
             id="military-flights-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 8, 1.0, 12, 2.0],
               'icon-allow-overlap': true,
@@ -4929,6 +5792,7 @@ const MaplibreViewer = ({
           <Layer
             id="tracked-flights-halo"
             type="circle"
+            layout={{ visibility: isGlobe ? 'none' : 'visible' }}
             filter={[
               'any',
               ['==', ['get', 'iconId'], 'svgPotusPlane'],
@@ -4947,6 +5811,7 @@ const MaplibreViewer = ({
             id="tracked-flights-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': [
                 'interpolate', ['linear'], ['zoom'],
@@ -4979,6 +5844,7 @@ const MaplibreViewer = ({
             id="uav-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 8, 1.0, 12, 2.0],
               'icon-allow-overlap': true,
@@ -5001,6 +5867,7 @@ const MaplibreViewer = ({
             zoom={mapZoom}
             inView={inView}
             interpFlight={interpFlight}
+            modelPoint={isGlobe ? drawnModelPoint : null}
           />
         )}
 
@@ -5021,7 +5888,12 @@ const MaplibreViewer = ({
 
         {/* HTML labels for UAVs (orange names) */}
         {uavGeoJSON && !selectedEntity && !isMapInteracting && data?.uavs && (
-          <UavLabels uavs={data.uavs} inView={inView} zoom={mapZoom} />
+          <UavLabels
+            uavs={data.uavs}
+            inView={inView}
+            zoom={mapZoom}
+            modelPoint={isGlobe ? drawnModelPoint : null}
+          />
         )}
 
         {/* HTML labels for earthquakes (yellow) - only show when zoomed in (~2000 miles = zoom ~5) */}
@@ -5035,6 +5907,7 @@ const MaplibreViewer = ({
         {/* Maplibre HTML Custom Markers for high-importance Threat Overlays (highest z-index) */}
         {activeLayers.global_incidents && !isMapInteracting && (
           <ThreatMarkers
+            groundMode={isGlobe}
             spreadAlerts={spreadAlerts}
             zoom={mapZoom}
             selectedEntity={selectedEntity}
@@ -5046,7 +5919,7 @@ const MaplibreViewer = ({
           />
         )}
 
-        {activeLayers.telegram_osint && !isMapInteracting && telegramOsintGeoJSONPlaced?.features?.length ? (
+        {activeLayers.telegram_osint && !isGlobe && !isMapInteracting && telegramOsintGeoJSONPlaced?.features?.length ? (
           <TelegramOsintMarkers
             features={telegramOsintGeoJSONPlaced.features}
             onEntityClick={onEntityClick}
@@ -5060,6 +5933,7 @@ const MaplibreViewer = ({
           <Layer
             id="satellites-iss-halo"
             type="circle"
+            layout={{ visibility: isGlobe ? 'none' : 'visible' }}
             filter={['==', ['get', 'isISS'], true]}
             paint={{
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 10, 3, 14, 6, 18, 10, 24],
@@ -5074,6 +5948,7 @@ const MaplibreViewer = ({
             id="satellites-layer"
             type="symbol"
             layout={{
+              visibility: isGlobe ? 'none' : 'visible',
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 3, 0.5, 6, 0.7, 10, 1.0],
               'icon-allow-overlap': true,
@@ -5107,6 +5982,8 @@ const MaplibreViewer = ({
             return (
               <SatellitePopup
                 sat={sat}
+                followModel={isGlobe}
+                popupRef={satPopupRef}
                 maneuverAlert={maneuverAlert}
                 onClose={() => onEntityClick?.(null)}
               />
@@ -5725,6 +6602,9 @@ const MaplibreViewer = ({
               </Popup>
             );
           })()}
+
+
+        <MediaWindows />
 
         {/* SIGINT signal click popup */}
         {selectedEntity?.type === 'sigint' &&
@@ -6442,6 +7322,7 @@ const MaplibreViewer = ({
               lng={pinLng}
               fetchedAt={data.telegram_osint.timestamp}
               onClose={() => onEntityClick?.(null)}
+              fitToScreen={isGlobe}
             />
           );
         })()}
@@ -7030,6 +7911,15 @@ const MaplibreViewer = ({
                 sourceAgency={sourceAgency}
                 cameraId={String(selectedEntity.id || '')}
                 onClose={() => onEntityClick(null)}
+                onKeepOpen={() => {
+                  openMediaWindow({
+                    id: `cctv-${String(selectedEntity.id || rawUrl)}`,
+                    kind: 'cctv',
+                    title: cameraName,
+                    data: { url, rawUrl, mediaType: mt, isVideo, cameraName, sourceAgency, cameraId: String(selectedEntity.id || '') },
+                  });
+                  onEntityClick(null);
+                }}
               />
             );
           })()}
