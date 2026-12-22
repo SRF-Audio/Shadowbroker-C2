@@ -128,6 +128,8 @@
     {"title": "Load airline names from standing data CSV (816 follow-up)", "kind": "unclassified", "pr": 325, "fork_issues": []},
     {"title": "Send Airframes API key in X-API-Key header", "kind": "unclassified", "pr": 324, "fork_issues": []},
     {"title": "Draw the secondary ring dashed magenta", "kind": "unclassified", "pr": 328, "fork_issues": []},
-    {"title": "Add BRAA line between selected tracks", "kind": "feature", "pr": 329, "fork_issues": [49]}
+    {"title": "Add BRAA line between selected tracks", "kind": "feature", "pr": 329, "fork_issues": [49]},
+    {"title": "Add true/magnetic bearing toggle to the BRAA line", "kind": "unclassified", "pr": 332, "fork_issues": []},
+    {"title": "Sync fork with upstream b6d9fa9", "kind": "unclassified", "pr": 326, "fork_issues": []}
   ]
 }
