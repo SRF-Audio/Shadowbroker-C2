@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 10
     permissions:
       contents: read
