@@ -126,6 +126,8 @@
     {"title": "Build and publish images on the Buildah runner", "kind": "unclassified", "pr": 319, "fork_issues": []},
     {"title": "Fix Buildah image builds that fail at apt-get", "kind": "unclassified", "pr": 321, "fork_issues": []},
     {"title": "Load airline names from standing data CSV (816 follow-up)", "kind": "unclassified", "pr": 325, "fork_issues": []},
-    {"title": "Send Airframes API key in X-API-Key header", "kind": "unclassified", "pr": 324, "fork_issues": []}
+    {"title": "Send Airframes API key in X-API-Key header", "kind": "unclassified", "pr": 324, "fork_issues": []},
+    {"title": "Draw the secondary ring dashed magenta", "kind": "unclassified", "pr": 328, "fork_issues": []},
+    {"title": "Add BRAA line between selected tracks", "kind": "feature", "pr": 329, "fork_issues": [49]}
   ]
 }
