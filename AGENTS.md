@@ -120,3 +120,4 @@ The workflow authenticates with a classic personal access token with only the `p
 - `frontend/src/lib/trackKinematics.ts` is the one place for track geometry: projection by time, distance, bearing, closure rate and relative geometry. Velocity vectors, the measurement line, BRAA fields, bullseye readouts and hover call it; none of them reimplement the math.
 - Internals are SI: metres, metres per second, seconds. Latitude, longitude and bearings are degrees, bearings true. Nautical miles, knots and any other display unit are converted only at the edge with the helpers in that file.
 - A track with no finite positive speed or no finite heading has zero velocity.
+- Velocity vectors come from `frontend/src/lib/velocityVector.ts`, which calls `projectPosition`. The vector time (1, 2 or 5 minutes, default 5) is a per-browser presentation choice in `frontend/src/lib/vectorTime.ts`. Vectors draw for the primary and secondary tracks only and never for a stationary track.

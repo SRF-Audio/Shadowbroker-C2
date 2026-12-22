@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import ScaleBar from '@/components/ScaleBar';
 import { UNIT_SYSTEM_STORAGE_KEY, readUnitSystem } from '@/lib/unitSystem';
+import { VECTOR_MINUTES_STORAGE_KEY } from '@/lib/vectorTime';
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -55,5 +56,15 @@ describe('scale bar unit system', () => {
   it('ignores an unrecognised stored value', () => {
     localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'furlongs');
     expect(readUnitSystem()).toBe('nautical');
+  });
+
+  it('cycles the velocity vector time through 1, 2 and 5 minutes', () => {
+    mount();
+    expect(screen.getByRole('button', { name: 'Vector 5 min' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vector 5 min' }));
+    expect(screen.getByRole('button', { name: 'Vector 1 min' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vector 1 min' }));
+    expect(screen.getByRole('button', { name: 'Vector 2 min' })).toBeTruthy();
+    expect(localStorage.getItem(VECTOR_MINUTES_STORAGE_KEY)).toBe('2');
   });
 });
