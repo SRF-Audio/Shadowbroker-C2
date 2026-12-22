@@ -249,9 +249,9 @@
       47
     ],
     "fork_pr": 333,
-    "fork_pr_state": "open",
+    "fork_pr_state": "merged",
     "issue": 50,
-    "issue_state": "open",
+    "issue_state": "closed",
     "priority": 22,
     "upstream_blocked_by": [],
     "upstream_issues": [],
