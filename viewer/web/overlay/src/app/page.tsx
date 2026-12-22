@@ -200,20 +200,16 @@ export default function ViewerDashboard() {
       if (l !== null) setLeftOpen(l === 'true');
       if (r !== null) setRightOpen(r === 'true');
     }
-    // Parse optional deep link (?lat=...&lng=...&z=...&layer=...) for direct fly-to from Discord/links.
     const deepLink = parseMapDeepLink(window.location.search);
     deepLinkRef.current = deepLink;
-    // A link ending in #skill opens the agent skill screen directly.
     if (window.location.hash === '#skill') {
       setSkillOpen(true);
       return;
     }
-    // Deep links skip the first-visit explainer so the map flies straight to the requested target.
     if (deepLink) {
       localStorage.setItem('sb_viewer_about_seen', '1');
       return;
     }
-    // First visit: say what this page is.
     if (localStorage.getItem('sb_viewer_about_seen') !== '1') {
       setAboutOpen(true);
       localStorage.setItem('sb_viewer_about_seen', '1');
@@ -438,7 +434,6 @@ export default function ViewerDashboard() {
     [],
   );
 
-  // Execute URL deep-link fly-to once MapLibre and initial public layers have mounted.
   useEffect(() => {
     if (!secondaryBootReady || deepLinkFlownRef.current) return;
     const dl = deepLinkRef.current;
