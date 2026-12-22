@@ -2962,7 +2962,7 @@ const MaplibreViewer = ({
         const picked = pickTrackAt(point);
         setHoverRing(picked);
         setHoverCursor(picked || globeModelHit ? 'pointer' : undefined);
-        const summary = summarizeHover(pickAllAt(point));
+        const summary = summarizeHover(withModelHit(pickAllAt(point), globeModelHit?.props));
         hoverQuickViewRef.current?.update(summary ? { x: point.x, y: point.y, summary } : null);
       });
     },
