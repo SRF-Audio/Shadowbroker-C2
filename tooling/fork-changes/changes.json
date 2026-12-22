@@ -143,6 +143,7 @@
     {"title": "Show the hover quick-view without re-rendering the map", "kind": "feature", "pr": 356, "fork_issues": [42]},
     {"title": "Store flight trails in compact arrays (re-cut from upstream main)", "kind": "fix", "pr": 353, "fork_issues": [355]},
     {"title": "Measure ruler distance with the shared kinematics module", "kind": "unclassified", "pr": 354, "fork_issues": []},
-    {"title": "Take popup text and fire intensity from the backend", "kind": "fix", "pr": 358, "fork_issues": [141]}
+    {"title": "Take popup text and fire intensity from the backend", "kind": "fix", "pr": 358, "fork_issues": [141]},
+    {"title": "Push arm64 images with skopeo instead of buildx", "kind": "unclassified", "pr": 361, "fork_issues": []}
   ]
 }
