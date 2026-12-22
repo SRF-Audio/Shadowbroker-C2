@@ -196,6 +196,7 @@ import { useImperativeSource } from '@/components/map/hooks/useImperativeSource'
 import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { selectionOpacity } from '@/components/map/selectionDim';
 import SecondaryTrackMarker from '@/components/map/SecondaryTrackMarker';
+import BraaLine from '@/components/map/BraaLine';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
   hitRadiusFor,
@@ -2846,6 +2847,12 @@ const MaplibreViewer = ({
     void interpTick;
     return getSelectedEntityLiveCoords(secondaryTrack, secondaryEntity?.type);
   }, [secondaryTrack, secondaryEntity?.type, getSelectedEntityLiveCoords, interpTick]);
+
+  const primaryPosition = useMemo<[number, number] | null>(() => {
+    void interpTick;
+    if (!selectedEntity) return null;
+    return getSelectedEntityLiveCoords(findSelectedEntity(selectedEntity, data));
+  }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick]);
 
   const secondaryLabel = secondaryEntity
     ? String(
@@ -5742,6 +5749,7 @@ const MaplibreViewer = ({
         </Source>
 
         <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <BraaLine primary={primaryPosition} secondary={secondaryPosition} />
         <SecondaryTrackMarker
           position={secondaryPosition}
           label={secondaryLabel}
