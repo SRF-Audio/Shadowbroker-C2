@@ -50,7 +50,7 @@ import { classifyAircraft } from '@/utils/aircraftClassification';
 import { isGrounded } from '@/lib/aircraftGrounded';
 import { MISSION_ICON_MAP } from '@/components/map/icons/SatelliteIcons';
 import { weatherIconId } from '@/components/map/icons/AircraftIcons';
-import { interpolatePosition, projectPoint } from '@/utils/positioning';
+import { projectPoint } from '@/utils/positioning';
 import type { ShodanSearchMatch } from '@/types/shodan';
 
 type FC = GeoJSON.FeatureCollection | null;
@@ -83,58 +83,6 @@ export function findSelectedEntity(
     default:
       return null;
   }
-}
-
-// ─── Predictive Vector ──────────────────────────────────────────────────────
-
-/** Build a dotted line projecting forward ~5 minutes from the entity's current heading + speed. */
-type PredictiveEntity = {
-  lat: number;
-  lng: number;
-  true_track?: number;
-  cog?: number;
-  heading?: number;
-  speed_knots?: number | null;
-  sog?: number | null;
-  alt?: number | null;
-};
-
-export function buildPredictiveGeoJSON(entity: PredictiveEntity | null): FC {
-  if (!entity || entity.lat == null || entity.lng == null) return null;
-  const heading = entity.true_track || entity.cog || entity.heading;
-  const speed = entity.speed_knots || entity.sog;
-  if (!heading && heading !== 0) return null;
-  if (!speed || speed <= 0) return null;
-  // Skip grounded aircraft
-  if (entity.alt != null && entity.alt <= 100 && !entity.sog) return null;
-
-  const steps = [60, 120, 180, 240, 300]; // 1–5 minutes
-  const coords: [number, number][] = [[entity.lng, entity.lat]];
-  for (const dt of steps) {
-    const [lat, lng] = interpolatePosition(entity.lat, entity.lng, heading, speed, dt, 0, 600);
-    coords.push([lng, lat]);
-  }
-
-  const endCoord = coords[coords.length - 1];
-  return {
-    type: 'FeatureCollection' as const,
-    features: [
-      {
-        type: 'Feature' as const,
-        properties: { type: 'predictive-line' },
-        geometry: { type: 'LineString' as const, coordinates: coords },
-      },
-      {
-        type: 'Feature' as const,
-        properties: {
-          type: 'predictive-endpoint',
-          minutes: steps[steps.length - 1] / 60,
-          distance_nm: (speed * steps[steps.length - 1]) / 3600,
-        },
-        geometry: { type: 'Point' as const, coordinates: endCoord },
-      },
-    ],
-  };
 }
 
 // ─── Proximity Rings ────────────────────────────────────────────────────────

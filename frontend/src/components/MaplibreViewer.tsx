@@ -195,7 +195,10 @@ import { EMPTY_FC } from '@/components/map/mapConstants';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { selectionOpacity } from '@/components/map/selectionDim';
-import SecondaryTrackMarker from '@/components/map/SecondaryTrackMarker';
+import SecondaryTrackMarker, { SECONDARY_OVERLAY_COLOR } from '@/components/map/SecondaryTrackMarker';
+import VelocityVectors from '@/components/map/VelocityVectors';
+import { buildVelocityVector } from '@/lib/velocityVector';
+import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
@@ -280,7 +283,6 @@ import {
   buildSatellitesGeoJSON,
   buildCarriersGeoJSON,
   findSelectedEntity,
-  buildPredictiveGeoJSON,
   buildProximityRingsGeoJSON,
   buildUkraineAlertsGeoJSON,
   buildUkraineAlertLabelsGeoJSON,
@@ -1974,36 +1976,6 @@ const MaplibreViewer = ({
     return { type: 'FeatureCollection' as const, features };
   }, [selectedEntity, data, selectedTrailPoints, getSelectedEntityLiveCoords, interpTick]);
 
-  // Predictive vector GeoJSON: dotted line projecting ~5 min ahead based on heading + speed
-  // Skip when entity has a known route (origin+dest) — the route line already shows where it's going
-  const predictiveEntityRef = useRef<Record<string, unknown> | null>(null);
-  const predictiveGeoJSON = useMemo(() => {
-    void interpTick;
-    predictiveEntityRef.current = null;
-    const entity = findSelectedEntity(selectedEntity, data);
-    if (dynamicRoute?.orig_loc || dynamicRoute?.dest_loc) {
-      return null;
-    }
-    if (
-      entity &&
-      'dest_name' in entity &&
-      entity.dest_name &&
-      entity.dest_name !== 'UNKNOWN'
-    ) {
-      return null;
-    }
-    const currentLoc =
-      (isGlobe && selectedEntity ? altitudeLayerRef.current?.selectedLngLat() : null) ??
-      getSelectedEntityLiveCoords(entity);
-    if (!entity || !currentLoc) return buildPredictiveGeoJSON(entity);
-    predictiveEntityRef.current = entity as unknown as Record<string, unknown>;
-    return buildPredictiveGeoJSON({
-      ...entity,
-      lng: currentLoc[0],
-      lat: currentLoc[1],
-    });
-  }, [selectedEntity, data, dynamicRoute, getSelectedEntityLiveCoords, interpTick, isGlobe]);
-
   // Proximity range rings: 10nm, 50nm, 100nm around selected entity
   const proximityRingsGeoJSON = useMemo(() => {
     void interpTick;
@@ -2023,20 +1995,6 @@ const MaplibreViewer = ({
       FLIGHT_SELECTION_TYPES.has(selectedEntity.type),
     );
   }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick]);
-
-  const vectorTip = useMemo((): VectorTip | null => {
-    const endpoint = predictiveGeoJSON?.features.find(
-      (f) => f.properties?.type === 'predictive-endpoint',
-    );
-    if (!endpoint || endpoint.geometry.type !== 'Point') return null;
-    const [lng, lat] = endpoint.geometry.coordinates;
-    return {
-      lng,
-      lat,
-      distanceNm: Number(endpoint.properties?.distance_nm),
-      minutes: Number(endpoint.properties?.minutes),
-    };
-  }, [predictiveGeoJSON]);
 
   const news = data?.news;
   const spreadAlerts = useMemo(() => {
@@ -2653,12 +2611,6 @@ const MaplibreViewer = ({
       try {
         const rings = map.getSource('proximity-rings') as maplibregl.GeoJSONSource | undefined;
         rings?.setData(buildProximityRingsGeoJSON(at[1], at[0], [10, 50, 100]) as GeoJSON.FeatureCollection);
-        const predEntity = predictiveEntityRef.current;
-        const predSrc = map.getSource('predictive-path') as maplibregl.GeoJSONSource | undefined;
-        if (predEntity && predSrc) {
-          const pred = buildPredictiveGeoJSON({ ...predEntity, lng: at[0], lat: at[1] } as never);
-          if (pred) predSrc.setData(pred as GeoJSON.FeatureCollection);
-        }
         const route = activeRouteRef.current;
         const src = map.getSource('active-route') as maplibregl.GeoJSONSource | undefined;
         if (route && src) {
@@ -2811,7 +2763,6 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'carriers', carriersGeoJSON, 75);
   useImperativeSource(mapForHook, 'active-route', routeForMap, 50);
   useImperativeSource(mapForHook, 'flight-trail', trailForMap, 40);
-  useImperativeSource(mapForHook, 'predictive-path', predictiveGeoJSON, 40);
   useImperativeSource(mapForHook, 'proximity-rings', ringsForMap, 60);
 
   const interactiveLayerIdsRef = useRef<string[]>([]);
@@ -2853,6 +2804,47 @@ const MaplibreViewer = ({
     if (!selectedEntity) return null;
     return getSelectedEntityLiveCoords(findSelectedEntity(selectedEntity, data));
   }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick]);
+
+  const [vectorMinutes] = useVectorMinutes();
+
+  const primaryVector = useMemo(
+    () =>
+      trackReadout
+        ? buildVelocityVector(
+            {
+              position: [trackReadout.lng, trackReadout.lat],
+              speedKnots: trackReadout.speedKnots,
+              headingDeg: trackReadout.heading,
+            },
+            vectorMinutes,
+          )
+        : null,
+    [trackReadout, vectorMinutes],
+  );
+
+  const secondaryVector = useMemo(() => {
+    const readout = buildTrackReadout(secondaryTrack, secondaryPosition, false);
+    return readout
+      ? buildVelocityVector(
+          {
+            position: [readout.lng, readout.lat],
+            speedKnots: readout.speedKnots,
+            headingDeg: readout.heading,
+          },
+          vectorMinutes,
+        )
+      : null;
+  }, [secondaryTrack, secondaryPosition, vectorMinutes]);
+
+  const vectorTip = useMemo((): VectorTip | null => {
+    if (!primaryVector) return null;
+    return {
+      lng: primaryVector.tip[0],
+      lat: primaryVector.tip[1],
+      distanceNm: primaryVector.distanceNm,
+      minutes: primaryVector.minutes,
+    };
+  }, [primaryVector]);
 
   const secondaryLabel = secondaryEntity
     ? String(
@@ -5689,34 +5681,6 @@ const MaplibreViewer = ({
           />
         </Source>
 
-        {/* Predictive vector (where entity is heading — 5 min forward projection) */}
-        <Source id="predictive-path" type="geojson" data={EMPTY_FC}>
-          <Layer
-            id="predictive-path-layer"
-            type="line"
-            filter={['==', ['get', 'type'], 'predictive-line']}
-            paint={{
-              'line-color': SELECTION_OVERLAY_COLOR,
-              'line-width': 2.5,
-              'line-opacity': 0.9,
-              'line-dasharray': [3, 2],
-            }}
-          />
-          <Layer
-            id="predictive-endpoint"
-            type="circle"
-            filter={['==', ['get', 'type'], 'predictive-endpoint']}
-            paint={{
-              'circle-radius': 5,
-              'circle-color': 'transparent',
-              'circle-stroke-width': 2,
-              'circle-stroke-color': SELECTION_OVERLAY_COLOR,
-              'circle-stroke-opacity': 0.9,
-              'circle-opacity': 0,
-            }}
-          />
-        </Source>
-
         {/* Proximity range rings (10nm, 50nm, 100nm around selected entity) */}
         <Source id="proximity-rings" type="geojson" data={EMPTY_FC}>
           <Layer
@@ -5749,6 +5713,12 @@ const MaplibreViewer = ({
         </Source>
 
         <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <VelocityVectors
+          primary={primaryVector}
+          secondary={secondaryVector}
+          primaryColor={SELECTION_OVERLAY_COLOR}
+          secondaryColor={SECONDARY_OVERLAY_COLOR}
+        />
         <BraaLine primary={primaryPosition} secondary={secondaryPosition} />
         <SecondaryTrackMarker
           position={secondaryPosition}

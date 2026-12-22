@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { Ruler, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatRange, rangeUnit, useUnitSystem, type UnitSystem } from '@/lib/unitSystem';
+import { useVectorMinutes } from '@/lib/vectorTime';
 
 
 function metersPerPixel(zoom: number, latitude: number) {
@@ -40,6 +41,7 @@ function ScaleBar({
 }: ScaleBarProps) {
   const { t } = useTranslation();
   const [unit, cycleUnit] = useUnitSystem();
+  const [vectorMinutes, cycleVectorMinutes] = useVectorMinutes();
   const [barWidth, setBarWidth] = useState(120);
   const dragging = useRef(false);
   const startX = useRef(0);
@@ -127,6 +129,15 @@ function ScaleBar({
         title={`Units: ${UNIT_LABELS[unit]}. Click to change.`}
       >
         {rangeUnit(unit)}
+      </button>
+
+      <button
+        onClick={cycleVectorMinutes}
+        className="text-[11px] font-mono tracking-widest px-1.5 py-0.5 rounded border border-[var(--border-primary)] hover:border-cyan-500/50 text-[var(--text-muted)] hover:text-cyan-400 transition-all hover:bg-cyan-950/20 uppercase"
+        title={`Velocity vector: ${vectorMinutes} min ahead. Click to change.`}
+        aria-label={`Vector ${vectorMinutes} min`}
+      >
+        {`VEC ${vectorMinutes}m`}
       </button>
 
       <button

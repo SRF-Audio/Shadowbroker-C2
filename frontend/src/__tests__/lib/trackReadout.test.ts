@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPredictiveGeoJSON } from '@/components/map/geoJSONBuilders';
 import {
   buildTrackReadout,
   formatFlightLevel,
@@ -47,14 +46,5 @@ describe('buildTrackReadout', () => {
   it('returns nothing without a position or any data', () => {
     expect(buildTrackReadout({ heading: 10 }, null, true)).toBeNull();
     expect(buildTrackReadout({}, coords, true)).toBeNull();
-  });
-});
-
-describe('predictive vector endpoint', () => {
-  it('carries the minutes and distance the vector represents', () => {
-    const fc = buildPredictiveGeoJSON({ lat: 52, lng: 4, true_track: 90, speed_knots: 450, alt: 10000 });
-    const endpoint = fc?.features.find((f) => f.properties?.type === 'predictive-endpoint');
-    expect(endpoint?.properties?.minutes).toBe(5);
-    expect(endpoint?.properties?.distance_nm).toBeCloseTo(37.5, 5);
   });
 });
