@@ -4,7 +4,7 @@ import sys
 import threading
 import time
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import snapshot as snap
@@ -20,13 +20,14 @@ FAVICON = (
 )
 
 REFRESH_SECONDS = 60
+REFRESH_ERRORS = (RuntimeError, OSError, ValueError, LookupError, TypeError, AttributeError)
 CLIENT_LOG_LIMIT = 4096
 CLIENT_LOG_PER_MINUTE = 30
 CLIENT_FIELDS = {"event", "page_version", "server_page_version", "visible", "url", "missing", "in_tab", "in_response", "reloading", "status", "message"}
 
 
 def log(event, level="info", **fields):
-    record = {"ts": datetime.now(timezone.utc).isoformat(), "level": level, "event": event, **fields}
+    record = {"ts": datetime.now(UTC).isoformat(), "level": level, "event": event, **fields}
     sys.stdout.write(json.dumps(record, default=str) + "\n")
     sys.stdout.flush()
 
@@ -62,7 +63,7 @@ class Service:
         )
 
     def compute(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         snapshot = snap.build(self.client, self.deploy, self.config)
         snapshot["heartbeat_at"] = now.isoformat()
         ancestor = snap.collect.ancestry(self.client, self.config["fork"])
@@ -89,9 +90,9 @@ class Service:
         started = time.time()
         try:
             result = self.compute()
-        except Exception as error:
+        except REFRESH_ERRORS as error:
             with self.lock:
-                self.error = {"message": str(error), "at": datetime.now(timezone.utc).isoformat()}
+                self.error = {"message": str(error), "at": datetime.now(UTC).isoformat()}
             log(
                 "refresh_failed",
                 level="error",
@@ -102,6 +103,7 @@ class Service:
                 traceback=traceback.format_exc(limit=8),
             )
             return
+        self.client.sweep()
         with self.lock:
             self.latest = result
             self.error = None
@@ -202,8 +204,8 @@ def handler(service):
 
 
 def main():
-    from collect import GitHub
     from cluster import Kubernetes
+    from collect import GitHub
 
     config = json.loads(os.environ["STATUS_CONFIG"])
     client = GitHub(os.environ["GITHUB_TOKEN"])

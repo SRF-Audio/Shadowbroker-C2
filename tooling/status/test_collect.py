@@ -54,6 +54,47 @@ class Client(unittest.TestCase):
         self.assertEqual(calls, [None, "abc"])
         self.assertEqual(client.limits["core"], {"remaining": 4990, "limit": 5000})
 
+    def test_cache_keeps_only_the_reduced_body_and_still_answers_not_modified(self):
+        calls = []
+        big = {"status": "ahead", "commits": list(range(5000)), "files": [{"patch": "x" * 1000}] * 300}
+
+        def opener(request, timeout):
+            calls.append(request.get_header("If-none-match"))
+            if len(calls) == 1:
+                response = Response(big)
+                response.headers = {"ETag": "abc"}
+                return response
+            raise collect.urllib.error.HTTPError(request.full_url, 304, "Not Modified", {}, None)
+
+        client = collect.GitHub("t", opener)
+        keep = collect.pick("status")
+        self.assertEqual(client.get("repos/o/r/compare/a...b", keep=keep), {"status": "ahead"})
+        self.assertEqual(client.get("repos/o/r/compare/a...b", keep=keep), {"status": "ahead"})
+        self.assertEqual(calls, [None, "abc"])
+        self.assertEqual(next(iter(client.cache.values()))[1], {"status": "ahead"})
+
+    def test_sweep_drops_responses_not_requested_since_the_last_sweep(self):
+        def opener(request, timeout):
+            response = Response({"a": 1})
+            response.headers = {"ETag": "e"}
+            return response
+
+        client = collect.GitHub("t", opener)
+        client.get("repos/o/r/one")
+        client.get("repos/o/r/two")
+        client.sweep()
+        self.assertEqual(len(client.cache), 2)
+        client.get("repos/o/r/one")
+        client.sweep()
+        self.assertEqual(list(client.cache), ["https://api.github.com/repos/o/r/one"])
+
+    def test_pages_reduce_every_item(self):
+        def opener(request, timeout):
+            return Response([{"filename": "a", "patch": "p"}, {"filename": "b", "patch": "q"}])
+
+        client = collect.GitHub("t", opener)
+        self.assertEqual(client.pages("repos/o/r/pulls/1/files", keep=collect.pick("filename")), [{"filename": "a"}, {"filename": "b"}])
+
     def test_review_state_comes_from_the_latest_reviews(self):
         def node(states, decision=None):
             return {"latestReviews": {"nodes": [{"state": s} for s in states]}, "reviewDecision": decision}
@@ -100,7 +141,7 @@ class Parsing(unittest.TestCase):
 
     def test_add_blockers_pulls_in_unlisted_blockers(self):
         class Fake:
-            def get(self, path):
+            def pages(self, path, keep=None):
                 return [{"number": 9, "state": "closed"}] if path.endswith("5/dependencies/blocked_by") else []
 
         issues = {5: {"state": "open", "priority": 1, "blocked_by": []}}
@@ -138,13 +179,13 @@ class Parsing(unittest.TestCase):
             def graphql(self, query, **variables):
                 return {"repository": {"pullRequests": {"pageInfo": {"hasNextPage": False}, "nodes": [node, other]}}}
 
-            def pages(self, path):
+            def pages(self, path, keep=None):
                 if path.endswith("/comments"):
                     return [{"created_at": "2026-12-15T10:00:00Z", "author_association": "OWNER", "user": {"login": "maint"}}]
                 self.path = path
                 return reviews
 
-            def get(self, path):
+            def get(self, path, keep=None):
                 if "/commits/" in path:
                     return {"commit": {"committer": {"date": "2026-12-14T10:00:00Z"}}}
                 return {"mergeable_state": "dirty"}
@@ -163,7 +204,7 @@ class Parsing(unittest.TestCase):
         calls = []
 
         class Fake:
-            def get(self, path):
+            def get(self, path, keep=None):
                 calls.append(path)
                 return {"status": "ahead"}
 

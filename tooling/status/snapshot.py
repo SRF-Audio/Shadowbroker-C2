@@ -15,9 +15,19 @@ collect = load("collect")
 table = load("table")
 
 
+def keep_event(event):
+    actor = event.get("actor") or {}
+    return {
+        "event": event.get("event"),
+        "label": {"name": (event.get("label") or {}).get("name")} if event.get("label") else None,
+        "actor": {"login": actor.get("login", "")},
+        "created_at": event.get("created_at"),
+    }
+
+
 def label_events(client, repo, number):
     result = []
-    for event in client.pages(f"repos/{repo}/issues/{number}/events"):
+    for event in client.pages(f"repos/{repo}/issues/{number}/events", keep=keep_event):
         label = event.get("label") or {}
         if event["event"] in ("labeled", "unlabeled") and label.get("name") == "verified-live":
             actor = event.get("actor") or {}
@@ -32,12 +42,16 @@ def label_events(client, repo, number):
     return result
 
 
+def keep_branch(branch):
+    return {"commit": {"sha": branch["commit"]["sha"]}}
+
+
 def upstream_branch(client, repo, head_ref):
     if head_ref.endswith("-upstream"):
         return head_ref
     candidate = f"{head_ref}-upstream"
     try:
-        client.get(f"repos/{repo}/branches/{candidate}")
+        client.get(f"repos/{repo}/branches/{candidate}", keep=keep_branch)
         return candidate
     except RuntimeError:
         return head_ref
@@ -46,11 +60,11 @@ def upstream_branch(client, repo, head_ref):
 def pr_meta(client, config, pr_number, pr, upstream_prs):
     classify = collect.load_classify()
     branch = upstream_branch(client, config["fork"], pr["head_ref"])
-    head = client.get(f"repos/{config['fork']}/branches/{branch}")["commit"]["sha"]
+    head = client.get(f"repos/{config['fork']}/branches/{branch}", keep=keep_branch)["commit"]["sha"]
     existing = [u for u in upstream_prs.values() if u["head_ref"] == branch]
     if existing:
         head = existing[0]["head_sha"]
-    compare = client.get(f"repos/{config['upstream']}/compare/main...{config['owner']}:{branch}")
+    compare = client.get(f"repos/{config['upstream']}/compare/main...{config['owner']}:{branch}", keep=collect.pick("behind_by"))
     return {
         "images_touched": collect.images_touched(client, config["fork"], pr_number, classify),
         "upstream_head_sha": head,
