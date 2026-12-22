@@ -126,7 +126,7 @@
     {"title": "Build and publish images on the Buildah runner", "kind": "unclassified", "pr": 319, "fork_issues": []},
     {"title": "Fix Buildah image builds that fail at apt-get", "kind": "unclassified", "pr": 321, "fork_issues": []},
     {"title": "Load airline names from standing data CSV (816 follow-up)", "kind": "unclassified", "pr": 325, "fork_issues": []},
-    {"title": "Send Airframes API key in X-API-Key header", "kind": "unclassified", "pr": 324, "fork_issues": []},
+    {"title": "Send Airframes API key in X-API-Key header", "kind": "fix", "pr": 324, "fork_issues": []},
     {"title": "Draw the secondary ring dashed magenta", "kind": "unclassified", "pr": 328, "fork_issues": []},
     {"title": "Add BRAA line between selected tracks", "kind": "feature", "pr": 329, "fork_issues": [49]},
     {"title": "Add true/magnetic bearing toggle to the BRAA line", "kind": "unclassified", "pr": 332, "fork_issues": []},
@@ -136,6 +136,9 @@
     {"title": "Run only the suites a workflow edit can affect", "kind": "unclassified", "pr": 337, "fork_issues": []},
     {"title": "Run short CI jobs on the quick runner pool", "kind": "unclassified", "pr": 336, "fork_issues": []},
     {"title": "Run the amd64 and arm64 image pushes one after the other", "kind": "unclassified", "pr": 341, "fork_issues": []},
-    {"title": "Add feature demo under README title", "kind": "unclassified", "pr": 343, "fork_issues": []}
+    {"title": "Add feature demo under README title", "kind": "unclassified", "pr": 343, "fork_issues": []},
+    {"title": "Pick the nearest track under the pointer and select in one click", "kind": "feature", "pr": 351, "fork_issues": [41]},
+    {"title": "Bound the status service GitHub cache", "kind": "unclassified", "pr": 348, "fork_issues": [347]},
+    {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 350, "fork_issues": [349]}
   ]
 }
