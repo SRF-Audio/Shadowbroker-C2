@@ -230,6 +230,10 @@ import { ShipPopup } from '@/components/MaplibreViewer/popups/ShipPopup';
 import { SigintPopup } from '@/components/MaplibreViewer/popups/SigintPopup';
 import { CorrelationPopup } from '@/components/MaplibreViewer/popups/CorrelationPopup';
 import { WastewaterPopup } from '@/components/MaplibreViewer/popups/WastewaterPopup';
+import { PskSpotPopup } from '@/components/MaplibreViewer/popups/PskSpotPopup';
+import { InternetOutagePopup } from '@/components/MaplibreViewer/popups/InternetOutagePopup';
+import { FirePopup } from '@/components/MaplibreViewer/popups/FirePopup';
+import { MalwarePopup } from '@/components/MaplibreViewer/popups/MalwarePopup';
 import { MilitaryBasePopup } from '@/components/MaplibreViewer/popups/MilitaryBasePopup';
 import { RegionDossierPanel } from '@/components/MaplibreViewer/popups/RegionDossierPanel';
 import { GtRiskPopup } from '@/components/MaplibreViewer/popups/GtRiskPopup';
@@ -5919,6 +5923,61 @@ const MaplibreViewer = ({
               </Popup>
             );
           })()}
+
+        {selectedEntity?.type === 'internet_outage' &&
+          (() => {
+            const outage = data?.internet_outages?.find(
+              (o) => (o.region_code || o.region_name) === String(selectedEntity.id),
+            );
+            if (!outage) return null;
+            return <InternetOutagePopup outage={outage} onClose={() => onEntityClick?.(null)} />;
+          })()}
+
+        {selectedEntity?.type === 'firms_fire' && selectedEntity.extra && (
+          <FirePopup
+            fire={{
+              lat: Number(selectedEntity.extra.lat),
+              lng: Number(selectedEntity.extra.lng),
+              frp: Number(selectedEntity.extra.frp) || 0,
+              brightness: Number(selectedEntity.extra.brightness) || 0,
+              confidence: String(selectedEntity.extra.confidence ?? ''),
+              daynight: String(selectedEntity.extra.daynight ?? ''),
+              acqDate: String(selectedEntity.extra.acq_date ?? ''),
+              acqTime: String(selectedEntity.extra.acq_time ?? ''),
+            }}
+            onClose={() => onEntityClick?.(null)}
+          />
+        )}
+
+        {selectedEntity?.type === 'malware' && selectedEntity.extra && (
+          <MalwarePopup
+            threat={{
+              lat: Number(selectedEntity.extra.lat),
+              lng: Number(selectedEntity.extra.lng),
+              ip: String(selectedEntity.extra.ip ?? ''),
+              name: String(selectedEntity.extra.name ?? ''),
+              threatType: String(selectedEntity.extra.threat_type ?? ''),
+              country: String(selectedEntity.extra.country ?? ''),
+            }}
+            onClose={() => onEntityClick?.(null)}
+          />
+        )}
+
+        {selectedEntity?.type === 'psk_spot' && selectedEntity.extra && (
+          <PskSpotPopup
+            spot={{
+              sender: String(selectedEntity.extra.sender ?? ''),
+              receiver: String(selectedEntity.extra.receiver ?? ''),
+              frequency: Number(selectedEntity.extra.frequency),
+              mode: String(selectedEntity.extra.mode ?? ''),
+              snr: Number(selectedEntity.extra.snr),
+              time: String(selectedEntity.extra.time ?? ''),
+              lat: Number(selectedEntity.extra.lat),
+              lon: Number(selectedEntity.extra.lon),
+            }}
+            onClose={() => onEntityClick?.(null)}
+          />
+        )}
 
         {/* Wastewater plant popup */}
         {selectedEntity?.type === 'wastewater' &&

@@ -536,6 +536,8 @@ export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
           daynight: f.daynight === 'D' ? 'Day' : 'Night',
           acq_date: f.acq_date || '',
           acq_time: f.acq_time || '',
+          lat: f.lat,
+          lng: f.lng,
         },
         geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
       };
@@ -556,7 +558,10 @@ export function buildInternetOutagesGeoJSON(outages?: InternetOutage[]): FC {
         const region = o.region_name || o.region_code || '?';
         const country = o.country_name || o.country_code || '';
         const label = `${region}, ${country}`;
-        const detail = `${label}\n${severity}% drop · ${o.datasource || 'IODA'}`;
+        const detail =
+          o.datasource === 'ripe-atlas'
+            ? `${label}\n${o.probe_count ?? 0} probes disconnected · RIPE Atlas`
+            : `${label}\n${severity}% drop · ${o.datasource || 'IODA'}`;
         return {
           type: 'Feature' as const,
           properties: {
@@ -568,6 +573,7 @@ export function buildInternetOutagesGeoJSON(outages?: InternetOutage[]): FC {
             level: o.level,
             severity,
             datasource: o.datasource || '',
+            probe_count: o.probe_count ?? null,
             detail,
           },
           geometry: { type: 'Point' as const, coordinates: [o.lng, o.lat] },
@@ -1810,6 +1816,8 @@ export function buildMalwareGeoJSON(
             ip: t.ip,
             threat_type: t.threat_type || 'malware',
             country: t.country || '',
+            lat: t.lat,
+            lng: t.lng,
           },
           geometry: { type: 'Point' as const, coordinates: [t.lng, t.lat] },
         };
