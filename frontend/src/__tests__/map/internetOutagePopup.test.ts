@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { describeOutage } from '@/components/MaplibreViewer/popups/InternetOutagePopup';
 import { buildInternetOutagesGeoJSON } from '@/components/map/geoJSONBuilders';
 import type { InternetOutage } from '@/types/dashboard';
 
@@ -14,6 +13,10 @@ const atlas: InternetOutage = {
   lat: 52.1,
   lng: 5.1,
   probe_count: 22,
+  source_label: 'RIPE Atlas',
+  measure_label: 'DISCONNECTED PROBES',
+  measure_value: '22',
+  severity_note: 'Score 54% is derived, not measured.',
 };
 
 const ioda: InternetOutage = {
@@ -26,24 +29,11 @@ const ioda: InternetOutage = {
   severity: 70,
   lat: 35.7,
   lng: 51.4,
+  source_label: 'IODA (bgp)',
+  measure_label: 'DROP VS HISTORY',
+  measure_value: '70%',
+  severity_note: 'Measured drop in signal.',
 };
-
-describe('describeOutage', () => {
-  it('reports probe count and says the Atlas score is derived', () => {
-    const d = describeOutage(atlas);
-    expect(d.sourceLabel).toBe('RIPE Atlas');
-    expect(d.measureLabel).toBe('DISCONNECTED PROBES');
-    expect(d.measureValue).toBe('22');
-    expect(d.meaning).toContain('derived, not measured');
-  });
-
-  it('reports a measured drop for IODA entries', () => {
-    const d = describeOutage(ioda);
-    expect(d.sourceLabel).toBe('IODA (bgp)');
-    expect(d.measureValue).toBe('70%');
-    expect(d.meaning).toContain('Measured drop');
-  });
-});
 
 describe('buildInternetOutagesGeoJSON', () => {
   it('does not call an Atlas score a percent drop', () => {

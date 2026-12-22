@@ -197,12 +197,13 @@ describe('buildFirmsGeoJSON', () => {
     expect(buildFirmsGeoJSON(undefined)).toBeNull();
   });
 
-  it('classifies fires by FRP thresholds', () => {
+  it('maps the intensity from the backend to an icon', () => {
     const fires: FireHotspot[] = [
       {
         lat: 10,
         lng: 20,
         frp: 150,
+        intensity: 'EXTREME',
         brightness: 400,
         confidence: 'high',
         daynight: 'D',
@@ -213,6 +214,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 11,
         lng: 21,
         frp: 50,
+        intensity: 'HIGH',
         brightness: 350,
         confidence: 'medium',
         daynight: 'N',
@@ -223,6 +225,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 12,
         lng: 22,
         frp: 10,
+        intensity: 'MODERATE',
         brightness: 300,
         confidence: 'low',
         daynight: 'D',
@@ -233,6 +236,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 13,
         lng: 23,
         frp: 2,
+        intensity: 'LOW',
         brightness: 250,
         confidence: 'low',
         daynight: 'D',
@@ -254,6 +258,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 10,
         lng: 20,
         frp: 5,
+        intensity: 'MODERATE',
         brightness: 300,
         confidence: 'low',
         daynight: 'D',
@@ -264,6 +269,7 @@ describe('buildFirmsGeoJSON', () => {
         lat: 11,
         lng: 21,
         frp: 5,
+        intensity: 'MODERATE',
         brightness: 300,
         confidence: 'low',
         daynight: 'N',
