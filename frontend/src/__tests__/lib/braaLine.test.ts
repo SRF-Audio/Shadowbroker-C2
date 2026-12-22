@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAA_LINE_SEGMENTS, buildBraaLine } from '@/lib/braaLine';
+import { BRAA_LINE_SEGMENTS, buildBraaLine, trueToMagnetic } from '@/lib/braaLine';
 
 describe('buildBraaLine', () => {
   it('returns null without both ends or when they coincide', () => {
@@ -12,7 +12,7 @@ describe('buildBraaLine', () => {
     const braa = buildBraaLine([0, 0], [0, 1], 'nautical');
     expect(braa?.bearingDeg).toBeCloseTo(0, 6);
     expect(braa?.rangeM).toBeCloseTo(111195, -1);
-    expect(braa?.label).toBe('BRG 360 · 60.0 nm');
+    expect(braa?.label).toBe('BRG 360T · 60.0 nm');
   });
 
   it('matches the great-circle figures for Amsterdam to London', () => {
@@ -22,8 +22,8 @@ describe('buildBraaLine', () => {
   });
 
   it('re-labels the range live when the unit system changes', () => {
-    expect(buildBraaLine([0, 0], [0, 1], 'metric')?.label).toBe('BRG 360 · 111 km');
-    expect(buildBraaLine([0, 0], [0, 1], 'imperial')?.label).toBe('BRG 360 · 69.1 mi');
+    expect(buildBraaLine([0, 0], [0, 1], 'metric')?.label).toBe('BRG 360T · 111 km');
+    expect(buildBraaLine([0, 0], [0, 1], 'imperial')?.label).toBe('BRG 360T · 69.1 mi');
   });
 
   it('runs from primary to secondary and swaps with them', () => {
@@ -41,5 +41,29 @@ describe('buildBraaLine', () => {
     const lons = braa?.coordinates.map((c) => c[0]) ?? [];
     for (let i = 1; i < lons.length; i += 1) expect(Math.abs(lons[i] - lons[i - 1])).toBeLessThan(1);
     expect(braa?.bearingDeg).toBeCloseTo(90, 3);
+  });
+});
+
+describe('magnetic bearing', () => {
+  it('subtracts east declination and wraps below zero', () => {
+    expect(trueToMagnetic(90, 5)).toBeCloseTo(85, 6);
+    expect(trueToMagnetic(2, 5)).toBeCloseTo(357, 6);
+    expect(trueToMagnetic(358, -5)).toBeCloseTo(3, 6);
+  });
+
+  it('labels magnetic when chosen and a declination is known', () => {
+    const braa = buildBraaLine([0, 0], [1, 0], 'nautical', 'magnetic', 3);
+    expect(braa?.magneticBearingDeg).toBeCloseTo(87, 6);
+    expect(braa?.label).toBe('BRG 087M · 60.0 nm');
+  });
+
+  it('falls back to true when no declination is known', () => {
+    const braa = buildBraaLine([0, 0], [1, 0], 'nautical', 'magnetic', null);
+    expect(braa?.magneticBearingDeg).toBeNull();
+    expect(braa?.label).toBe('BRG 090T · 60.0 nm');
+  });
+
+  it('keeps the true bearing when true is chosen', () => {
+    expect(buildBraaLine([0, 0], [1, 0], 'nautical', 'true', 3)?.label).toBe('BRG 090T · 60.0 nm');
   });
 });
