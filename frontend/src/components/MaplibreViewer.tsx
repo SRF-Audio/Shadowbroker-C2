@@ -193,7 +193,7 @@ import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/Sat
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
-import { summarizeHover } from '@/components/map/hoverSummary';
+import { summarizeHover, withModelHit } from '@/components/map/hoverSummary';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { selectionOpacity } from '@/components/map/selectionDim';
