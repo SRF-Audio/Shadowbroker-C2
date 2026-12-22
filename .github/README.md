@@ -32,7 +32,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#350](https://github.com/SRF-Audio/ShadowBroker-C2/pull/350) Dim non-selected tracks on selection instead of hiding them (ready for review)
 - [#353](https://github.com/SRF-Audio/ShadowBroker-C2/pull/353) Store flight trails in compact arrays (re-cut from upstream main) (ready for review)
 - [#354](https://github.com/SRF-Audio/ShadowBroker-C2/pull/354) Measure ruler distance with the shared kinematics module (ready for review)
 - [#356](https://github.com/SRF-Audio/ShadowBroker-C2/pull/356) Show the hover quick-view without re-rendering the map (ready for review)
@@ -121,7 +120,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#297](https://github.com/SRF-Audio/ShadowBroker-C2/issues/297) Serve the layer catalog from the backend
 - [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298) Define typed record models for aircraft, vessels and satellites
 - [#345](https://github.com/SRF-Audio/ShadowBroker-C2/issues/345) [Fix]: Airframes API key is sent as a Bearer token instead of X-API-Key
-- [#349](https://github.com/SRF-Audio/ShadowBroker-C2/issues/349) [Fix]: Selecting a track hides every other track
 - [#355](https://github.com/SRF-Audio/ShadowBroker-C2/issues/355) [Fix]: Flight trails use nested lists and are embedded in the live payload
 
 <details>
@@ -209,7 +207,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 135 changes, 23 of which are integrated upstream.
+This variant adds 136 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -273,6 +271,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Keep Time Machine snapshots on disk instead of in memory | [#262](https://github.com/SRF-Audio/ShadowBroker-C2/pull/262) | [#261](https://github.com/SRF-Audio/ShadowBroker-C2/issues/261) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...702fcc88c679e56882d954d3200655f8ce3dbf40) | Fork only |
 | Shrink the route and aircraft databases and stream the route download | [#274](https://github.com/SRF-Audio/ShadowBroker-C2/pull/274) | [#273](https://github.com/SRF-Audio/ShadowBroker-C2/issues/273) | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/a37848d6e173b3db447026fb1fea9dd6e7615da0...046caaeca6eeb164c49a96799efc3c408d92c252) | Fork only |
 | Send Airframes API key in X-API-Key header | [#324](https://github.com/SRF-Audio/ShadowBroker-C2/pull/324) | none | `0.9.86` at [`ce4464c`](https://github.com/BigBodyCobain/Shadowbroker/commit/ce4464c4e753d0aaf0af24f570554fa44999f444) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ce4464c4e753d0aaf0af24f570554fa44999f444...0646b97ecce0f0e5d104f98ce3273fb33bdf482d) | Fork only |
+| Dim non-selected tracks on selection instead of hiding them | [#350](https://github.com/SRF-Audio/ShadowBroker-C2/pull/350) | [#349](https://github.com/SRF-Audio/ShadowBroker-C2/issues/349) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d343ee0b7984835f1c2e4f9d908abe30c9ccab25...21cf8fac064aecc7d78eeaf0412081498dc5f805) | Fork only |
 
 ### Tooling and architecture
 

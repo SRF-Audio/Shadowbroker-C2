@@ -5957,7 +5957,7 @@ const MaplibreViewer = ({
               'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 3, 0.5, 6, 0.7, 10, 1.0],
               'icon-allow-overlap': true,
             }}
-                     paint={{ 'icon-opacity': opacityFilter }}
+            paint={{ 'icon-opacity': opacityFilter }}
           />
         </Source>
 
@@ -5971,7 +5971,7 @@ const MaplibreViewer = ({
               'icon-size': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 4, 0.5, 8, 0.8, 12, 1.0],
               'icon-allow-overlap': true,
             }}
-                     paint={{ 'icon-opacity': opacityFilter }}
+            paint={{ 'icon-opacity': opacityFilter }}
           />
         </Source>
 
