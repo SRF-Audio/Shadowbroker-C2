@@ -45,6 +45,7 @@ import {
 interface AIIntelPanelProps {
   embedded?: boolean;
   onFlyTo?: (lat: number, lng: number, zoom?: number) => void;
+  onSelectPin?: (pinId: string) => void;
   isMinimized?: boolean;
   onMinimizedChange?: (minimized: boolean) => void;
   pinPlacementMode?: boolean;
@@ -1184,6 +1185,7 @@ function ConnectModalBody({ apiEndpoint, handleCopy, copied }: ConnectModalBodyP
 
 export default function AIIntelPanel({
   onFlyTo,
+  onSelectPin,
   isMinimized: isMinimizedProp,
   onMinimizedChange,
   pinPlacementMode,
@@ -1663,7 +1665,10 @@ export default function AIIntelPanel({
                               <div
                                 key={pin.id}
                                 className="flex items-center justify-between px-3 py-1 hover:bg-violet-500/5 transition-colors group cursor-pointer"
-                                onClick={() => onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM)}
+                                onClick={() => {
+                                  onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM);
+                                  onSelectPin?.(pin.id);
+                                }}
                               >
                                 <div className="flex items-center gap-1.5 min-w-0">
                                   <div
@@ -1725,7 +1730,10 @@ export default function AIIntelPanel({
                         <div
                           key={pin.id}
                           className="flex items-center justify-between px-3 py-1 hover:bg-violet-500/5 transition-colors group cursor-pointer"
-                          onClick={() => onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM)}
+                          onClick={() => {
+                                  onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM);
+                                  onSelectPin?.(pin.id);
+                                }}
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
                             <div

@@ -1410,6 +1410,7 @@ export interface MaplibreViewerProps {
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;
+  pinSelectRequest?: { id: string; ts: number } | null;
   selectedEntity: SelectedEntity | null;
   onMouseCoords: (coords: { lat: number; lng: number }) => void;
   onRightClick: (coords: { lat: number; lng: number }) => void;
