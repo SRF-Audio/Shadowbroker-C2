@@ -716,7 +716,6 @@ const MaplibreViewer = ({
     data?.private_jets,
     data?.tracked_flights,
     data?.ships,
-    data?.satellites,
     resetTimestamp,
   ]);
 

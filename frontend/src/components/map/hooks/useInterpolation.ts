@@ -4,6 +4,24 @@ import { useCallback, useRef, useEffect, useState } from 'react';
 import { interpolatePosition } from '@/utils/positioning';
 import { INTERP_TICK_MS, MAX_INTERP_SECONDS } from '@/lib/constants';
 
+const MAX_POS_TS_AGE_MS = 600_000;
+const MAX_POS_TS_FUTURE_MS = 5_000;
+
+export function satelliteAgeSeconds(
+  posTs: number | null | undefined,
+  nowMs: number,
+  fallbackSeconds: number,
+): number {
+  const posMs = typeof posTs === 'number' ? posTs * 1000 : NaN;
+  if (!Number.isFinite(posMs) || posMs > nowMs + MAX_POS_TS_FUTURE_MS) return fallbackSeconds;
+  if (nowMs - posMs > MAX_POS_TS_AGE_MS) return fallbackSeconds;
+  return Math.max(0, (nowMs - posMs) / 1000);
+}
+
+export function wrapLongitude(lng: number): number {
+  return ((((lng + 180) % 360) + 360) % 360) - 180;
+}
+
 /**
  * Custom hook that provides position interpolation for flights, ships, and satellites.
  * Tracks elapsed time since last data refresh and provides helper functions
@@ -91,10 +109,15 @@ export function useInterpolation() {
     [],
   );
 
-  /** Interpolate a satellite's position between API updates */
   const interpSat = useCallback(
-    (s: { lat: number; lng: number; speed_knots?: number; heading?: number }): [number, number] => {
-      const dt = dtRef.current;
+    (s: {
+      lat: number;
+      lng: number;
+      speed_knots?: number;
+      heading?: number;
+      pos_ts?: number | null;
+    }): [number, number] => {
+      const dt = satelliteAgeSeconds(s.pos_ts, Date.now(), dtRef.current);
       if (!s.speed_knots || s.speed_knots <= 0 || dt < 1) return [s.lng, s.lat];
       const [newLat, newLng] = interpolatePosition(
         s.lat,
@@ -105,7 +128,7 @@ export function useInterpolation() {
         0,
         MAX_INTERP_SECONDS,
       );
-      return [newLng, newLat];
+      return [wrapLongitude(newLng), newLat];
     },
     [],
   );
