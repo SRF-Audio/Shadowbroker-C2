@@ -6979,7 +6979,7 @@ const MaplibreViewer = ({
                       Time: <span className="text-white font-mono">{eq.time.replace('T', ' ').replace('Z', ' UTC')}</span>
                     </div>
                   )}
-                  {eq?.url && /^https:\/\//.test(eq.url) && (
+                  {eq?.url?.startsWith('https://') && (
                     <div className="map-popup-row">
                       <a href={eq.url} target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline">
                         USGS event page
