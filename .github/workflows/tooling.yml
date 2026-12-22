@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tooling-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.run_attempt > 1 && format('tooling-rerun-{0}', github.run_id) || github.event.pull_request.number && format('tooling-pr-{0}', github.event.pull_request.number) || format('tooling-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 
 jobs:
   changes:
@@ -37,7 +37,7 @@ jobs:
 
   no-comments:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
@@ -83,7 +83,7 @@ jobs:
 
   lint:
     needs: changes
-    if: needs.changes.outputs.helm == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.helm != 'false' }}
     runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
@@ -100,7 +100,7 @@ jobs:
 
   docs:
     needs: changes
-    if: needs.changes.outputs.docs == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'false' }}
     runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
@@ -118,7 +118,7 @@ jobs:
 
   status-image-smoke:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -127,7 +127,7 @@ jobs:
 
   toolchain-image:
     needs: changes
-    if: needs.changes.outputs.toolchain == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.toolchain != 'false' }}
     runs-on: ${{ github.event_name == 'push' && 'rainsong-shadowbroker-build' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     permissions:

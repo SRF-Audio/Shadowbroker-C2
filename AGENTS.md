@@ -42,6 +42,9 @@ The workflow authenticates with a classic personal access token with only the `p
 - Always run on pull requests: `upstream-clean`, `Secret Scan`, `Detect changed paths`. Docs-only changes run only `docs` (codespell and Prettier on the changed Markdown files; `.github/README.md` is generated and `README.md` is upstream's file and not Prettier-formatted, so both are excluded from Prettier).
 - Backend smoke tests read `.env.example`, `docker-compose*.yml` and `docs/mesh/`, so those paths are in the backend group. When a test starts reading another path outside its own directory, add that path to the group in `paths.json`.
 - Image builds on pull requests run only when frontend or backend inputs change.
+- Concurrency: GitHub keeps one running and one waiting run per group and cancels an older waiting run even with `cancel-in-progress: false`, which leaves a required check cancelled. So pull request runs of `ci.yml`, `tooling.yml` and `docker-publish.yml` group by pull request number and cancel the superseded run (a new commit makes the old one irrelevant). Two pull requests on one commit therefore never share a group. Pushes to `main` group by commit and never cancel; `docker-publish.yml` keeps its single `main` group because the next run rebuilds whatever was missed. A re-run (`run_attempt` above 1) gets its own group so re-running an old run can never cancel the current one.
+- `ci-gate` (the called `ci.yml`) runs only for pushes and tags. On a pull request `ci.yml` already runs directly, and a second copy on the same commit doubled the work and shared its group.
+- Test jobs gate with `!cancelled() && outputs.x != 'false'`, never `== 'true'`. If `changes` fails, its outputs are empty, the suites run, and a broken path detector cannot turn required checks into skipped, which the ruleset counts as passing.
 - Pinned doc tooling lives in `tooling/ci/docs` (hash-locked); bump versions there.
 
 ## Self-hosted runners

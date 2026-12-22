@@ -15,8 +15,8 @@ on:
     branches: ["main"]
 
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'docker-publish-main' || format('docker-publish-{0}', github.ref) }}
-  cancel-in-progress: false
+  group: ${{ github.run_attempt > 1 && format('docker-publish-rerun-{0}', github.run_id) || github.ref == 'refs/heads/main' && 'docker-publish-main' || format('docker-publish-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 
 jobs:
   changes:
@@ -61,11 +61,12 @@ jobs:
 
   ci-gate:
     name: CI Gate
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   build-frontend:
     needs: [ci-gate, changes]
-    if: needs.changes.outputs.image_frontend == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.image_frontend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -125,7 +126,7 @@ jobs:
 
   build-backend:
     needs: [ci-gate, changes]
-    if: needs.changes.outputs.image_backend == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.image_backend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
