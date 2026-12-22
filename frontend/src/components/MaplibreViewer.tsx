@@ -2822,8 +2822,38 @@ const MaplibreViewer = ({
     [trackReadout, vectorMinutes],
   );
 
+  const secondaryReadout = useMemo(
+    () =>
+      buildTrackReadout(
+        secondaryTrack,
+        secondaryPosition,
+        Boolean(secondaryEntity && FLIGHT_SELECTION_TYPES.has(secondaryEntity.type)),
+      ),
+    [secondaryTrack, secondaryPosition, secondaryEntity],
+  );
+
+  const braaPrimaryMotion = useMemo(
+    () =>
+      trackReadout
+        ? { speedKnots: trackReadout.speedKnots, headingDeg: trackReadout.heading }
+        : null,
+    [trackReadout],
+  );
+
+  const braaSecondaryMotion = useMemo(
+    () =>
+      secondaryReadout
+        ? {
+            speedKnots: secondaryReadout.speedKnots,
+            headingDeg: secondaryReadout.heading,
+            altitudeMeters: secondaryReadout.altitudeMeters,
+          }
+        : null,
+    [secondaryReadout],
+  );
+
   const secondaryVector = useMemo(() => {
-    const readout = buildTrackReadout(secondaryTrack, secondaryPosition, false);
+    const readout = secondaryReadout;
     return readout
       ? buildVelocityVector(
           {
@@ -2834,7 +2864,7 @@ const MaplibreViewer = ({
           vectorMinutes,
         )
       : null;
-  }, [secondaryTrack, secondaryPosition, vectorMinutes]);
+  }, [secondaryReadout, vectorMinutes]);
 
   const vectorTip = useMemo((): VectorTip | null => {
     if (!primaryVector) return null;
@@ -5719,7 +5749,12 @@ const MaplibreViewer = ({
           primaryColor={SELECTION_OVERLAY_COLOR}
           secondaryColor={SECONDARY_OVERLAY_COLOR}
         />
-        <BraaLine primary={primaryPosition} secondary={secondaryPosition} />
+        <BraaLine
+          primary={primaryPosition}
+          secondary={secondaryPosition}
+          primaryMotion={braaPrimaryMotion}
+          secondaryMotion={braaSecondaryMotion}
+        />
         <SecondaryTrackMarker
           position={secondaryPosition}
           label={secondaryLabel}

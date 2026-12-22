@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Layer, Marker, Source } from 'react-map-gl/maplibre';
-import { buildBraaLine } from '@/lib/braaLine';
+import { buildBraaLine, type BraaMotion } from '@/lib/braaLine';
 import { useMagneticDeclination } from '@/hooks/useMagneticDeclination';
 import { useBearingReference } from '@/lib/bearingReference';
 import { useUnitSystem } from '@/lib/unitSystem';
@@ -12,9 +12,11 @@ export const BRAA_LINE_COLOR = '#f5f5f5';
 type Props = {
   primary: [number, number] | null;
   secondary: [number, number] | null;
+  primaryMotion?: BraaMotion | null;
+  secondaryMotion?: BraaMotion | null;
 };
 
-function BraaLine({ primary, secondary }: Props) {
+function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = null }: Props) {
   const [unit] = useUnitSystem();
   const [reference, toggleReference] = useBearingReference();
   const { declinationDeg, loading } = useMagneticDeclination(
@@ -22,8 +24,12 @@ function BraaLine({ primary, secondary }: Props) {
     reference === 'magnetic',
   );
   const braa = useMemo(
-    () => buildBraaLine(primary, secondary, unit, reference, declinationDeg),
-    [primary, secondary, unit, reference, declinationDeg],
+    () =>
+      buildBraaLine(primary, secondary, unit, reference, declinationDeg, {
+        primary: primaryMotion,
+        secondary: secondaryMotion,
+      }),
+    [primary, secondary, unit, reference, declinationDeg, primaryMotion, secondaryMotion],
   );
   const unavailable = reference === 'magnetic' && !loading && declinationDeg === null;
   let title = 'Showing true bearing. Click for magnetic.';

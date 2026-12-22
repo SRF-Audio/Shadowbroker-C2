@@ -39,6 +39,20 @@ describe('BraaLine', () => {
     expect(screen.getByTestId('braa-label').textContent).toBe('BRG 360T · 60.0 nm');
   });
 
+  it('adds closure rate and target flight level when both tracks report motion', () => {
+    render(
+      <BraaLine
+        primary={[0, 0]}
+        secondary={[0, 1]}
+        primaryMotion={{ speedKnots: 300, headingDeg: 0 }}
+        secondaryMotion={{ speedKnots: 200, headingDeg: 180, altitudeMeters: 10668 }}
+      />,
+    );
+    expect(screen.getByTestId('braa-label').textContent).toBe(
+      'BRG 360T · 60.0 nm · CLO +500 kt · FL350',
+    );
+  });
+
   it('follows the global unit setting', () => {
     localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'metric');
     render(<BraaLine primary={[0, 0]} secondary={[0, 1]} />);
