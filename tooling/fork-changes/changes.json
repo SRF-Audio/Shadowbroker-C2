@@ -138,6 +138,7 @@
     {"title": "Run the amd64 and arm64 image pushes one after the other", "kind": "unclassified", "pr": 341, "fork_issues": []},
     {"title": "Add feature demo under README title", "kind": "unclassified", "pr": 343, "fork_issues": []},
     {"title": "Pick the nearest track under the pointer and select in one click", "kind": "feature", "pr": 351, "fork_issues": [41]},
-    {"title": "Bound the status service GitHub cache", "kind": "unclassified", "pr": 348, "fork_issues": [347]}
+    {"title": "Bound the status service GitHub cache", "kind": "unclassified", "pr": 348, "fork_issues": [347]},
+    {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 350, "fork_issues": [349]}
   ]
 }
