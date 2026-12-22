@@ -6,6 +6,10 @@
 
 <p align="center"><strong>A fork of ShadowBroker with air command and control (C2) ergonomics, features, and a Kubernetes-first deployment story.</strong></p>
 
+<p align="center">
+  <img src="assets/feature-demo.webp" alt="ShadowBroker-C2 feature demo" width="900" />
+</p>
+
 ---
 
 ## Upstream Credit
