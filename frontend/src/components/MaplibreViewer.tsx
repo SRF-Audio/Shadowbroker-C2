@@ -185,6 +185,8 @@ import {
 import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/SatelliteIcons';
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
+import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
+import { summarizeHover } from '@/components/map/hoverSummary';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useDynamicMapLayersWorker } from '@/components/map/hooks/useDynamicMapLayersWorker';
 import { useStaticMapLayersWorker } from '@/components/map/hooks/useStaticMapLayersWorker';
@@ -2824,9 +2826,25 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'predictive-path', predictiveGeoJSON, 40);
   useImperativeSource(mapForHook, 'proximity-rings', ringsForMap, 60);
 
+  const hoverQuickViewRef = useRef<HoverQuickViewHandle | null>(null);
+  const hoverSuppressed =
+    isMapInteracting ||
+    Boolean(measureMode) ||
+    pinPlacementMode ||
+    sarAoiDropMode ||
+    Boolean(pendingPin) ||
+    Boolean(openPinDetailId);
+  const hoverSuppressedRef = useRef(hoverSuppressed);
+  useEffect(() => {
+    hoverSuppressedRef.current = hoverSuppressed;
+    if (hoverSuppressed) hoverQuickViewRef.current?.update(null);
+  }, [hoverSuppressed]);
+
   const handleMouseMove = useCallback(
     (evt: MapLayerMouseEvent) => {
       if (onMouseCoords) onMouseCoords({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
+      const summary = hoverSuppressedRef.current ? null : summarizeHover(evt.features);
+      hoverQuickViewRef.current?.update(summary ? { x: evt.point.x, y: evt.point.y, summary } : null);
       // 3D satellites and aircraft are not map features, so set the pointer for them here.
       // Skipped while dragging or animating: no hover to show, and it saves a pick per move.
       if (isGlobe && !evt.originalEvent.buttons && !evt.target.isMoving()) {
@@ -2890,6 +2908,7 @@ const MaplibreViewer = ({
           updateBounds();
         }}
         onMouseMove={handleMouseMove}
+        onMouseOut={() => hoverQuickViewRef.current?.update(null)}
         onContextMenu={(evt) => {
           evt.preventDefault();
           onRightClick?.({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
@@ -7936,6 +7955,7 @@ const MaplibreViewer = ({
         <MeasurementLayers measurePoints={measurePoints} />
       </Map>
       )}
+      <HoverQuickView ref={hoverQuickViewRef} />
     </div>
   );
 };
