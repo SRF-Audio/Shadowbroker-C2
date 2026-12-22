@@ -186,7 +186,7 @@ import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/Sat
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
 import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
-import { summarizeHover } from '@/components/map/hoverSummary';
+import { summarizeHover, withModelHit } from '@/components/map/hoverSummary';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useDynamicMapLayersWorker } from '@/components/map/hooks/useDynamicMapLayersWorker';
 import { useStaticMapLayersWorker } from '@/components/map/hooks/useStaticMapLayersWorker';
@@ -2843,14 +2843,17 @@ const MaplibreViewer = ({
   const handleMouseMove = useCallback(
     (evt: MapLayerMouseEvent) => {
       if (onMouseCoords) onMouseCoords({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
-      const summary = hoverSuppressedRef.current ? null : summarizeHover(evt.features);
+      const modelHit =
+        isGlobe && !evt.originalEvent.buttons && !evt.target.isMoving()
+          ? altitudeLayerRef.current?.pick(evt.point.x, evt.point.y)
+          : null;
+      const summary = hoverSuppressedRef.current
+        ? null
+        : summarizeHover(withModelHit(evt.features, modelHit?.props));
       hoverQuickViewRef.current?.update(summary ? { x: evt.point.x, y: evt.point.y, summary } : null);
-      // 3D satellites and aircraft are not map features, so set the pointer for them here.
-      // Skipped while dragging or animating: no hover to show, and it saves a pick per move.
       if (isGlobe && !evt.originalEvent.buttons && !evt.target.isMoving()) {
-        const hit = altitudeLayerRef.current?.pick(evt.point.x, evt.point.y);
         const canvas = evt.target.getCanvas();
-        if (hit) canvas.style.cursor = 'pointer';
+        if (modelHit) canvas.style.cursor = 'pointer';
         else if (canvas.style.cursor === 'pointer' && !evt.features?.length) canvas.style.cursor = '';
       }
     },

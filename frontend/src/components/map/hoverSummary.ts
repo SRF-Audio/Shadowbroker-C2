@@ -41,6 +41,15 @@ export function summarizeHover(
   return { rows: shown.slice(0, cap), more: Math.max(0, shown.length - cap) };
 }
 
+export function withModelHit(
+  features: readonly HoverFeature[] | null | undefined,
+  modelProps: Record<string, unknown> | null | undefined,
+): readonly HoverFeature[] {
+  const base = features ?? [];
+  if (!modelProps) return base;
+  return [{ layer: { id: 'altitude-models' }, properties: modelProps }, ...base];
+}
+
 export function hoverRowText(row: HoverRow): string {
   if (row.clusterCount !== undefined) return `${row.clusterCount} items, click to zoom`;
   if (!row.type && !row.id) return '';

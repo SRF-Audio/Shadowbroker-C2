@@ -2,7 +2,7 @@ import React, { createRef } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
-import { HOVER_ROW_CAP, hoverRowText, summarizeHover } from '@/components/map/hoverSummary';
+import { HOVER_ROW_CAP, hoverRowText, summarizeHover, withModelHit } from '@/components/map/hoverSummary';
 
 function feature(layer: string, props: Record<string, unknown>) {
   return { layer: { id: layer }, properties: props };
@@ -39,6 +39,21 @@ describe('summarizeHover', () => {
 
   it('ignores features that carry no type or id', () => {
     expect(summarizeHover([feature('x', {})])).toBeNull();
+  });
+});
+
+describe('withModelHit', () => {
+  it('puts a picked 3D model first so it is listed on the globe', () => {
+    const summary = summarizeHover(
+      withModelHit([feature('ships-layer', { type: 'ship', id: 'a' })], { type: 'satellite', id: 25544 }),
+    );
+    expect(summary?.rows.map(hoverRowText)).toEqual(['satellite 25544', 'ship a']);
+  });
+
+  it('leaves the features alone when no model is picked', () => {
+    const features = [feature('ships-layer', { type: 'ship', id: 'a' })];
+    expect(withModelHit(features, null)).toBe(features);
+    expect(withModelHit(undefined, undefined)).toEqual([]);
   });
 });
 
