@@ -40,11 +40,13 @@ import {
   deleteLayer as apiDeleteLayer,
   refreshLayerFeed as apiRefreshLayerFeed,
   fetchSatelliteImages,
+  updateAIIntelPin,
 } from '@/lib/aiIntelClient';
 
 interface AIIntelPanelProps {
   embedded?: boolean;
   onFlyTo?: (lat: number, lng: number, zoom?: number) => void;
+  onPinsChanged?: () => void;
   isMinimized?: boolean;
   onMinimizedChange?: (minimized: boolean) => void;
   pinPlacementMode?: boolean;
@@ -1184,6 +1186,7 @@ function ConnectModalBody({ apiEndpoint, handleCopy, copied }: ConnectModalBodyP
 
 export default function AIIntelPanel({
   onFlyTo,
+  onPinsChanged,
   isMinimized: isMinimizedProp,
   onMinimizedChange,
   pinPlacementMode,
@@ -1217,6 +1220,8 @@ export default function AIIntelPanel({
   const [newLayerName, setNewLayerName] = useState('');
   const [newLayerFeedUrl, setNewLayerFeedUrl] = useState('');
   const [showNewLayer, setShowNewLayer] = useState(false);
+  const [dragPinId, setDragPinId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   // Near Me
   const [nearMeRadius, setNearMeRadius] = useState(100);
@@ -1343,6 +1348,52 @@ export default function AIIntelPanel({
   };
 
   // ── Pin actions ─────────────────────────────────────────────────
+  const movePin = async (pinId: string, layerId: string) => {
+    const before = pins;
+    const target = before.find((p) => p.id === pinId);
+    if (!target || target.layer_id === layerId) return;
+    setPins((current) => current.map((p) => (p.id === pinId ? { ...p, layer_id: layerId } : p)));
+    try {
+      const res = await updateAIIntelPin(pinId, { layer_id: layerId });
+      if (!res.ok) throw new Error('move failed');
+      await refreshData();
+      onPinsChanged?.();
+    } catch (err) {
+      setPins(before);
+      setError(err instanceof Error ? err.message : 'Could not move pin');
+    }
+  };
+
+  const layerDropProps = (layerId: string, allowed: boolean) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragPinId || !allowed) return;
+      e.preventDefault();
+      setDropTarget(layerId);
+    },
+    onDragLeave: () => setDropTarget((current) => (current === layerId ? null : current)),
+    onDrop: (e: React.DragEvent) => {
+      if (!dragPinId || !allowed) return;
+      e.preventDefault();
+      const pinId = dragPinId;
+      setDragPinId(null);
+      setDropTarget(null);
+      void movePin(pinId, layerId);
+    },
+  });
+
+  const pinDragProps = (pinId: string) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', pinId);
+      setDragPinId(pinId);
+    },
+    onDragEnd: () => {
+      setDragPinId(null);
+      setDropTarget(null);
+    },
+  });
+
   const deletePin = (pinId: string) => {
     const target = pins.find((p) => p.id === pinId);
     const label = target?.label || 'this pin';
@@ -1575,7 +1626,16 @@ export default function AIIntelPanel({
                     const isExpanded = expandedLayers.has(layer.id);
                     const layerPins = pins.filter((p) => p.layer_id === layer.id);
                     return (
-                      <div key={layer.id} className="border border-[var(--border-primary)]">
+                      <div
+                        key={layer.id}
+                        data-layer-drop={layer.id}
+                        {...layerDropProps(layer.id, !layer.feed_url)}
+                        className={`border ${
+                          dropTarget === layer.id
+                            ? 'border-violet-400 bg-violet-500/10'
+                            : 'border-[var(--border-primary)]'
+                        }`}
+                      >
                         {/* Layer header */}
                         <div className="flex items-center gap-1.5 px-2 py-1.5 hover:bg-violet-500/5 transition-colors">
                           {/* Expand/collapse */}
@@ -1662,6 +1722,7 @@ export default function AIIntelPanel({
                             {layerPins.slice(0, 30).map((pin) => (
                               <div
                                 key={pin.id}
+                                {...pinDragProps(pin.id)}
                                 className="flex items-center justify-between px-3 py-1 hover:bg-violet-500/5 transition-colors group cursor-pointer"
                                 onClick={() => onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM)}
                               >
@@ -1715,8 +1776,14 @@ export default function AIIntelPanel({
                 </div>
 
                 {/* Ungrouped pins (no layer_id) */}
-                {pins.filter(p => !p.layer_id).length > 0 && (
-                  <div className="border border-[var(--border-primary)] mt-1">
+                {(pins.filter(p => !p.layer_id).length > 0 || dragPinId) && (
+                  <div
+                    data-layer-drop=""
+                    {...layerDropProps('', true)}
+                    className={`border mt-1 ${
+                      dropTarget === '' ? 'border-violet-400 bg-violet-500/10' : 'border-[var(--border-primary)]'
+                    }`}
+                  >
                     <div className="px-2 py-1.5 text-[10px] font-mono text-[var(--text-muted)] tracking-widest">
                       UNGROUPED ({pins.filter(p => !p.layer_id).length})
                     </div>
@@ -1724,6 +1791,7 @@ export default function AIIntelPanel({
                       {pins.filter(p => !p.layer_id).slice(0, 20).map((pin) => (
                         <div
                           key={pin.id}
+                          {...pinDragProps(pin.id)}
                           className="flex items-center justify-between px-3 py-1 hover:bg-violet-500/5 transition-colors group cursor-pointer"
                           onClick={() => onFlyTo?.(pin.lat, pin.lng, PIN_FOCUS_ZOOM)}
                         >

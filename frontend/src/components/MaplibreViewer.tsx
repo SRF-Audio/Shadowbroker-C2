@@ -487,6 +487,7 @@ const MaplibreViewer = ({
   activeFilters,
   onEntityClick,
   flyToLocation,
+  pinsVersion,
   selectedEntity,
   onMouseCoords,
   onRightClick,
@@ -575,6 +576,9 @@ const MaplibreViewer = ({
   const pinDialogRef = useMarkerFormControls();
   const [aiIntelPins, setAiIntelPins] = useState<AIIntelPinData[]>([]);
   const [aiIntelRefreshTick, setAiIntelRefreshTick] = useState(0);
+  useEffect(() => {
+    if (pinsVersion) setAiIntelRefreshTick((t) => t + 1);
+  }, [pinsVersion]);
   // Currently-open AI Intel pin detail popup (pin id)
   const [openPinDetailId, setOpenPinDetailId] = useState<string | null>(null);
   const pinLabelInputRef = useRef<HTMLInputElement | null>(null);
@@ -7731,6 +7735,7 @@ const MaplibreViewer = ({
         {openPinDetailId && (
           <AIIntelPinDetail
             pinId={openPinDetailId}
+            refreshToken={pinsVersion}
             onClose={() => setOpenPinDetailId(null)}
             onDeleted={() => {
               setOpenPinDetailId(null);
