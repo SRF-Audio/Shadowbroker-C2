@@ -45,10 +45,13 @@ case "$engine" in
     ;;
   docker)
     if [ "$push" = true ]; then
-      printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+      export REGISTRY_AUTH_FILE="$work/auth.json"
       docker buildx build --platform "$platform" --label "$revision" --label "$source" -f "$file" \
-        --provenance=false --sbom=false --push --metadata-file "$work/meta.json" -t "$ref" .
-      record "$(jq -r '."containerimage.digest"' "$work/meta.json")"
+        --provenance=false --sbom=false --load -t "localhost/${component}:build" .
+      printf '%s' "$REGISTRY_TOKEN" | skopeo login -u "$REGISTRY_USER" --password-stdin ghcr.io
+      skopeo copy --retry-times 3 --format oci --digestfile "$work/digest" \
+        "docker-daemon:localhost/${component}:build" "docker://${ref}"
+      record "$(cat "$work/digest")"
     else
       docker buildx build --platform "$platform" --label "$revision" --label "$source" -f "$file" .
     fi

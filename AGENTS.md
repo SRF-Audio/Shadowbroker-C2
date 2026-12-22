@@ -54,7 +54,7 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Image builds
 
-- No workflow uses a `docker/*` action. Images build through `tooling/ci/image-build` with an explicit engine: Buildah on the `rainsong-shadowbroker-build` runner for amd64 on pushes to `main` and tags, and the Docker CLI on hosted runners for arm64 and for pull request builds, which never push.
+- No workflow uses a `docker/*` action. Images build through `tooling/ci/image-build` with an explicit engine: Buildah on the `rainsong-shadowbroker-build` runner for amd64 on pushes to `main` and tags, and the Docker CLI on hosted runners for arm64 and for pull request builds, which never push. The arm64 build loads into the local Docker daemon and `skopeo copy` (preinstalled on the hosted image, same registry client library as Buildah) pushes it with retries; `buildx --push` failed repeatedly with `unknown blob` at the end of the upload.
 - Each platform image is pushed as `sha-<12>-<arch>` and its digest is recorded. `tooling/ci/image-merge` creates the multi-platform index (`latest` and `sha-<12>` on `main`, the version and `major.minor` on version tags) and `tooling/ci/registry.py` reads and retags manifests over the registry HTTP API, so merge and release jobs need no container engine and run on `rainsong-shadowbroker`.
 - The build runner is for trusted triggers only. Never point a `pull_request` job at `rainsong-shadowbroker-build`; pull request image builds use a hosted runner.
 - `status-image-smoke` starts a container, so it stays on a hosted runner; the build runner has no container runtime to run one.
