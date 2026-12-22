@@ -5,6 +5,7 @@ import {
   hitRadiusFor,
   isBlankMapClick,
   maxHitRadius,
+  pickFeaturesWithin,
   pickNearestFeature,
   type PickableFeature,
 } from '@/components/map/trackPicker';
@@ -118,5 +119,17 @@ describe('cluster layers', () => {
     ]) {
       expect(hitRadiusFor(id)).toBeGreaterThan(DEFAULT_HIT_RADIUS_PX);
     }
+  });
+});
+
+describe('pickFeaturesWithin', () => {
+  it('returns every point inside its radius, nearest first', () => {
+    const at = (x: number, id: string): PickableFeature => ({
+      layer: { id: 'ships-layer' },
+      geometry: { type: 'Point', coordinates: [x, 0] },
+      properties: { id },
+    });
+    const hits = pickFeaturesWithin([at(10, 'far'), at(2, 'near'), at(500, 'outside')], { x: 0, y: 0 }, project);
+    expect(hits.map((h) => h.properties?.id)).toEqual(['near', 'far']);
   });
 });

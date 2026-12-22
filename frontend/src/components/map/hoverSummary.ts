@@ -1,6 +1,9 @@
-import type { PickableFeature } from './trackPicker';
-
 export const HOVER_ROW_CAP = 8;
+
+export type HoverFeature = {
+  layer?: { id?: string };
+  properties?: Record<string, unknown> | null;
+};
 
 export type HoverRow = { key: string; type: string; id: string; clusterCount?: number };
 
@@ -11,12 +14,12 @@ function asText(value: unknown): string {
 }
 
 export function summarizeHover(
-  features: readonly PickableFeature[],
+  features: readonly HoverFeature[] | null | undefined,
   cap: number = HOVER_ROW_CAP,
 ): HoverSummary | null {
   const rows: HoverRow[] = [];
   const seen = new Set<string>();
-  for (const feature of features) {
+  for (const feature of features ?? []) {
     const props = feature.properties ?? {};
     const layerId = feature.layer?.id ?? '';
     const isCluster = Boolean(props.cluster);
@@ -33,8 +36,18 @@ export function summarizeHover(
       clusterCount: isCluster && Number.isFinite(count) ? count : undefined,
     });
   }
-  if (rows.length === 0) return null;
-  return { rows: rows.slice(0, cap), more: Math.max(0, rows.length - cap) };
+  const shown = rows.filter((row) => hoverRowText(row) !== '');
+  if (shown.length === 0) return null;
+  return { rows: shown.slice(0, cap), more: Math.max(0, shown.length - cap) };
+}
+
+export function withModelHit(
+  features: readonly HoverFeature[] | null | undefined,
+  modelProps: Record<string, unknown> | null | undefined,
+): readonly HoverFeature[] {
+  const base = features ?? [];
+  if (!modelProps) return base;
+  return [{ layer: { id: 'altitude-models' }, properties: modelProps }, ...base];
 }
 
 export function hoverRowText(row: HoverRow): string {

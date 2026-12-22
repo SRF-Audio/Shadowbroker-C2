@@ -192,6 +192,8 @@ import {
 import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/SatelliteIcons';
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
+import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
+import { summarizeHover, withModelHit } from '@/components/map/hoverSummary';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { selectionOpacity } from '@/components/map/selectionDim';
@@ -208,8 +210,6 @@ import {
   pickFeaturesWithin,
   pickNearestFeature,
 } from '@/components/map/trackPicker';
-import HoverQuickView, { type HoverTip } from '@/components/map/HoverQuickView';
-import { summarizeHover } from '@/components/map/hoverQuickView';
 import { useDynamicMapLayersWorker } from '@/components/map/hooks/useDynamicMapLayersWorker';
 import { useStaticMapLayersWorker } from '@/components/map/hooks/useStaticMapLayersWorker';
 import { applyDynamicLayerInterp } from '@/components/map/applyDynamicLayerInterp';
@@ -2771,7 +2771,6 @@ const MaplibreViewer = ({
   });
   const [hoverCursor, setHoverCursor] = useState<string | undefined>(undefined);
   const hoverFrameRef = useRef<number | null>(null);
-  const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
 
   const pickTrackAt = useCallback((point: { x: number; y: number }) => {
     const map = mapRef.current?.getMap();
@@ -2913,7 +2912,7 @@ const MaplibreViewer = ({
     );
     return pickFeaturesWithin(features, point, (lngLat) => map.project(lngLat));
   }, []);
-
+  const hoverQuickViewRef = useRef<HoverQuickViewHandle | null>(null);
   const hoverSuppressed =
     isMapInteracting ||
     Boolean(measureMode) ||
@@ -2924,7 +2923,7 @@ const MaplibreViewer = ({
   const hoverSuppressedRef = useRef(hoverSuppressed);
   useEffect(() => {
     hoverSuppressedRef.current = hoverSuppressed;
-    if (hoverSuppressed) setHoverTip(null);
+    if (hoverSuppressed) hoverQuickViewRef.current?.update(null);
   }, [hoverSuppressed]);
 
   const setHoverRing = useCallback((feature: ReturnType<typeof pickTrackAt>) => {
@@ -2963,8 +2962,8 @@ const MaplibreViewer = ({
         const picked = pickTrackAt(point);
         setHoverRing(picked);
         setHoverCursor(picked || globeModelHit ? 'pointer' : undefined);
-        const summary = summarizeHover(pickAllAt(point));
-        setHoverTip(summary ? { x: point.x, y: point.y, summary } : null);
+        const summary = summarizeHover(withModelHit(pickAllAt(point), globeModelHit?.props));
+        hoverQuickViewRef.current?.update(summary ? { x: point.x, y: point.y, summary } : null);
       });
     },
     [onMouseCoords, pickTrackAt, pickAllAt, setHoverRing, isGlobe],
@@ -2975,7 +2974,7 @@ const MaplibreViewer = ({
     hoverFrameRef.current = null;
     setHoverRing(null);
     setHoverCursor(undefined);
-    setHoverTip(null);
+    hoverQuickViewRef.current?.update(null);
   }, [setHoverRing]);
 
   const opacityFilter = selectionOpacity(selectedEntity);
@@ -8139,7 +8138,7 @@ const MaplibreViewer = ({
         <MeasurementLayers measurePoints={measurePoints} />
       </Map>
       )}
-      {hoverTip && !hoverSuppressed && <HoverQuickView tip={hoverTip} />}
+      <HoverQuickView ref={hoverQuickViewRef} />
     </div>
   );
 };
