@@ -1,6 +1,7 @@
 import { destinationPoint, relativeGeometry, type Position } from '@/lib/trackKinematics';
 import { formatHeading } from '@/lib/trackReadout';
 import { formatRange, type UnitSystem } from '@/lib/unitSystem';
+import type { BearingReference } from '@/lib/bearingReference';
 
 export const BRAA_LINE_SEGMENTS = 32;
 
@@ -8,9 +9,14 @@ export type BraaLine = {
   coordinates: [number, number][];
   midpoint: [number, number];
   bearingDeg: number;
+  magneticBearingDeg: number | null;
   rangeM: number;
   label: string;
 };
+
+export function trueToMagnetic(trueDeg: number, declinationDeg: number): number {
+  return (((trueDeg - declinationDeg) % 360) + 360) % 360;
+}
 
 function unwrapLongitudes(points: Position[]): [number, number][] {
   const out: [number, number][] = [];
@@ -26,14 +32,22 @@ function unwrapLongitudes(points: Position[]): [number, number][] {
   return out;
 }
 
-export function formatBraaLabel(bearingDeg: number, rangeM: number, system: UnitSystem): string {
-  return `BRG ${formatHeading(bearingDeg)} · ${formatRange(rangeM, system, 100)}`;
+export function formatBraaLabel(
+  bearingDeg: number,
+  rangeM: number,
+  system: UnitSystem,
+  reference: BearingReference = 'true',
+): string {
+  const suffix = reference === 'magnetic' ? 'M' : 'T';
+  return `BRG ${formatHeading(bearingDeg)}${suffix} · ${formatRange(rangeM, system, 100)}`;
 }
 
 export function buildBraaLine(
   primary: [number, number] | null,
   secondary: [number, number] | null,
   system: UnitSystem,
+  reference: BearingReference = 'true',
+  declinationDeg: number | null = null,
 ): BraaLine | null {
   if (!primary || !secondary) return null;
   const from = { lon: primary[0], lat: primary[1] };
@@ -47,11 +61,17 @@ export function buildBraaLine(
   points.push(to);
   const coordinates = unwrapLongitudes(points);
   const mid = coordinates[BRAA_LINE_SEGMENTS / 2];
+  const magneticBearingDeg =
+    declinationDeg === null ? null : trueToMagnetic(bearingDeg, declinationDeg);
   return {
     coordinates,
     midpoint: mid,
     bearingDeg,
+    magneticBearingDeg,
     rangeM,
-    label: formatBraaLabel(bearingDeg, rangeM, system),
+    label:
+      reference === 'magnetic' && magneticBearingDeg !== null
+      ? formatBraaLabel(magneticBearingDeg, rangeM, system, 'magnetic')
+      : formatBraaLabel(bearingDeg, rangeM, system, 'true'),
   };
 }
