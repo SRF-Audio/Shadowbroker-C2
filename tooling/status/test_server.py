@@ -11,7 +11,13 @@ spec.loader.exec_module(server)
 
 
 class Client:
-    limits = {"core": {"remaining": 4000, "limit": 5000}}
+    sweeps = 0
+
+    def __init__(self):
+        self.limits = {"core": {"remaining": 4000, "limit": 5000}}
+
+    def sweep(self):
+        self.sweeps += 1
 
 
 class Fake(server.Service):
@@ -31,6 +37,12 @@ def snapshot(stamp):
 
 
 class Refresh(unittest.TestCase):
+    def test_successful_refresh_sweeps_the_client_cache_and_failure_does_not(self):
+        service = Fake([snapshot("a"), RuntimeError("boom")])
+        service.refresh()
+        service.refresh()
+        self.assertEqual(service.client.sweeps, 1)
+
     def test_no_data_before_first_refresh(self):
         self.assertIsNone(Fake([]).current())
 
@@ -38,7 +50,7 @@ class Refresh(unittest.TestCase):
         service = Fake([snapshot("t1"), RuntimeError("boom")])
         service.refresh()
         service.refresh()
-        rows, committed, meta = service.current()
+        _rows, _committed, meta = service.current()
         self.assertEqual(meta["generated_at"], "t1")
         self.assertIn("boom", meta["warnings"][0])
         self.assertIn("t1", meta["warnings"][0])

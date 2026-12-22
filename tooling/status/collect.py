@@ -23,9 +23,10 @@ class GitHub:
         self.token = token
         self.opener = opener or urllib.request.urlopen
         self.cache = {}
+        self.used = set()
         self.limits = {}
 
-    def request(self, url, body=None):
+    def request(self, url, body=None, keep=None):
         headers = {
             "Authorization": f"Bearer {self.token}",
             "Accept": "application/vnd.github+json",
@@ -33,6 +34,7 @@ class GitHub:
             "User-Agent": "fork-status",
         }
         data = None if body is None else json.dumps(body).encode()
+        self.used.add(url)
         if data is None and url in self.cache:
             headers["If-None-Match"] = self.cache[url][0]
         request = urllib.request.Request(url, data=data, headers=headers)
@@ -40,6 +42,8 @@ class GitHub:
             with self.opener(request, timeout=30) as response:
                 self.note_limit(response.headers)
                 payload = json.load(response)
+                if keep is not None:
+                    payload = keep(payload)
                 link = response.headers.get("Link", "")
                 etag = response.headers.get("ETag")
                 if data is None and etag:
@@ -50,20 +54,25 @@ class GitHub:
                 return self.cache[url][1], self.cache[url][2]
             raise RuntimeError(f"{error.code} {url}") from error
 
+    def sweep(self):
+        used, self.used = self.used, set()
+        self.cache = {url: entry for url, entry in self.cache.items() if url in used}
+
     def note_limit(self, headers):
         resource = headers.get("X-RateLimit-Resource")
         remaining = headers.get("X-RateLimit-Remaining")
         if resource and remaining is not None:
             self.limits[resource] = {"remaining": int(remaining), "limit": int(headers.get("X-RateLimit-Limit", 0))}
 
-    def get(self, path):
-        return self.request(f"{API}/{path}")[0]
+    def get(self, path, keep=None):
+        return self.request(f"{API}/{path}", keep=keep)[0]
 
-    def pages(self, path):
+    def pages(self, path, keep=None):
         url = f"{API}/{path}{'&' if '?' in path else '?'}per_page=100"
+        page_keep = None if keep is None else (lambda page: [keep(item) for item in page])
         items = []
         while url:
-            data, link = self.request(url)
+            data, link = self.request(url, keep=page_keep)
             items.extend(data)
             url = next_link(link)
         return items
@@ -147,6 +156,10 @@ def project_issues(client, login, number):
     return issues
 
 
+def pick(*keys):
+    return lambda item: {key: item.get(key) for key in keys}
+
+
 def parallel(function, items, workers=8):
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(function, items))
@@ -154,7 +167,7 @@ def parallel(function, items, workers=8):
 
 def add_blockers(client, repo, issues):
     numbers = list(issues)
-    fetched = parallel(lambda n: client.get(f"repos/{repo}/issues/{n}/dependencies/blocked_by") or [], numbers)
+    fetched = parallel(lambda n: client.pages(f"repos/{repo}/issues/{n}/dependencies/blocked_by", keep=pick("number", "state")), numbers)
     for number, found in zip(numbers, fetched):
         issue = issues[number]
         issue["blocked_by"] = sorted(item["number"] for item in found)
@@ -218,11 +231,32 @@ def maintainer_comment_after_head(comments, head_time, fork_owner):
     return False
 
 
+def keep_comment(comment):
+    return {
+        "user": {"login": (comment.get("user") or {}).get("login", "")},
+        "author_association": comment.get("author_association"),
+        "created_at": comment.get("created_at"),
+    }
+
+
+def keep_commit(commit):
+    return {"commit": {"committer": {"date": commit["commit"]["committer"]["date"]}}}
+
+
+def keep_review(review):
+    return {
+        "user": {"login": (review.get("user") or {}).get("login", "")},
+        "state": review.get("state"),
+        "submitted_at": review.get("submitted_at"),
+        "commit_id": review.get("commit_id"),
+    }
+
+
 def open_pr_facts(client, upstream, node, fork_owner):
     number = node["number"]
-    pull = client.get(f"repos/{upstream}/pulls/{number}")
-    comments = client.pages(f"repos/{upstream}/issues/{number}/comments")
-    head = client.get(f"repos/{upstream}/commits/{node['headRefOid']}")
+    pull = client.get(f"repos/{upstream}/pulls/{number}", keep=pick("mergeable_state"))
+    comments = client.pages(f"repos/{upstream}/issues/{number}/comments", keep=keep_comment)
+    head = client.get(f"repos/{upstream}/commits/{node['headRefOid']}", keep=keep_commit)
     head_time = head["commit"]["committer"]["date"]
     return {
         "conflict": pull.get("mergeable_state") == "dirty",
@@ -237,7 +271,7 @@ def upstream_prs(client, upstream, fork_owner):
         n for n in nodes
         if n["headRepositoryOwner"] and n["headRepositoryOwner"]["login"].lower() == fork_owner.lower()
     ]
-    reviews = parallel(lambda n: client.pages(f"repos/{upstream}/pulls/{n['number']}/reviews"), nodes)
+    reviews = parallel(lambda n: client.pages(f"repos/{upstream}/pulls/{n['number']}/reviews", keep=keep_review), nodes)
     for node, fetched in zip(nodes, reviews):
         node["latestReviews"] = {"nodes": latest_reviews(fetched)}
     open_nodes = [n for n in nodes if n["state"] == "OPEN"]
@@ -262,7 +296,7 @@ def upstream_prs(client, upstream, fork_owner):
 
 
 def images_touched(client, repo, number, classify):
-    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files")]
+    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files", keep=pick("filename"))]
     groups = classify(names)
     return [name for name in ("frontend", "backend") if groups.get(name)]
 
@@ -273,7 +307,7 @@ def ancestry(client, repo):
     def is_ancestor(ancestor, descendant):
         key = (ancestor, descendant)
         if key not in cache:
-            result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}")
+            result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}", keep=pick("status"))
             cache[key] = result["status"] in ("ahead", "identical")
         return cache[key]
 
