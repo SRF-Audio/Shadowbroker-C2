@@ -6,6 +6,10 @@ paths.json. On a push, the image groups compare against the commit of the last p
 commit that never got built is not forgotten by the next one. Tags, and anything whose changed files cannot
 be determined, run every group. A changed file that no rule
 claims runs the product jobs, so an unknown path can never skip a check it should have triggered.
+
+A changed workflow file that paths.json lists under workflow_jobs is compared job by job against its base
+version with the ignored job keys removed, so a runner label edit does not run the suites it cannot affect.
+Anything that cannot be compared safely falls back to the path rules.
 """
 
 import argparse
@@ -65,6 +69,68 @@ def classify(files, rules):
     return groups
 
 
+def load_workflow(text):
+    try:
+        import yaml
+    except ImportError:
+        return None
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("jobs"), dict) else None
+
+
+def strip_keys(job, ignored):
+    if not isinstance(job, dict):
+        return job
+    return {key: value for key, value in job.items() if key not in ignored}
+
+
+def workflow_groups(path, base, rules):
+    job_groups = rules.get("workflow_jobs", {}).get(path)
+    if job_groups is None or base is None:
+        return None
+    old_text = run_git("show", f"{base}:{path}")
+    new_file = ROOT / path
+    if old_text.returncode != 0 or not new_file.is_file():
+        return None
+    old = load_workflow(old_text.stdout)
+    new = load_workflow(new_file.read_text(encoding="utf-8"))
+    if old is None or new is None:
+        return None
+    if {k: v for k, v in old.items() if k != "jobs"} != {k: v for k, v in new.items() if k != "jobs"}:
+        return None
+    ignored = rules.get("workflow_ignored_job_keys", [])
+    groups = set()
+    for name in set(old["jobs"]) | set(new["jobs"]):
+        before = strip_keys(old["jobs"].get(name), ignored)
+        after = strip_keys(new["jobs"].get(name), ignored)
+        if before == after:
+            continue
+        if name not in job_groups:
+            return None
+        groups.update(job_groups[name])
+    return groups
+
+
+def classify_change(files, base, rules):
+    handled = {}
+    remaining = []
+    for path in files:
+        groups = workflow_groups(path, base, rules)
+        if groups is None:
+            remaining.append(path)
+        else:
+            handled[path] = groups
+    result = classify(remaining, rules)
+    for groups in handled.values():
+        result["code"] = True
+        for name in groups:
+            result[name] = True
+    return result
+
+
 def all_groups(rules):
     names = list(rules["groups"]) + ["docs", "code"]
     return {name: True for name in names}
@@ -89,18 +155,16 @@ def known_commit(sha):
     return run_git("cat-file", "-e", f"{sha}^{{commit}}").returncode == 0
 
 
-def pull_request_files():
+def pull_request_base():
     parents = run_git("rev-list", "--parents", "-n", "1", "HEAD")
     fields = parents.stdout.split()
     if parents.returncode != 0 or len(fields) != 3:
         return None
-    return diff_names(fields[1])
+    return fields[1]
 
 
-def push_files(before):
-    if not known_commit(before):
-        return None
-    return diff_names(before)
+def push_base(before):
+    return before if known_commit(before) else None
 
 
 def published_ancestor(sha):
@@ -118,12 +182,13 @@ def image_needed(group, published, rules):
 
 def resolve(args, rules):
     if args.event == "pull_request":
-        files = pull_request_files()
+        base = pull_request_base()
     elif args.event == "push":
-        files = push_files(args.before)
+        base = push_base(args.before)
     else:
-        files = None
-    result = all_groups(rules) if files is None else classify(files, rules)
+        base = None
+    files = None if base is None else diff_names(base)
+    result = all_groups(rules) if files is None else classify_change(files, base, rules)
     if args.event == "push":
         result["image_frontend"] = image_needed("image_frontend", args.published_frontend, rules)
         result["image_backend"] = image_needed("image_backend", args.published_backend, rules)
