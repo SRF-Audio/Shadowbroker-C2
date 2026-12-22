@@ -45,7 +45,7 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Self-hosted runners
 
-- Jobs run on the `rainsong-shadowbroker` scale set: ephemeral Linux x64 pods, no Docker daemon, no sudo, no access to private networks, at most two at once. Jobs that need Docker, Windows or arm64 are the exceptions and are listed in the pull request that moved CI.
+- Jobs run on the `rainsong-shadowbroker` scale set: ephemeral Linux x64 pods, no Docker daemon, no sudo, no access to private networks, at most six at once. Short jobs (change detection, secret scan, comment and upstream-clean checks, helm lint, docs check) run on `rainsong-shadowbroker-quick`, a separate pool with a warm runner, so they never queue behind the frontend and backend suites. Jobs that need Docker, Windows or arm64 are the exceptions and are listed in the pull request that moved CI.
 - The runner image has no hosted toolset. Runtimes come from `actions/setup-python` and `actions/setup-node`; every other tool is a pinned, SHA256-checked download in `tooling/versions.env` installed by `tooling/bin/setup`, wired into jobs through `.github/actions/toolchain`. Never use `sudo` or `apt-get`.
 - Only GitHub-owned actions are allowed by the repository's Actions policy. Do not add third-party actions; install the tool through `tooling/bin/setup` instead.
 - Never use `pull_request_target` or `workflow_run` with a checkout of untrusted code.

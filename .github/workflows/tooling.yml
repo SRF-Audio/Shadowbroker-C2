@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     outputs:
       code: ${{ steps.paths.outputs.code }}
@@ -36,7 +36,7 @@ jobs:
   no-comments:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -62,7 +62,7 @@ jobs:
         run: python3 -I tooling/hooks/no_added_comments.py --base "origin/${{ github.base_ref }}"
 
   upstream-clean:
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -80,7 +80,7 @@ jobs:
   lint:
     needs: changes
     if: needs.changes.outputs.helm == 'true'
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -97,7 +97,7 @@ jobs:
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
-    runs-on: rainsong-shadowbroker
+    runs-on: rainsong-shadowbroker-quick
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
