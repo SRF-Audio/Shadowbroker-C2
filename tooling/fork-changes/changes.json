@@ -130,6 +130,7 @@
     {"title": "Draw the secondary ring dashed magenta", "kind": "unclassified", "pr": 328, "fork_issues": []},
     {"title": "Add BRAA line between selected tracks", "kind": "feature", "pr": 329, "fork_issues": [49]},
     {"title": "Add true/magnetic bearing toggle to the BRAA line", "kind": "unclassified", "pr": 332, "fork_issues": []},
-    {"title": "Sync fork with upstream b6d9fa9", "kind": "unclassified", "pr": 326, "fork_issues": []}
+    {"title": "Sync fork with upstream b6d9fa9", "kind": "unclassified", "pr": 326, "fork_issues": []},
+    {"title": "Add selectable velocity vectors for primary and secondary tracks", "kind": "feature", "pr": 333, "fork_issues": [50]}
   ]
 }
