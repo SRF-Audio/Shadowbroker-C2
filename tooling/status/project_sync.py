@@ -17,8 +17,8 @@ CHECK_LIVE = "Fork Check Live"
 UPSTREAM_READY = "Upstream Ready"
 UPSTREAM_REVIEW = "Upstream Review"
 NEEDS_UPDATE = "Upstream Needs Update"
-UPSTREAM_MERGED = "Upstream Merged"
-FORK_DONE = "Fork Done"
+UPSTREAM_MERGED = "Done- Upstream Merged"
+FORK_DONE = "Done- Fork Only"
 ON_HOLD = "On Hold"
 WONT_DO = "Won't Do"
 OPTIONS = [TODO, IN_PROGRESS, CHECK_LIVE, UPSTREAM_READY, UPSTREAM_REVIEW, NEEDS_UPDATE, UPSTREAM_MERGED, FORK_DONE, ON_HOLD, WONT_DO]
@@ -135,13 +135,13 @@ def targets(rows, config, upstream_issues=()):
     return found
 
 
-def decide(current, target, has_upstream_pr):
+def decide(current, target, has_upstream_pr, transient=False):
     if current in HAND_SET:
         return "keep"
     if current == UPSTREAM_READY and not has_upstream_pr:
         return "keep"
     if target is None:
-        return "clear" if current == UPSTREAM_MERGED else "keep"
+        return "clear" if current in (UPSTREAM_MERGED, TODO) and not transient else "keep"
     return "write" if target != current else "keep"
 
 
@@ -206,7 +206,7 @@ def plan(snapshot, rows, project, config, now):
         current = present[k]["status"] if k in present else None
         target, reason = goals.get(k, (None, "no row for this item" if k not in index else None))
         row = index.get(k)
-        action = decide(current, target, bool(row and row["upstream_pr"] is not None))
+        action = decide(current, target, bool(row and row["upstream_pr"] is not None), reason == "cluster facts unavailable")
         outcome = current
         if action == "write":
             writes.append({"key": k, "item_id": present[k]["id"] if k in present else None, "from": current, "to": target})

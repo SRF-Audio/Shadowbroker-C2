@@ -59,14 +59,14 @@ class Mapping(unittest.TestCase):
         self.assertEqual(status(issue_state="closed", closed_reason="not_planned"), "Won't Do")
 
     def test_closed_as_completed_without_a_pr_is_fork_done(self):
-        self.assertEqual(status(issue_state="closed", closed_reason="completed"), "Fork Done")
+        self.assertEqual(status(issue_state="closed", closed_reason="completed"), "Done- Fork Only")
 
     def test_merged_change_without_issue_is_fork_done_only_on_fork_only_files(self):
-        self.assertEqual(status(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=True), "Fork Done")
+        self.assertEqual(status(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=True), "Done- Fork Only")
         self.assertEqual(sync.status_for(row(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=False))[0], None)
 
     def test_upstream_pr_states(self):
-        self.assertEqual(status(upstream_pr=5, upstream_state="merged", fork_merged=True), "Upstream Merged")
+        self.assertEqual(status(upstream_pr=5, upstream_state="merged", fork_merged=True), "Done- Upstream Merged")
         self.assertEqual(status(upstream_pr=5, upstream_state="approved", next_owner="Maintainer"), "Upstream Review")
         self.assertEqual(status(upstream_pr=5, upstream_state="changes requested", next_owner="Agent"), "Upstream Needs Update")
         self.assertIsNone(status(upstream_pr=5, upstream_state="closed"))
@@ -91,7 +91,7 @@ class Mapping(unittest.TestCase):
 
 class Decide(unittest.TestCase):
     def test_hand_set_values_are_never_overridden(self):
-        for held in ("On Hold", "Fork Done", "Won't Do"):
+        for held in ("On Hold", "Done- Fork Only", "Won't Do"):
             self.assertEqual(sync.decide(held, "Todo", True), "keep")
 
     def test_upstream_ready_holds_until_an_upstream_pr_exists(self):
@@ -99,9 +99,11 @@ class Decide(unittest.TestCase):
         self.assertEqual(sync.decide("Upstream Ready", "Upstream Review", True), "write")
 
     def test_an_old_done_renamed_to_upstream_merged_is_corrected_or_cleared(self):
-        self.assertEqual(sync.decide("Upstream Merged", "Fork Done", False), "write")
-        self.assertEqual(sync.decide("Upstream Merged", None, False), "clear")
-        self.assertEqual(sync.decide("Todo", None, False), "keep")
+        self.assertEqual(sync.decide("Done- Upstream Merged", "Done- Fork Only", False), "write")
+        self.assertEqual(sync.decide("Done- Upstream Merged", None, False), "clear")
+        self.assertEqual(sync.decide("Todo", None, False), "clear")
+        self.assertEqual(sync.decide("Todo", None, False, transient=True), "keep")
+        self.assertEqual(sync.decide("Fork In Progress", None, False), "keep")
 
     def test_unchanged_values_are_not_rewritten(self):
         self.assertEqual(sync.decide("Todo", "Todo", False), "keep")
@@ -144,14 +146,14 @@ class Plan(unittest.TestCase):
     def test_first_run_sets_each_item_and_lists_those_it_cannot_derive(self):
         change = self.plan(project())
         values = {w["key"]: w["to"] for w in change["set_status"]}
-        self.assertEqual(values, {"o/fork#issue1": "Todo", "o/fork#issue2": "Won't Do", "o/fork#issue3": "Upstream Merged", "u/repo#pr5": "Upstream Merged", "u/repo#issue900": "Upstream Review"})
+        self.assertEqual(values, {"o/fork#issue1": "Todo", "o/fork#issue2": "Won't Do", "o/fork#issue3": "Done- Upstream Merged", "u/repo#pr5": "Done- Upstream Merged", "u/repo#issue900": "Upstream Review"})
         self.assertEqual(values["u/repo#issue900"], "Upstream Review")
         self.assertEqual(change["unsorted"], [])
-        self.assertEqual(change["counts"], {"Todo": 1, "Upstream Merged": 2, "Upstream Review": 1, "Won't Do": 1})
+        self.assertEqual(change["counts"], {"Todo": 1, "Done- Upstream Merged": 2, "Upstream Review": 1, "Won't Do": 1})
 
     def test_missing_options_stop_everything_and_are_named(self):
-        change = self.plan(project(missing=("Upstream Merged", "Won't Do")))
-        self.assertEqual(change["problems"], ["Status options missing in the Project: Upstream Merged, Won't Do"])
+        change = self.plan(project(missing=("Done- Upstream Merged", "Won't Do")))
+        self.assertEqual(change["problems"], ["Status options missing in the Project: Done- Upstream Merged, Won't Do"])
 
     def test_status_field_missing_is_a_problem(self):
         proj = project()
@@ -164,7 +166,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(self.plan(proj)["create_fields"], [{"name": "Last synced", "type": "TEXT"}])
 
     def test_wrongly_named_done_items_are_corrected_and_hand_set_ones_kept(self):
-        items = [item("a", "O/Fork", "issue", 1, "Upstream Merged"), item("b", "O/Fork", "issue", 2, "On Hold"), item("c", "O/Fork", "issue", 3, "Upstream Merged")]
+        items = [item("a", "O/Fork", "issue", 1, "Done- Upstream Merged"), item("b", "O/Fork", "issue", 2, "On Hold"), item("c", "O/Fork", "issue", 3, "Done- Upstream Merged")]
         change = self.plan(project(items))
         self.assertEqual({w["key"]: w["to"] for w in change["set_status"] if w["item_id"]}, {"o/fork#issue1": "Todo"})
         self.assertEqual(change["counts"]["On Hold"], 1)
@@ -221,14 +223,14 @@ class Apply(unittest.TestCase):
     def test_missing_option_writes_nothing_but_the_failure_line(self):
         client = Client()
         with self.assertRaises(RuntimeError):
-            self.run_with(client, project(missing=("Upstream Merged",)))
+            self.run_with(client, project(missing=("Done- Upstream Merged",)))
         self.assertEqual(self.kinds(client), ["updateProjectV2"])
         self.assertIn("SYNC FAILED", client.calls[0][1]["i0"]["shortDescription"])
 
     def test_old_done_with_no_derivable_state_is_cleared(self):
         client = Client()
         rows = [row(issue=1, upstream_pr=9, upstream_state="closed")]
-        proj = project([item("a", "O/Fork", "issue", 1, "Upstream Merged")])
+        proj = project([item("a", "O/Fork", "issue", 1, "Done- Upstream Merged")])
         original = sync.read_project
         sync.read_project = lambda c, login, number: proj
         snap = {"issues": {1: {"node_id": "I_1"}}, "fork_prs": {}, "upstream_prs": {}, "upstream_open_issues": {}, "pr_meta": {}}
