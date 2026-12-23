@@ -129,13 +129,9 @@ class Service:
     def sync(self):
         if self.sync_mode not in ("write", "dry") or self.snapshot is None or time.time() - self.sync_at < SYNC_SECONDS:
             return
-        with self.lock:
-            latest = self.latest
-        if latest is None:
-            return
         self.sync_at = time.time()
         try:
-            change, done = project_sync.run(self.client, self.snapshot, latest[0], self.config, datetime.now(UTC), self.sync_mode == "write")
+            change, done = project_sync.run(self.client, self.snapshot, self.config, datetime.now(UTC), self.sync_mode == "write")
         except REFRESH_ERRORS as error:
             with self.lock:
                 self.sync_error = {"message": str(error), "at": datetime.now(UTC).isoformat()}
@@ -143,7 +139,7 @@ class Service:
             return
         with self.lock:
             self.sync_error = None
-        log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), values=len(change["set_values"]), created=[c["name"] for c in change["create_fields"]], problems=change["problems"])
+        log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), in_project=change["items_in_project"], wanted=change["wanted_items"])
 
     def run(self):
         while True:

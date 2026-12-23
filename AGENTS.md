@@ -104,9 +104,8 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Project board sync
 
-- The GitHub Project "ShadowBroker-C2 pipeline" (Project 7) is the status board. The status service keeps it complete: every 5 minutes `tooling/status/project_sync.py` adds every fork issue, every fork PR that closes no issue and is open or merged, every upstream PR the owner opened (merged ones too) and every open upstream issue the owner opened. Adding is idempotent. The sync never removes items and never edits Priority, Status or any field it does not own.
-- It owns two fields. `Upstream` is a single select (Not submitted, In review, Needs our update, Merged, Fork only) written only for items whose change has an upstream PR: merged, open with the maintainer next, or open with the fork next. Anything else is left as it is, so a value set by hand stays. `Last synced` is text written together with `Upstream`. Missing fields are created with all options; an existing `Upstream` that lacks an option is a reported problem and is never edited.
-- The Project description shows `Synced <time>` or `SYNC FAILED <time>: <reason>`, and a failed sync is also a banner on the status page. A failure stops before anything is written.
+- The GitHub Project "ShadowBroker-C2 pipeline" (Project 7) is the status board. The status service keeps it complete: every 5 minutes `tooling/status/project_sync.py` adds every fork issue, every fork PR that closes no issue and is open or merged, every upstream PR the owner opened (merged ones too) and every open upstream issue the owner opened. Adding is idempotent. The sync never removes items and never edits any field.
+- The Project description shows `Synced <time>: n of m wanted items` or `SYNC FAILED <time>: <reason>`, and a failed sync is also a banner on the status page. A failed batch stops the run.
 - `STATUS_CONFIG` key `sync` is `write` or `dry`; absent means off. Dry mode reads the Project and logs the plan. `python3 tooling/status/project_sync.py --dry-run` prints the plan as JSON.
 - Writing needs a classic token with the `project` scope on the status service's GitHub token; sessions cannot write Projects.
 

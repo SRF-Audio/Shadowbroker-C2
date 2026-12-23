@@ -6,21 +6,13 @@ from datetime import datetime, timezone
 
 import snapshot as snap
 
-FIELD = "Upstream"
-OPTIONS = ["Not submitted", "In review", "Needs our update", "Merged", "Fork only"]
-STAMP = "Last synced"
 BATCH = 20
 PAUSE = 1.0
 
 META_QUERY = """
 query($login:String!,$number:Int!){
-  user(login:$login){projectV2(number:$number){
-    id
-    fields(first:50){nodes{
-      ... on ProjectV2FieldCommon{id name dataType}
-      ... on ProjectV2SingleSelectField{options{id name}}
-    }}
-  }}}
+  user(login:$login){projectV2(number:$number){id}}
+}
 """
 
 ITEMS_QUERY = """
@@ -34,8 +26,6 @@ query($login:String!,$number:Int!,$after:String){
         ... on Issue{number repository{nameWithOwner}}
         ... on PullRequest{number repository{nameWithOwner}}
       }
-      upstream:fieldValueByName(name:"Upstream"){... on ProjectV2ItemFieldSingleSelectValue{name}}
-      synced:fieldValueByName(name:"Last synced"){... on ProjectV2ItemFieldTextValue{text}}
     }}}}}
 """
 
@@ -46,14 +36,6 @@ def key(repo, kind, number):
 
 def read_project(client, login, number):
     meta = client.graphql(META_QUERY, login=login, number=number)["user"]["projectV2"]
-    fields = {}
-    for node in meta["fields"]["nodes"]:
-        if node and node.get("name"):
-            fields[node["name"]] = {
-                "id": node["id"],
-                "type": node["dataType"],
-                "options": {option["name"]: option["id"] for option in node.get("options", [])},
-            }
     nodes = snap.collect.pages(client, ITEMS_QUERY, ["user", "projectV2", "items"], limit=10000, login=login, number=number)
     items = {}
     for node in nodes:
@@ -65,34 +47,8 @@ def read_project(client, login, number):
             "kind": "pr" if content["__typename"] == "PullRequest" else "issue",
             "number": content["number"],
             "repo": content["repository"]["nameWithOwner"],
-            "upstream": (node.get("upstream") or {}).get("name"),
-            "synced": (node.get("synced") or {}).get("text"),
         }
-    return {"id": meta["id"], "fields": fields, "items": items}
-
-
-def upstream_value(row):
-    if row["upstream_pr"] is None:
-        return None
-    state = row["upstream_state"]
-    if state == "merged":
-        return "Merged"
-    if state == "closed":
-        return None
-    return "In review" if row["next_owner"] == "Maintainer" else "Needs our update"
-
-
-def row_index(rows, config):
-    fork, upstream = config["fork"], config["upstream"]
-    found = {}
-    for row in rows:
-        if row["kind"] == "issue" and row["issue"] is not None:
-            found[key(fork, "issue", row["issue"])] = row
-        for number in row["fork_prs"]:
-            found[key(fork, "pr", number)] = row
-        if row["upstream_pr"] is not None:
-            found[key(upstream, "pr", row["upstream_pr"])] = row
-    return found
+    return {"id": meta["id"], "items": items}
 
 
 def wanted_items(snapshot, config):
@@ -117,37 +73,11 @@ def stamp_text(moment):
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
-def plan(snapshot, rows, project, config, now):
-    problems = []
-    creates = []
-    field = project["fields"].get(FIELD)
-    if field is None:
-        creates.append({"name": FIELD, "type": "SINGLE_SELECT", "options": OPTIONS})
-    elif field["type"] != "SINGLE_SELECT":
-        problems.append(f"field {FIELD} is {field['type']}, not a single select")
-        field = None
-    else:
-        missing = [name for name in OPTIONS if name not in field["options"]]
-        if missing:
-            problems.append(f"field {FIELD} lacks options {', '.join(missing)}; add them in the Project, they are never edited by the sync")
-            field = None
-    if STAMP not in project["fields"]:
-        creates.append({"name": STAMP, "type": "TEXT", "options": []})
-    elif project["fields"][STAMP]["type"] != "TEXT":
-        problems.append(f"field {STAMP} is {project['fields'][STAMP]['type']}, not text")
-    present = {key(item["repo"], item["kind"], item["number"]): item for item in project["items"].values()}
+def plan(snapshot, project, config, now):
+    present = {key(item["repo"], item["kind"], item["number"]) for item in project["items"].values()}
     wanted = wanted_items(snapshot, config)
     adds = [{"key": k, "node_id": node} for k, node in sorted(wanted.items()) if k not in present]
-    index = row_index(rows, config)
-    writes = []
-    if field is not None or any(c["name"] == FIELD for c in creates):
-        for k in sorted(set(present) | set(wanted)):
-            row = index.get(k)
-            target = upstream_value(row) if row else None
-            current = present[k]["upstream"] if k in present else None
-            if target is not None and target != current:
-                writes.append({"key": k, "item_id": present[k]["id"] if k in present else None, "from": current, "to": target})
-    return {"create_fields": creates, "add_items": adds, "set_values": writes, "problems": problems, "at": stamp_text(now), "items_in_project": len(project["items"])}
+    return {"add_items": adds, "at": stamp_text(now), "items_in_project": len(project["items"]), "wanted_items": len(wanted)}
 
 
 def mutate(client, name, input_type, selection, inputs, pause=PAUSE, sleep=time.sleep):
@@ -164,16 +94,7 @@ def mutate(client, name, input_type, selection, inputs, pause=PAUSE, sleep=time.
 
 
 def apply(client, project, change, sleep=time.sleep):
-    if change["problems"]:
-        raise RuntimeError("; ".join(change["problems"]))
-    fields = {name: dict(info) for name, info in project["fields"].items()}
-    for spec in change["create_fields"]:
-        payload = {"projectId": project["id"], "dataType": spec["type"], "name": spec["name"]}
-        if spec["options"]:
-            payload["singleSelectOptions"] = [{"name": name, "color": "GRAY", "description": ""} for name in spec["options"]]
-        created = mutate(client, "createProjectV2Field", "CreateProjectV2FieldInput", "projectV2Field{... on ProjectV2FieldCommon{id name dataType} ... on ProjectV2SingleSelectField{options{id name}}}", [payload], sleep=sleep)[0]["projectV2Field"]
-        fields[spec["name"]] = {"id": created["id"], "type": created["dataType"], "options": {o["name"]: o["id"] for o in created.get("options", [])}}
-    added = mutate(
+    mutate(
         client,
         "addProjectV2ItemById",
         "AddProjectV2ItemByIdInput",
@@ -181,18 +102,7 @@ def apply(client, project, change, sleep=time.sleep):
         [{"projectId": project["id"], "contentId": entry["node_id"]} for entry in change["add_items"]],
         sleep=sleep,
     )
-    item_ids = {entry["key"]: result["item"]["id"] for entry, result in zip(change["add_items"], added)}
-    present = {key(item["repo"], item["kind"], item["number"]): item["id"] for item in project["items"].values()}
-    inputs = []
-    moment = change["at"]
-    for write in change["set_values"]:
-        item_id = write["item_id"] or item_ids.get(write["key"]) or present.get(write["key"])
-        if item_id is None:
-            raise RuntimeError(f"no project item for {write['key']}")
-        inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[FIELD]["id"], "value": {"singleSelectOptionId": fields[FIELD]["options"][write["to"]]}})
-        inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[STAMP]["id"], "value": {"text": moment}})
-    mutate(client, "updateProjectV2ItemFieldValue", "UpdateProjectV2ItemFieldValueInput", "projectV2Item{id}", inputs, sleep=sleep)
-    return {"created": [spec["name"] for spec in change["create_fields"]], "added": len(change["add_items"]), "set": len(change["set_values"])}
+    return {"added": len(change["add_items"])}
 
 
 def announce(client, project, text, sleep=time.sleep):
@@ -206,9 +116,9 @@ def announce_failure(client, project, change, error, sleep):
         return
 
 
-def run(client, snapshot, rows, config, now, write, sleep=time.sleep):
+def run(client, snapshot, config, now, write, sleep=time.sleep):
     project = read_project(client, config["owner"], config["project"])
-    change = plan(snapshot, rows, project, config, now)
+    change = plan(snapshot, project, config, now)
     if not write:
         return change, None
     try:
@@ -216,7 +126,7 @@ def run(client, snapshot, rows, config, now, write, sleep=time.sleep):
     except Exception as error:
         announce_failure(client, project, change, error, sleep)
         raise
-    announce(client, project, f"Synced {change['at']}: {done['added']} added, {done['set']} upstream values set", sleep=sleep)
+    announce(client, project, f"Synced {change['at']}: {change['items_in_project'] + done['added']} of {change['wanted_items']} wanted items, {done['added']} added", sleep=sleep)
     return change, done
 
 
@@ -228,10 +138,7 @@ def main():
     write = "--dry-run" not in sys.argv
     now = datetime.now(UTC)
     snapshot = snap.build(client, lambda: None, config)
-    snapshot["heartbeat_at"] = now.isoformat()
-    ancestor = snap.collect.ancestry(client, config["fork"])
-    rows = snap.table.build_rows(snapshot, ancestor, config["owner"], now)
-    change, done = run(client, snapshot, rows, config, now, write)
+    change, done = run(client, snapshot, config, now, write)
     print(json.dumps({"mode": "write" if write else "dry-run", "plan": change, "done": done}, indent=2, default=str))
 
 

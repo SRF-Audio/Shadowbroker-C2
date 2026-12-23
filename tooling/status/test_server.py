@@ -80,11 +80,11 @@ class Sync(unittest.TestCase):
     def run_sync(self, service, result):
         calls = []
 
-        def run(client, snap, rows, config, now, write):
+        def run(client, snap, config, now, write):
             calls.append(write)
             if isinstance(result, Exception):
                 raise result
-            return {"add_items": [], "set_values": [], "create_fields": [], "problems": []}, None
+            return {"add_items": [], "items_in_project": 0, "wanted_items": 0}, None
 
         original = server.project_sync.run
         server.project_sync.run = run
