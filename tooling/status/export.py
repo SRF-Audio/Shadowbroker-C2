@@ -16,6 +16,8 @@ def export(client, config, now):
         "generated_at": now.isoformat(),
         "fork": config["fork"],
         "upstream": config["upstream"],
+        "sources": snapshot["sources"],
+        "coverage": snap.table.coverage(rows, snapshot),
         "cluster": "not included in this export, rows that depend on the cluster show it as unavailable",
     }
     return {"meta": meta, "rows": rows}

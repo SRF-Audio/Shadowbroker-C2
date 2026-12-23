@@ -17,7 +17,7 @@ class Export(unittest.TestCase):
 
         def build(client, kube, config):
             seen["deploy"] = kube()
-            return {"issues": {1: {"state": "open", "priority": 1, "blocked_by": []}}, "fork_prs": {}, "upstream_prs": {}, "pr_meta": {}, "label_events": {}, "deploy": None, "heartbeat_at": None}
+            return {"issues": {1: {"state": "open", "priority": 1, "blocked_by": []}}, "fork_prs": {}, "upstream_prs": {}, "pr_meta": {}, "label_events": {}, "deploy": None, "heartbeat_at": None, "sources": {}, "totals": {}}
 
         export_module.snap.build = build
         export_module.snap.collect.ancestry = lambda client, repo: (lambda a, d: False)

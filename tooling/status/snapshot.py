@@ -1,4 +1,5 @@
 import importlib.util
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -72,21 +73,47 @@ def pr_meta(client, config, pr_number, pr, upstream_prs):
     }
 
 
-def build(client, kube, config):
-    def project():
-        found = collect.project_issues(client, config["owner"], config["project"])
-        collect.add_blockers(client, config["fork"], found)
+def build(client, kube, config, clock=None):
+    clock = clock or (lambda: datetime.now(timezone.utc))
+    sources = {}
+
+    def source(name, job):
+        def run():
+            try:
+                value = job()
+            except Exception as error:
+                sources[name] = {"ok": False, "read_at": clock().isoformat(), "error": str(error)}
+                raise RuntimeError(f"{name}: {error}") from error
+            sources[name] = {"ok": True, "read_at": clock().isoformat()}
+            return value
+
+        return run
+
+    def issues_job():
+        found = collect.repo_issues(client, config["fork"])
+        project = collect.project_issues(client, config["owner"], config["project"])
+        for number, item in project.items():
+            if number in found:
+                found[number]["priority"] = item["priority"]
+                found[number]["in_project"] = True
+        open_issues = {n: i for n, i in found.items() if i["state"] == "open"}
+        collect.add_blockers(client, config["fork"], open_issues)
+        for number, item in project.items():
+            if number not in found:
+                found[number] = {**item, "title": None, "in_project": True, "created_at": None, "closed_at": None}
         return found
 
-    issues, forks, upstream, deploy = collect.parallel(
+    issues, forks, upstream, deploy, totals, upstream_issues = collect.parallel(
         lambda job: job(),
         [
-            project,
-            lambda: collect.fork_prs(client, config["owner"], config["fork_name"]),
-            lambda: collect.upstream_prs(client, config["upstream"], config["owner"]),
-            kube,
+            source("fork issues and Project", issues_job),
+            source("fork pull requests", lambda: collect.fork_prs(client, config["owner"], config["fork_name"])),
+            source("upstream pull requests", lambda: collect.upstream_prs(client, config["upstream"], config["owner"])),
+            source("cluster", kube),
+            source("GitHub totals", lambda: collect.github_totals(client, config["fork"], config["upstream"], config["owner"])),
+            source("upstream issues", lambda: collect.upstream_open_issues(client, config["upstream"], config["owner"])),
         ],
-        workers=4,
+        workers=6,
     )
     wanted = {}
     for number in issues:
@@ -95,17 +122,18 @@ def build(client, kube, config):
         if pr and pr["merged"]:
             wanted[pr_number] = pr
     for up in upstream.values():
-        if up["merged"] or up["state"] == "closed":
-            continue
         pr_number = table.fork_pr_for_upstream(up, forks)
         pr = forks.get(pr_number)
         if pr and pr["merged"]:
             wanted[pr_number] = pr
+    standalone = [n for n, pr in forks.items() if pr["merged"] and n not in wanted and not any(i in issues for i in pr["issues"])]
     numbers = list(wanted)
     meta = dict(zip(numbers, collect.parallel(lambda n: pr_meta(client, config, n, wanted[n], upstream), numbers)))
+    meta.update(zip(standalone, collect.parallel(lambda n: light_meta(client, config, n, forks[n]), standalone)))
     labelled = sorted({n for pr in wanted.values() for n in pr["issues"][:1]} | {n for n in issues if table.fork_pr_for_issue(n, forks) in wanted})
     events = dict(zip(labelled, collect.parallel(lambda n: label_events(client, config["fork"], n), labelled)))
-    heartbeat = None
+    if deploy is None:
+        sources["cluster"] = {"ok": None, "read_at": clock().isoformat(), "error": "not read by this export"}
     return {
         "issues": issues,
         "fork_prs": forks,
@@ -113,5 +141,13 @@ def build(client, kube, config):
         "pr_meta": meta,
         "label_events": events,
         "deploy": deploy,
-        "heartbeat_at": heartbeat,
+        "heartbeat_at": None,
+        "sources": sources,
+        "totals": totals,
+        "upstream_open_issues": upstream_issues,
     }
+
+
+def light_meta(client, config, number, pr):
+    classify = collect.load_classify()
+    return {"images_touched": collect.images_touched(client, config["fork"], number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": False}

@@ -28,6 +28,10 @@ HEADERS = [
 ]
 
 
+def readme_listed(row):
+    return row["issue_state"] == "open" or row["upstream_pr_state"] in ("open", "draft", "approved", "changes requested")
+
+
 def published(row):
     return {key: row[key] for key in PUBLISHED_FIELDS} | {"fork_pr": row["fork_pr"]}
 
@@ -61,16 +65,19 @@ def cells(row, repos=None, readme=False):
 
 
 def markdown(rows, repos=None, readme=False):
+    rows = [row for row in rows if readme_listed(row)] if readme else rows
     lines = ["| " + " | ".join(HEADERS) + " |", "|" + "---|" * len(HEADERS)]
     lines += ["| " + " | ".join(cells(row, repos, readme)) + " |" for row in rows]
     return "\n".join(lines) + "\n"
 
 
 def document(rows):
-    return json.dumps([published(row) for row in rows], indent=2, sort_keys=True) + "\n"
+    return json.dumps([published(row) for row in rows if readme_listed(row)], indent=2, sort_keys=True) + "\n"
 
 
 def readme_status(row, committed):
+    if not readme_listed(row):
+        return "not listed"
     if committed is None:
         return "not generated"
     match = [entry for entry in committed if (entry["issue"], entry["fork_pr"], entry["upstream_pr"]) == (row["issue"], row["fork_pr"], row["upstream_pr"])]
@@ -107,6 +114,9 @@ tr.blocked td{color:var(--muted)}
 .ok{color:var(--green)}
 .warn{color:var(--amber)}
 .dim{color:var(--muted)}
+.title{white-space:normal;min-width:260px;max-width:420px}
+.sources{color:var(--muted);margin:0 0 10px}
+.sources span{margin-right:14px;white-space:nowrap}
 """
 
 SCRIPT = """
@@ -132,10 +142,10 @@ POLL = """
     }catch(e){}
   }
   function swap(doc){
-    var parts=[['top','#top'],['banner','#banner'],['wrap','.wrap']].map(function(p){
+    var parts=[['top','#top'],['banner','#banner'],['sources','#sources'],['wrap','.wrap']].map(function(p){
       return [document.querySelector(p[1]),doc.querySelector(p[1])];
     });
-    var names=['top','banner','wrap'];
+    var names=['top','banner','sources','wrap'];
     var missing=names.filter(function(n,i){return !parts[i][0]||!parts[i][1];});
     if(missing.length){
       var last=Number(sessionStorage.getItem('reloaded')||0);
@@ -208,7 +218,7 @@ def tone(text):
         return "ok"
     if "not passing" in text or "changes requested" in text or text in ("stale", "missing", "closed"):
         return "warn"
-    if text in ("none", "not opened", "not generated"):
+    if text in ("none", "not opened", "not generated", "not listed"):
         return "dim"
     return ""
 
@@ -228,6 +238,30 @@ def row_class(row):
     return ""
 
 
+def source_line(meta):
+    parts = []
+    for name, info in sorted(meta.get("sources", {}).items()):
+        if info["ok"] is True:
+            parts.append(f"<span class='ok'>{html.escape(name)} read <time datetime='{html.escape(info['read_at'])}'>{html.escape(humanize(info['read_at']))}</time></span>")
+        elif info["ok"] is False:
+            parts.append(f"<span class='bad'>{html.escape(name)} FAILED, rows may be stale: {html.escape(info['error'])}</span>")
+        else:
+            parts.append(f"<span class='warn'>{html.escape(name)} not read: {html.escape(info['error'])}</span>")
+    return "".join(parts)
+
+
+def coverage_line(meta):
+    parts = []
+    for name, info in meta.get("coverage", {}).items():
+        css = "ok" if info["ok"] else "bad"
+        parts.append(f"<span class='{css}'>{html.escape(name)}: GitHub {info['github']}, rows {info['rows']}</span>")
+    return "".join(parts)
+
+
+def coverage_warnings(meta):
+    return [f"Missing from the table: {name}, GitHub reports {info['github']}, rows cover {info['rows']}." for name, info in meta.get("coverage", {}).items() if not info["ok"]]
+
+
 def budget(meta):
     parts = [f"{name} {v['remaining']}/{v['limit']}" for name, v in sorted(meta.get("limits", {}).items())]
     return " &middot; GitHub budget left: " + ", ".join(parts) if parts else ""
@@ -236,11 +270,16 @@ def budget(meta):
 def page(rows, committed, meta):
     fork, upstream = meta["fork"], meta["upstream"]
     waiting = [r for r in rows if r["next_owner"] == "Owner"]
-    head = "".join(f"<th>{html.escape(h)}</th>" for h in HEADERS + ["README", "Next"])
+    head = "".join(f"<th>{html.escape(h)}</th>" for h in ["Title", "Project"] + HEADERS + ["README", "Next"])
     body = []
     for row in rows:
+        others = [n for n in row["fork_prs"] if n != row["fork_pr"]]
         fork_pr = (html_link(fork, row["fork_pr"]) + " " if row["fork_pr"] else "") + span(row["fork_pr_status"])
+        if others:
+            fork_pr += " <span class='dim'>(also " + ", ".join(f"<a href='https://github.com/{fork}/pull/{n}'>#{n}</a>" for n in others) + ")</span>"
         values = [
+            f"<span class='title'>{html.escape(row['title'] or '')}</span>",
+            span("yes") if row["in_project"] else "<span class='warn'>no</span>",
             "" if row["priority"] is None else str(row["priority"]),
             html_link(fork, row["issue"]) if row["issue"] else "<span class='dim'>none</span>",
             span(row["issue_state"]),
@@ -254,7 +293,7 @@ def page(rows, committed, meta):
             f"<span class='next-{'problem' if row['problem'] else row['next_owner'].lower()}'>{html.escape(row['next_owner'])}</span>: {html.escape(row['next'])}",
         ]
         body.append(f"<tr class='{row_class(row)}'>" + "".join(f"<td>{v}</td>" for v in values) + "</tr>")
-    banner = "".join(f"<p class='bad'>{html.escape(w)}</p>" for w in meta.get("warnings", []))
+    banner = "".join(f"<p class='bad'>{html.escape(w)}</p>" for w in meta.get("warnings", []) + coverage_warnings(meta))
     stamp = meta["generated_at"]
     return (
         "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Fork status</title>"
@@ -264,7 +303,7 @@ def page(rows, committed, meta):
         f"<style>{STYLE}</style></head><body><div id='top'><h1>Shadow<span>Broker</span> C2 fork status</h1>"
         f"<p class='meta'>Live as of <time datetime='{html.escape(stamp)}'>{html.escape(humanize(stamp))}</time>. "
         f"Waiting on you: <b>{len(waiting)}</b>. {len(rows)} rows.{budget(meta)}</p></div>"
-        f"<div id='banner'>{banner}</div><div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
+        f"<div id='banner'>{banner}</div><div class='sources' id='sources'>{source_line(meta)}<br>{coverage_line(meta)}</div><div class='wrap'><table><tr>{head}</tr>{''.join(body)}</table></div>"
         "<p class='meta' id='refresh'></p>"
         f"<script>{SCRIPT}{POLL}</script></body></html>"
     )
