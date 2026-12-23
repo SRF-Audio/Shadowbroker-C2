@@ -36,7 +36,7 @@ describe('applyDynamicLayerInterp', () => {
       aprsGeoJSON: null,
       filterMatches: EMPTY_FILTER_MATCHES,
     };
-    expect(applyDynamicLayerInterp(layers, 0)).toBe(layers);
+    expect(applyDynamicLayerInterp(layers, 0)).toStrictEqual(layers);
   });
 
   it('dead-reckons flight coordinates between polls', () => {
@@ -104,5 +104,58 @@ describe('applyDynamicLayerInterp', () => {
     };
     const next = applyDynamicLayerInterp(layers, 30);
     expect(next.commercialFlightsGeoJSON).toBe(layers.commercialFlightsGeoJSON);
+  });
+
+  describe('own observation time', () => {
+    const now = 1_700_000_000_000;
+    const layersWith = (
+      kind: 'flight' | 'ship',
+      props: Record<string, unknown>,
+    ): DynamicMapLayersResult => {
+      const fc = pointLayer({ kind, baseLat: 40, baseLng: -74, hdg: 90, ...props }, [-74, 40]);
+      return {
+        commercialFlightsGeoJSON: kind === 'flight' ? fc : null,
+        privateFlightsGeoJSON: null,
+        privateJetsGeoJSON: null,
+        militaryFlightsGeoJSON: null,
+        trackedFlightsGeoJSON: null,
+        shipsGeoJSON: kind === 'ship' ? fc : null,
+        meshtasticGeoJSON: null,
+        aprsGeoJSON: null,
+        filterMatches: EMPTY_FILTER_MATCHES,
+      };
+    };
+    const lngOf = (fc: GeoJSON.FeatureCollection | null | undefined) => {
+      const g = fc?.features[0].geometry;
+      return g && g.type === 'Point' ? g.coordinates[0] : NaN;
+    };
+
+    it('moves a flight by the age of its own position even right after a refresh', () => {
+      const layers = layersWith('flight', { spd: 400, alt: 30000, ts: now / 1000 - 60 });
+      const fresh = applyDynamicLayerInterp(layersWith('flight', { spd: 400, alt: 30000 }), 0, now);
+      const aged = applyDynamicLayerInterp(layers, 0, now);
+      expect(lngOf(fresh.commercialFlightsGeoJSON)).toBe(-74);
+      expect(lngOf(aged.commercialFlightsGeoJSON)).toBeGreaterThan(-74);
+    });
+
+    it('ignores the shared clock when the position time is known', () => {
+      const ts = now / 1000 - 20;
+      const early = applyDynamicLayerInterp(layersWith('flight', { spd: 400, alt: 30000, ts }), 2, now);
+      const late = applyDynamicLayerInterp(layersWith('flight', { spd: 400, alt: 30000, ts }), 14, now);
+      expect(lngOf(early.commercialFlightsGeoJSON)).toBe(lngOf(late.commercialFlightsGeoJSON));
+    });
+
+    it('moves two ships of different ages independently', () => {
+      const older = applyDynamicLayerInterp(layersWith('ship', { spd: 20, ts: now / 1000 - 90 }), 5, now);
+      const newer = applyDynamicLayerInterp(layersWith('ship', { spd: 20, ts: now / 1000 - 10 }), 5, now);
+      expect(lngOf(older.shipsGeoJSON) - -74).toBeGreaterThan((lngOf(newer.shipsGeoJSON) - -74) * 5);
+    });
+
+    it('falls back to the shared clock when the position time is missing or in the future', () => {
+      const missing = applyDynamicLayerInterp(layersWith('ship', { spd: 20, ts: null }), 30, now);
+      const future = applyDynamicLayerInterp(layersWith('ship', { spd: 20, ts: now / 1000 + 120 }), 30, now);
+      expect(lngOf(missing.shipsGeoJSON)).toBeGreaterThan(-74);
+      expect(lngOf(future.shipsGeoJSON)).toBe(lngOf(missing.shipsGeoJSON));
+    });
   });
 });
