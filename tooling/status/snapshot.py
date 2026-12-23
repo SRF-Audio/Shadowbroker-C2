@@ -98,6 +98,7 @@ def build(client, kube, config, clock=None):
                 found[number]["in_project"] = True
         open_issues = {n: i for n, i in found.items() if i["state"] == "open"}
         collect.add_blockers(client, config["fork"], open_issues)
+        collect.add_children(client, config["fork"], found)
         for number, item in project.items():
             if number not in found:
                 found[number] = {**item, "title": None, "in_project": True, "created_at": None, "closed_at": None}
