@@ -512,6 +512,8 @@ export interface MilitaryBase {
   country: string;
   operator: string;
   branch: string;
+  branch_label: string;
+  color: string;
   lat: number;
   lng: number;
 }

@@ -39,7 +39,7 @@ describe('buildMilitaryBasesGeoJSON', () => {
 
     it('builds valid Feature for ASDF branch base', () => {
         const bases: MilitaryBase[] = [
-            { name: 'Naha Air Base', country: 'Japan', operator: 'ASDF 9th Air Wing', branch: 'asdf', lat: 26.196, lng: 127.646 },
+            { name: 'Naha Air Base', country: 'Japan', operator: 'ASDF 9th Air Wing', branch: 'asdf', branch_label: 'ASDF', color: '#e5e7eb', lat: 26.196, lng: 127.646 },
         ];
         const result = buildMilitaryBasesGeoJSON(bases);
         expect(result).not.toBeNull();
