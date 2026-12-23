@@ -32,10 +32,8 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#363](https://github.com/SRF-Audio/ShadowBroker-C2/pull/363) Stop concurrency from cancelling required CI checks (ready for review)
-- [#367](https://github.com/SRF-Audio/ShadowBroker-C2/pull/367) Freeze the clock in altitude objects layer tests (ready for review)
-- [#368](https://github.com/SRF-Audio/ShadowBroker-C2/pull/368) Show earthquake depth, time and USGS link (ready for review)
-- [#369](https://github.com/SRF-Audio/ShadowBroker-C2/pull/369) Fix satellite stepping on the flat map (ready for review)
+- [#375](https://github.com/SRF-Audio/ShadowBroker-C2/pull/375) Show earthquake depth, time and USGS link (ready for review)
+- [#377](https://github.com/SRF-Audio/ShadowBroker-C2/pull/377) Freeze the clock in altitude objects layer tests (ready for review)
 
 ### Epics
 
@@ -91,7 +89,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) BRAA fields on the measurement line
 - [#52](https://github.com/SRF-Audio/ShadowBroker-C2/issues/52) Magnetic bearing toggle
 - [#53](https://github.com/SRF-Audio/ShadowBroker-C2/issues/53) Bullseye reference point and relative readouts
-- [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54) Smooth satellite motion
 - [#90](https://github.com/SRF-Audio/ShadowBroker-C2/issues/90) Track upstream 783: custom pin categories and drag and drop
 - [#91](https://github.com/SRF-Audio/ShadowBroker-C2/issues/91) Track upstream 786: persist Meshtastic message history
 - [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105) Field schema registry for aircraft and vessel layers
@@ -140,7 +137,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 | 14 | [#159](https://github.com/SRF-Audio/ShadowBroker-C2/issues/159) | open | none | none | none | not opened | none | none |
 | 15 | [#158](https://github.com/SRF-Audio/ShadowBroker-C2/issues/158) | open | none | none | none | not opened | none | none |
 | 16 | [#46](https://github.com/SRF-Audio/ShadowBroker-C2/issues/46) | closed | [#286](https://github.com/SRF-Audio/ShadowBroker-C2/issues/286) merged | none | none | not opened | none | none |
-| 17 | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47) | closed | [#290](https://github.com/SRF-Audio/ShadowBroker-C2/issues/290) merged | none | none | not opened | none | none |
+| 17 | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47) | closed | [#354](https://github.com/SRF-Audio/ShadowBroker-C2/issues/354) merged | none | none | not opened | none | none |
 | 18 | [#55](https://github.com/SRF-Audio/ShadowBroker-C2/issues/55) | closed | [#282](https://github.com/SRF-Audio/ShadowBroker-C2/issues/282) merged | none | none | not opened | none | none |
 | 19 | [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105) | open | [#288](https://github.com/SRF-Audio/ShadowBroker-C2/issues/288) closed | none | none | not opened | [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298) | none |
 | 20 | [#48](https://github.com/SRF-Audio/ShadowBroker-C2/issues/48) | closed | [#285](https://github.com/SRF-Audio/ShadowBroker-C2/issues/285) merged | none | none | not opened | none | none |
@@ -149,7 +146,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 | 23 | [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) | open | none | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47), [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) | none |
 | 24 | [#52](https://github.com/SRF-Audio/ShadowBroker-C2/issues/52) | open | none | none | none | not opened | [#51](https://github.com/SRF-Audio/ShadowBroker-C2/issues/51) | none |
 | 25 | [#53](https://github.com/SRF-Audio/ShadowBroker-C2/issues/53) | open | none | none | none | not opened | [#47](https://github.com/SRF-Audio/ShadowBroker-C2/issues/47), [#49](https://github.com/SRF-Audio/ShadowBroker-C2/issues/49) | none |
-| 26 | [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54) | open | [#369](https://github.com/SRF-Audio/ShadowBroker-C2/issues/369) open | none | none | not opened | none | none |
+| 26 | [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54) | closed | [#369](https://github.com/SRF-Audio/ShadowBroker-C2/issues/369) merged | none | none | not opened | none | none |
 | 27 | [#106](https://github.com/SRF-Audio/ShadowBroker-C2/issues/106) | open | none | none | none | not opened | [#105](https://github.com/SRF-Audio/ShadowBroker-C2/issues/105) | none |
 | 28 | [#107](https://github.com/SRF-Audio/ShadowBroker-C2/issues/107) | open | none | none | none | not opened | [#106](https://github.com/SRF-Audio/ShadowBroker-C2/issues/106) | none |
 | 29 | [#108](https://github.com/SRF-Audio/ShadowBroker-C2/issues/108) | open | none | none | none | not opened | [#107](https://github.com/SRF-Audio/ShadowBroker-C2/issues/107) | none |
@@ -202,7 +199,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 141 changes, 23 of which are integrated upstream.
+This variant adds 143 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -231,6 +228,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Add selectable velocity vectors for primary and secondary tracks | [#333](https://github.com/SRF-Audio/ShadowBroker-C2/pull/333) | [#50](https://github.com/SRF-Audio/ShadowBroker-C2/issues/50) | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d20467992357d36b3c3deb27aaf17c2eeb0dc862...5eff3ae517fdf71d79e44703990e62db5e681575) | Fork only |
 | Pick the nearest track under the pointer and select in one click | [#351](https://github.com/SRF-Audio/ShadowBroker-C2/pull/351) | [#41](https://github.com/SRF-Audio/ShadowBroker-C2/issues/41) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d343ee0b7984835f1c2e4f9d908abe30c9ccab25...80023fd874fc126f9b4b27c4f0b4c453bd04e8ad) | Fork only |
 | Show the hover quick-view without re-rendering the map | [#356](https://github.com/SRF-Audio/ShadowBroker-C2/pull/356) | [#42](https://github.com/SRF-Audio/ShadowBroker-C2/issues/42) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/947a38f4dcf927ab77763020ed3f475718dd6b7d...de43c23b1ae7a18f91cca96ad6da5ba5665a5212) | Fork only |
+| Fix satellite stepping on the flat map | [#369](https://github.com/SRF-Audio/ShadowBroker-C2/pull/369) | [#54](https://github.com/SRF-Audio/ShadowBroker-C2/issues/54) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ae13669fa5a5e48197feede7728445154ea43417...1463052d3af83251c240f36d7998e776ed639a62) | Fork only |
 
 ### Fixes
 
@@ -343,6 +341,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Bound the status service GitHub cache | [#348](https://github.com/SRF-Audio/ShadowBroker-C2/pull/348) | [#347](https://github.com/SRF-Audio/ShadowBroker-C2/issues/347) | `0.9.86` at [`b6d9fa9`](https://github.com/BigBodyCobain/Shadowbroker/commit/b6d9fa929a0c1fc393e8f0b7abb20fe27fcb972e) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d343ee0b7984835f1c2e4f9d908abe30c9ccab25...c02f9c00ed328e03234f6d8caff0bce7a3f59b89) | Fork only |
 | Measure ruler distance with the shared kinematics module | [#354](https://github.com/SRF-Audio/ShadowBroker-C2/pull/354) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d343ee0b7984835f1c2e4f9d908abe30c9ccab25...8f8fd0e3db5c99061e396b221abdcdba2510ef3f) | Fork only |
 | Push arm64 images with skopeo instead of buildx | [#361](https://github.com/SRF-Audio/ShadowBroker-C2/pull/361) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/32f68a02cb6a3a87f91da9c979c8811114ea8d52...44cadc577e46ae6c86b6261e03f5aca7cb35f681) | Fork only |
+| Stop concurrency from cancelling required CI checks | [#363](https://github.com/SRF-Audio/ShadowBroker-C2/pull/363) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/293166f0dd66c9150caf5f8b1dd543d92a78a85b...b49ccbed65e16b7f3169a3fcf3b3e92e7f22ff1c) | Fork only |
 
 </details>
 

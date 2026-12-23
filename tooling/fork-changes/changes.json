@@ -1,6 +1,6 @@
 {
   "ignore": {
-    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191, 249],
+    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191, 249, 374],
     "commits": ["26a71c4", "17b3052"]
   },
   "changes": [
@@ -144,6 +144,8 @@
     {"title": "Store flight trails in compact arrays (re-cut from upstream main)", "kind": "fix", "pr": 353, "fork_issues": [355]},
     {"title": "Measure ruler distance with the shared kinematics module", "kind": "unclassified", "pr": 354, "fork_issues": []},
     {"title": "Take popup text and fire intensity from the backend", "kind": "fix", "pr": 358, "fork_issues": [141]},
-    {"title": "Push arm64 images with skopeo instead of buildx", "kind": "unclassified", "pr": 361, "fork_issues": []}
+    {"title": "Push arm64 images with skopeo instead of buildx", "kind": "unclassified", "pr": 361, "fork_issues": []},
+    {"title": "Fix satellite stepping on the flat map", "kind": "feature", "pr": 369, "fork_issues": [54]},
+    {"title": "Stop concurrency from cancelling required CI checks", "kind": "unclassified", "pr": 363, "fork_issues": []}
   ]
 }
