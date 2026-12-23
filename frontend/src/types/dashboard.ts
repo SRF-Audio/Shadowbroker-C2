@@ -239,6 +239,9 @@ export interface Earthquake {
   lng: number;
   place: string;
   title?: string;
+  depth_km?: number | null;
+  time?: string | null;
+  url?: string | null;
 }
 
 // ─── GPS JAMMING ────────────────────────────────────────────────────────────

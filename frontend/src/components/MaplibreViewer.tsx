@@ -7169,6 +7169,23 @@ const MaplibreViewer = ({
                       {lat.toFixed(3)}, {lng.toFixed(3)}
                     </span>
                   </div>
+                  {typeof eq?.depth_km === 'number' && (
+                    <div className="map-popup-row">
+                      Depth: <span className="text-white font-mono">{eq.depth_km.toFixed(1)} km</span>
+                    </div>
+                  )}
+                  {eq?.time && (
+                    <div className="map-popup-row">
+                      Time: <span className="text-white font-mono">{eq.time.replace('T', ' ').replace('Z', ' UTC')}</span>
+                    </div>
+                  )}
+                  {eq?.url?.startsWith('https://') && (
+                    <div className="map-popup-row">
+                      <a href={eq.url} target="_blank" rel="noopener noreferrer" className="text-cyan-400 underline">
+                        USGS event page
+                      </a>
+                    </div>
+                  )}
                   {oracleIntel?.found && (
                     <div className="mt-2 pt-2 border-t border-yellow-500/20">
                       <div className="text-[10px] font-mono text-yellow-500/80 tracking-wider mb-1">REGION INTEL</div>
