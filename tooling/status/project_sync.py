@@ -95,7 +95,10 @@ def status_for(row):
         if row["kind"] == "change":
             if row["only_fork_paths"]:
                 return FORK_DONE, None
-            return None, "merged change on upstream paths, no file comparison yet"
+            if row["in_upstream"] is None:
+                return None, "file comparison against upstream unavailable"
+            if row["in_upstream"]:
+                return UPSTREAM_MERGED, None
         if not row["cluster_known"]:
             return None, "cluster facts unavailable"
         return (CHECK_LIVE if row["deployed"] else IN_PROGRESS), None

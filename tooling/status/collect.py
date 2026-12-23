@@ -362,6 +362,19 @@ def images_touched(client, repo, number, classify):
     return [name for name in ("frontend", "backend") if groups.get(name)]
 
 
+def tree_blobs(client, repo, ref):
+    tree = client.get(f"repos/{repo}/git/trees/{ref}?recursive=1", keep=pick("tree", "truncated"))
+    if tree.get("truncated"):
+        return None
+    return {entry["path"]: entry["sha"] for entry in tree["tree"] if entry["type"] == "blob"}
+
+
+def files_in_upstream(files, fork_blobs, upstream_blobs):
+    if fork_blobs is None or upstream_blobs is None or not files:
+        return None
+    return all(fork_blobs.get(name) == upstream_blobs.get(name) for name in files)
+
+
 def load_fork_only():
     spec = importlib.util.spec_from_file_location("clean_check", ROOT / "tooling" / "upstream" / "clean_check.py")
     module = importlib.util.module_from_spec(spec)
