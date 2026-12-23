@@ -782,6 +782,7 @@ export interface StockTicker {
   price: number;
   change_percent: number;
   up: boolean;
+  asset_class?: 'crypto' | 'equity';
 }
 
 export type StocksData = Record<string, StockTicker>;
