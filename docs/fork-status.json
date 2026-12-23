@@ -169,7 +169,7 @@
   },
   {
     "fork_blocked_by": [],
-    "fork_pr": 290,
+    "fork_pr": 354,
     "fork_pr_state": "merged",
     "issue": 47,
     "issue_state": "closed",
@@ -293,9 +293,9 @@
   {
     "fork_blocked_by": [],
     "fork_pr": 369,
-    "fork_pr_state": "open",
+    "fork_pr_state": "merged",
     "issue": 54,
-    "issue_state": "open",
+    "issue_state": "closed",
     "priority": 26,
     "upstream_blocked_by": [],
     "upstream_issues": [],
