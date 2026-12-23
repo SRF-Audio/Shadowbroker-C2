@@ -58,6 +58,7 @@ class Service:
         self.snapshot = None
         self.sync_mode = config.get("sync")
         self.sync_error = None
+        self.sync_plan = None
         self.sync_at = 0.0
 
     def deploy(self):
@@ -143,6 +144,7 @@ class Service:
             return
         with self.lock:
             self.sync_error = None
+            self.sync_plan = {"mode": self.sync_mode, "plan": change, "done": done}
         log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), in_project=change["items_in_project"], wanted=change["wanted_items"], left_out=change["left_out"], set=len(change["set_status"]), cleared=len(change["clear_status"]), without_status=len(change["unsorted"]), counts=change["counts"], problems=change["problems"])
 
     def run(self):
@@ -189,6 +191,12 @@ def handler(service):
                 detail = service.error["message"] if service.error else "first load in progress"
                 return self.send(503, "text/plain", f"no data yet: {detail}")
             rows, committed, meta = current
+            if self.path == "/api/sync.json":
+                with service.lock:
+                    plan = service.sync_plan
+                if plan is None:
+                    return self.send(503, "text/plain", "no sync run yet")
+                return self.send(200, "application/json", json.dumps(plan, indent=2))
             if self.path == "/api/status.json":
                 return self.send(200, "application/json", json.dumps({"meta": meta, "rows": rows}))
             if self.path == "/api/document.json":
