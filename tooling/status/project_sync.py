@@ -119,7 +119,7 @@ def row_index(rows, config):
     return found
 
 
-def targets(rows, config):
+def targets(rows, config, upstream_issues=()):
     result = {}
     for row in rows:
         result[id(row)] = status_for(row)
@@ -129,7 +129,10 @@ def targets(rows, config):
             started = [by_issue[c] for c in row["children"] if c in by_issue and result[id(by_issue[c])][0] not in (None, TODO)]
             result[id(row)] = (IN_PROGRESS if started else TODO), None
     index = row_index(rows, config)
-    return {k: result[id(row)] for k, row in index.items()}
+    found = {k: result[id(row)] for k, row in index.items()}
+    for number in upstream_issues:
+        found[key(config["upstream"], "issue", number)] = (UPSTREAM_REVIEW, None)
+    return found
 
 
 def decide(current, target, has_upstream_pr):
@@ -197,13 +200,11 @@ def plan(snapshot, rows, project, config, now):
     wanted, excluded = wanted_items(snapshot, config)
     adds = [{"key": k, "node_id": node} for k, node in sorted(wanted.items()) if k not in present]
     index = row_index(rows, config)
-    goals = targets(rows, config)
+    goals = targets(rows, config, snapshot.get("upstream_open_issues", {}))
     writes, clears, unsorted, final = [], [], [], {}
     for k in sorted(set(present) | set(wanted)):
         current = present[k]["status"] if k in present else None
         target, reason = goals.get(k, (None, "no row for this item" if k not in index else None))
-        if k not in index and k.startswith(config["upstream"].lower() + "#issue"):
-            reason = "open upstream issue with no upstream PR"
         row = index.get(k)
         action = decide(current, target, bool(row and row["upstream_pr"] is not None))
         outcome = current

@@ -144,9 +144,10 @@ class Plan(unittest.TestCase):
     def test_first_run_sets_each_item_and_lists_those_it_cannot_derive(self):
         change = self.plan(project())
         values = {w["key"]: w["to"] for w in change["set_status"]}
-        self.assertEqual(values, {"o/fork#issue1": "Todo", "o/fork#issue2": "Won't Do", "o/fork#issue3": "Upstream Merged", "u/repo#pr5": "Upstream Merged"})
-        self.assertEqual([u["key"] for u in change["unsorted"]], ["u/repo#issue900"])
-        self.assertEqual(change["counts"], {"Todo": 1, "Upstream Merged": 2, "Won't Do": 1, "(empty)": 1})
+        self.assertEqual(values, {"o/fork#issue1": "Todo", "o/fork#issue2": "Won't Do", "o/fork#issue3": "Upstream Merged", "u/repo#pr5": "Upstream Merged", "u/repo#issue900": "Upstream Review"})
+        self.assertEqual(values["u/repo#issue900"], "Upstream Review")
+        self.assertEqual(change["unsorted"], [])
+        self.assertEqual(change["counts"], {"Todo": 1, "Upstream Merged": 2, "Upstream Review": 1, "Won't Do": 1})
 
     def test_missing_options_stop_everything_and_are_named(self):
         change = self.plan(project(missing=("Upstream Merged", "Won't Do")))
@@ -209,13 +210,13 @@ class Apply(unittest.TestCase):
     def test_apply_adds_items_then_sets_status_with_a_stamp_then_announces(self):
         client = Client()
         change, done = self.run_with(client, project())
-        self.assertEqual(done, {"added": 5, "set": 4, "cleared": 0})
+        self.assertEqual(done, {"added": 5, "set": 5, "cleared": 0})
         self.assertEqual(self.kinds(client), ["addProjectV2ItemById", "updateProjectV2ItemFieldValue", "updateProjectV2"])
         values = client.calls[1][1]
-        self.assertEqual(len(values), 8)
+        self.assertEqual(len(values), 10)
         self.assertEqual(values["i0"]["value"], {"singleSelectOptionId": "o0"})
         self.assertEqual(values["i1"]["value"], {"text": "2026-12-23 11:00 UTC"})
-        self.assertIn("1 without status", client.calls[-1][1]["i0"]["shortDescription"])
+        self.assertIn("0 without status", client.calls[-1][1]["i0"]["shortDescription"])
 
     def test_missing_option_writes_nothing_but_the_failure_line(self):
         client = Client()
@@ -244,7 +245,7 @@ class Apply(unittest.TestCase):
         change, done = self.run_with(client, project(), write=False)
         self.assertIsNone(done)
         self.assertEqual(client.calls, [])
-        self.assertEqual(len(change["set_status"]), 4)
+        self.assertEqual(len(change["set_status"]), 5)
 
 
 if __name__ == "__main__":
