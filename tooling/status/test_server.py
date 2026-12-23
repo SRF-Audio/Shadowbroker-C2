@@ -101,6 +101,12 @@ class Sync(unittest.TestCase):
         self.assertEqual(self.run_sync(self.service("write"), None), [True])
         self.assertEqual(self.run_sync(self.service("dry"), None), [False])
 
+    def test_the_last_plan_is_kept_for_the_sync_endpoint(self):
+        service = self.service("dry")
+        self.run_sync(service, None)
+        self.assertEqual(service.sync_plan["mode"], "dry")
+        self.assertEqual(service.sync_plan["plan"]["wanted_items"], 0)
+
     def test_sync_runs_at_most_once_per_interval(self):
         service = self.service("write")
         self.run_sync(service, None)
