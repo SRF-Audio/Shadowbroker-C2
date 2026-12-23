@@ -178,11 +178,14 @@ def add_blockers(client, repo, issues):
 
 
 def repo_issues(client, repo):
-    items = client.pages(f"repos/{repo}/issues?state=all", keep=pick("number", "node_id", "state", "title", "pull_request", "created_at", "closed_at"))
+    items = client.pages(f"repos/{repo}/issues?state=all", keep=pick("number", "node_id", "state", "state_reason", "title", "pull_request", "created_at", "closed_at", "sub_issues_summary"))
     return {
         item["number"]: {
             "node_id": item["node_id"],
             "state": item["state"],
+            "closed_reason": item["state_reason"],
+            "sub_issue_count": (item["sub_issues_summary"] or {}).get("total", 0),
+            "children": [],
             "title": item["title"],
             "priority": None,
             "blocked_by": [],
@@ -193,6 +196,13 @@ def repo_issues(client, repo):
         for item in items
         if not item["pull_request"]
     }
+
+
+def add_children(client, repo, issues):
+    parents = [n for n, issue in issues.items() if issue.get("sub_issue_count")]
+    fetched = parallel(lambda n: client.pages(f"repos/{repo}/issues/{n}/sub_issues", keep=pick("number")), parents)
+    for number, found in zip(parents, fetched):
+        issues[number]["children"] = sorted(item["number"] for item in found)
 
 
 def upstream_open_issues(client, upstream, owner):
