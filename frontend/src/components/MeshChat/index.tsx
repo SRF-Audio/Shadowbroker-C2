@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useMeshChatController } from './useMeshChatController';
 import { MeshDirectTargetChip } from './MeshDirectTargetChip';
+import { MeshMessageText } from './MeshMessageText';
 import { normalizeMeshDirectAddress, timeAgo } from './utils';
 import { MSG_COLORS } from './types';
 import type { MeshChatProps, Tab } from './types';
@@ -855,9 +856,10 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                                 <div className="text-[10px] text-amber-200/70 mb-0.5">
                                   TO {activePublicMeshAddress.toUpperCase()}
                                 </div>
-                                <div className="break-words whitespace-pre-wrap text-amber-100/90">
-                                  {m.text}
-                                </div>
+                                <MeshMessageText
+                                  text={m.text}
+                                  className="block text-amber-100/90"
+                                />
                               </div>
                               <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
                                 {timeAgo(m.timestamp)}
@@ -877,11 +879,10 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                             >
                               {displayPublicMeshSender(m.from)}
                             </button>
-                            <span
-                              className={`${MSG_COLORS[i % MSG_COLORS.length]} break-words whitespace-pre-wrap flex-1`}
-                            >
-                              {m.text}
-                            </span>
+                            <MeshMessageText
+                              text={m.text}
+                              className={MSG_COLORS[i % MSG_COLORS.length]}
+                            />
                             <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
                               {timeAgo(m.timestamp)}
                             </span>
