@@ -164,7 +164,6 @@ const TRACKED_ICON_MAP: Record<string, Record<string, string>> = {
   },
 };
 
-const POTUS_ICAOS = new Set(['adfdf8', 'adfdf9', 'adfdfa', 'adfdfb', 'adfdfc', 'adfdff']);
 let dynamicData: DynamicMapLayersDataPayload = {
   commConfig: {} as FlightLayerConfig,
   privConfig: {} as FlightLayerConfig,
@@ -298,8 +297,7 @@ function buildTrackedFlightsGeoJSONWorker(
     const alertColor = ('alert_color' in f ? f.alert_color : '') || 'white';
     const acType = classifyAircraft(f.model, f.aircraft_category);
     const grounded = isGrounded(f.alt, f.speed_knots, acType === 'heli');
-    const icaoHex = (f.icao24 || '').toUpperCase();
-    const isPotus = POTUS_ICAOS.has(icaoHex.toLowerCase());
+    const isPotus = 'potus_fleet' in f && Boolean(f.potus_fleet);
     const potusIcon = acType === 'heli' ? 'svgPotusHeli' : 'svgPotusPlane';
     const iconId = isPotus
       ? potusIcon
@@ -472,7 +470,11 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   }
 
   const has = (key: string) => f[key] && f[key].length > 0;
-  const set = (key: string) => new Set(f[key]);
+  const set = (key: string) => new Set<string | undefined>(f[key]);
+  const stringProp = (item: object, key: string): string | undefined => {
+    const value = (item as Record<string, unknown>)[key];
+    return typeof value === 'string' ? value : undefined;
+  };
 
   // ── Commercial flights ──
   let commercial = dynamicData.commercialFlights;
@@ -480,10 +482,10 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
     const depSet = has('commercial_departure') ? set('commercial_departure') : null;
     const arrSet = has('commercial_arrival') ? set('commercial_arrival') : null;
     const airSet = has('commercial_airline') ? set('commercial_airline') : null;
-    commercial = commercial.filter((fl: any) => {
-      if (depSet && !depSet.has(fl.origin_name)) return false;
-      if (arrSet && !arrSet.has(fl.dest_name)) return false;
-      if (airSet && !airSet.has(fl.airline_code)) return false;
+    commercial = commercial.filter((fl) => {
+      if (depSet && !depSet.has(stringProp(fl, 'origin_name'))) return false;
+      if (arrSet && !arrSet.has(stringProp(fl, 'dest_name'))) return false;
+      if (airSet && !airSet.has(stringProp(fl, 'airline_code'))) return false;
       return true;
     });
   }
@@ -493,9 +495,9 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (private_ && (has('private_callsign') || has('private_aircraft_type'))) {
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
-    private_ = private_.filter((fl: any) => {
-      if (csSet && !csSet.has(fl.callsign) && !csSet.has(fl.registration)) return false;
-      if (typeSet && !typeSet.has(fl.model)) return false;
+    private_ = private_.filter((fl) => {
+      if (csSet && !csSet.has(stringProp(fl, 'callsign')) && !csSet.has(stringProp(fl, 'registration'))) return false;
+      if (typeSet && !typeSet.has(stringProp(fl, 'model'))) return false;
       return true;
     });
   }
@@ -505,9 +507,9 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (jets && (has('private_callsign') || has('private_aircraft_type'))) {
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
-    jets = jets.filter((fl: any) => {
-      if (csSet && !csSet.has(fl.callsign) && !csSet.has(fl.registration)) return false;
-      if (typeSet && !typeSet.has(fl.model)) return false;
+    jets = jets.filter((fl) => {
+      if (csSet && !csSet.has(stringProp(fl, 'callsign')) && !csSet.has(stringProp(fl, 'registration'))) return false;
+      if (typeSet && !typeSet.has(stringProp(fl, 'model'))) return false;
       return true;
     });
   }
@@ -517,9 +519,9 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (military && (has('military_country') || has('military_aircraft_type'))) {
     const countrySet = has('military_country') ? set('military_country') : null;
     const typeSet = has('military_aircraft_type') ? set('military_aircraft_type') : null;
-    military = military.filter((fl: any) => {
-      if (countrySet && !countrySet.has(fl.country)) return false;
-      if (typeSet && !typeSet.has(fl.military_type)) return false;
+    military = military.filter((fl) => {
+      if (countrySet && !countrySet.has(stringProp(fl, 'country'))) return false;
+      if (typeSet && !typeSet.has(stringProp(fl, 'military_type'))) return false;
       return true;
     });
   }
@@ -529,9 +531,9 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (tracked && (has('tracked_category') || has('tracked_owner'))) {
     const catSet = has('tracked_category') ? set('tracked_category') : null;
     const ownSet = has('tracked_owner') ? set('tracked_owner') : null;
-    tracked = tracked.filter((fl: any) => {
-      if (catSet && !catSet.has(fl.alert_category)) return false;
-      if (ownSet && !ownSet.has(fl.alert_operator)) return false;
+    tracked = tracked.filter((fl) => {
+      if (catSet && !catSet.has(stringProp(fl, 'alert_category'))) return false;
+      if (ownSet && !ownSet.has(stringProp(fl, 'alert_operator'))) return false;
       return true;
     });
   }

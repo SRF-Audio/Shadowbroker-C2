@@ -114,24 +114,6 @@ export function makeAircraftSvg(
 export const svgPotusPlane = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="gold" stroke-width="2" stroke-dasharray="4 2"/><g transform="translate(4,4)"><path d="${AIRLINER_PATH}" fill="#FF1493" stroke="black"/><circle cx="7" cy="12.5" r="1.2" fill="#FF1493" stroke="black" stroke-width="0.5"/><circle cx="17" cy="12.5" r="1.2" fill="#FF1493" stroke="black" stroke-width="0.5"/></g></svg>`)}`;
 export const svgPotusHeli = `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="none" stroke="gold" stroke-width="2" stroke-dasharray="4 2"/><g transform="translate(6,4)"><path d="M10 6L10 14L8 16L8 18L10 17L12 22L14 17L16 18L16 16L14 14L14 6C14 4 13 2 12 2C11 2 10 4 10 6Z" fill="#FF1493" stroke="black"/><circle cx="12" cy="12" r="8" fill="none" stroke="#FF1493" stroke-dasharray="2 2" stroke-width="1"/></g></svg>`)}`;
 
-// POTUS fleet ICAO hex codes (verified FAA registry)
-export const POTUS_ICAOS = new Set([
-  'ADFDF8',
-  'ADFDF9', // Air Force One (VC-25A)
-  'ADFEB7',
-  'ADFEB8',
-  'ADFEB9',
-  'ADFEBA', // Air Force Two (C-32A)
-  'AE4AE6',
-  'AE4AE8',
-  'AE4AEA',
-  'AE4AEC', // Air Force Two (C-32B)
-  'AE0865',
-  'AE5E76',
-  'AE5E77',
-  'AE5E79', // Marine One (VH-3D / VH-92A)
-]);
-
 // Pre-built aircraft SVGs by type & color
 export const svgAirlinerCyan = makeAircraftSvg('airliner', 'cyan');
 export const svgAirlinerDimCyan = makeAircraftSvg('airliner', '#0891b2');
