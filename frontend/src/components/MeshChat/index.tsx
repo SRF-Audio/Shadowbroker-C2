@@ -57,7 +57,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     setActiveTab,
     inputValue,
     setInputValue,
-    busy,
     sendError,
     setSendError,
     identityWizardOpen,
@@ -160,6 +159,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     openTerminal,
     // Derived display
     inputDisabled,
+    draftInput,
     privateLaneHint,
     privateInfonetBlockedDetail,
     wormholeDescriptor,
@@ -1013,11 +1013,12 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                           }
                         }}
                         placeholder=""
-                        disabled={inputDisabled}
+                        disabled={draftInput.disabled}
+                        readOnly={draftInput.readOnly}
                         rows={1}
                         className="w-full bg-transparent text-[11px] font-mono text-cyan-400 outline-none border-none resize-none placeholder:text-[var(--text-muted)] disabled:opacity-30 leading-[1.65] caret-transparent min-h-[18px] max-h-24 pr-1"
                       />
-                      {!busy && !inputDisabled && inputFocused && (
+                      {!draftInput.readOnly && !draftInput.disabled && inputFocused && (
                         <span
                           className="absolute pointer-events-none w-[7px] h-[14px] bg-cyan-400/90 animate-[blink_1s_step-end_infinite]"
                           style={{

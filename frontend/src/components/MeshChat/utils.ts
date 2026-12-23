@@ -161,6 +161,15 @@ export function normalizeMeshDirectAddress(value: string): string {
   return /^[0-9a-f]{8}$/.test(compact) ? `!${compact}` : '';
 }
 
+export function draftInputState(
+  activeTab: string,
+  busy: boolean,
+  inputDisabled: boolean,
+): { disabled: boolean; readOnly: boolean } {
+  if (activeTab === 'meshtastic') return { disabled: false, readOnly: busy };
+  return { disabled: inputDisabled, readOnly: false };
+}
+
 export function resolveMeshDestination(
   directTarget: string,
 ): { ok: true; destination: string } | { ok: false } {
