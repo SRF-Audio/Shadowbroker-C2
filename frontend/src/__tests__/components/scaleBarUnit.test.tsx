@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ScaleBar from '@/components/ScaleBar';
-import { DISTANCE_UNIT_STORAGE_KEY, readDistanceUnit } from '@/lib/distanceUnit';
+import { UNIT_SYSTEM_STORAGE_KEY, readUnitSystem } from '@/lib/unitSystem';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -15,42 +15,55 @@ function mount() {
   return render(<ScaleBar zoom={8} latitude={52} />);
 }
 
-describe('scale bar distance unit', () => {
-  it('defaults to imperial when nothing is stored', () => {
+describe('scale bar unit system', () => {
+  it('defaults to nautical when nothing is stored', () => {
     mount();
-    expect(screen.getByRole('button', { name: 'MI' })).toBeTruthy();
-    expect(readDistanceUnit()).toBe('mi');
+    expect(screen.getByRole('button', { name: 'nm' })).toBeTruthy();
+    expect(readUnitSystem()).toBe('nautical');
   });
 
-  it('keeps the chosen unit after the scale bar is remounted', () => {
+  it('cycles nautical, metric, imperial and back', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'nm' }));
+    expect(screen.getByRole('button', { name: 'km' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'km' }));
+    expect(screen.getByRole('button', { name: 'mi' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'mi' }));
+    expect(screen.getByRole('button', { name: 'nm' })).toBeTruthy();
+  });
+
+  it('keeps the chosen system after the scale bar is remounted', () => {
     const first = mount();
-    fireEvent.click(screen.getByRole('button', { name: 'MI' }));
-    expect(screen.getByRole('button', { name: 'KM' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'nm' }));
     first.unmount();
-
     mount();
-    expect(screen.getByRole('button', { name: 'KM' })).toBeTruthy();
-    expect(localStorage.getItem(DISTANCE_UNIT_STORAGE_KEY)).toBe('km');
+    expect(screen.getByRole('button', { name: 'km' })).toBeTruthy();
+    expect(localStorage.getItem(UNIT_SYSTEM_STORAGE_KEY)).toBe('metric');
   });
 
-  it('starts in the stored unit', () => {
-    localStorage.setItem(DISTANCE_UNIT_STORAGE_KEY, 'km');
+  it('starts in the stored system', () => {
+    localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'imperial');
     mount();
-    expect(screen.getByRole('button', { name: 'KM' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'mi' })).toBeTruthy();
   });
 
-  it('ignores an unrecognised stored value', async () => {
-    vi.resetModules();
-    const fresh = await import('@/lib/distanceUnit');
-    localStorage.setItem(fresh.DISTANCE_UNIT_STORAGE_KEY, 'furlongs');
-    expect(fresh.readDistanceUnit()).toBe('mi');
+  it('reads the earlier km and mi values', () => {
+    localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'km');
+    expect(readUnitSystem()).toBe('metric');
+    localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'mi');
+    expect(readUnitSystem()).toBe('imperial');
+  });
+
+  it('ignores an unrecognised stored value', () => {
+    localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, 'furlongs');
+    expect(readUnitSystem()).toBe('nautical');
   });
 
   it('uses the sb_ prefixed storage key', () => {
-    expect(DISTANCE_UNIT_STORAGE_KEY).toBe('sb_distance_unit');
+    expect(UNIT_SYSTEM_STORAGE_KEY).toBe('sb_distance_unit');
   });
 
-  it('still toggles when localStorage throws', async () => {
+  it('still cycles when localStorage throws', async () => {
     vi.resetModules();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage disabled');
@@ -58,11 +71,11 @@ describe('scale bar distance unit', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('storage disabled');
     });
-    const fresh = await import('@/lib/distanceUnit');
-    expect(fresh.readDistanceUnit()).toBe('mi');
-    fresh.writeDistanceUnit('km');
-    expect(fresh.readDistanceUnit()).toBe('km');
-    fresh.writeDistanceUnit('mi');
-    expect(fresh.readDistanceUnit()).toBe('mi');
+    const fresh = await import('@/lib/unitSystem');
+    expect(fresh.readUnitSystem()).toBe('nautical');
+    fresh.writeUnitSystem('metric');
+    expect(fresh.readUnitSystem()).toBe('metric');
+    fresh.writeUnitSystem('imperial');
+    expect(fresh.readUnitSystem()).toBe('imperial');
   });
 });

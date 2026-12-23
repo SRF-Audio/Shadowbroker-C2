@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { Ruler, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { useDistanceUnit } from '@/lib/distanceUnit';
+import { formatRange, rangeUnit, useUnitSystem, type UnitSystem } from '@/lib/unitSystem';
 
 /**
  * Dynamic Scale Bar with:
@@ -12,22 +12,16 @@ import { useDistanceUnit } from '@/lib/distanceUnit';
  *   3. Measurement mode toggle — lets the user place up to 3 waypoints on the map
  */
 
-const MILES_PER_METER = 0.000621371;
-const KM_PER_METER = 0.001;
-
 /** Metres per pixel at a given zoom & latitude (Web Mercator). */
 function metersPerPixel(zoom: number, latitude: number) {
   return (156543.03392 * Math.cos((latitude * Math.PI) / 180)) / Math.pow(2, zoom);
 }
 
-/** Format a metric distance nicely. */
-function fmtMetric(km: number) {
-  return km >= 1 ? `${km.toFixed(km < 10 ? 1 : 0)} km` : `${Math.round(km * 1000)} m`;
-}
-/** Format an imperial distance nicely. */
-function fmtImperial(mi: number) {
-  return mi >= 1 ? `${mi.toFixed(mi < 10 ? 1 : 0)} mi` : `${Math.round(mi * 5280)} ft`;
-}
+const UNIT_LABELS: Record<UnitSystem, string> = {
+  nautical: 'Nautical (nm, kt)',
+  metric: 'Metric (km, km/h)',
+  imperial: 'Imperial (mi, mph)',
+};
 
 interface MeasurePoint {
   lat: number;
@@ -52,7 +46,7 @@ function ScaleBar({
   onClearMeasure,
 }: ScaleBarProps) {
   const { t } = useTranslation();
-  const [unit, toggleUnit] = useDistanceUnit();
+  const [unit, cycleUnit] = useUnitSystem();
   const [barWidth, setBarWidth] = useState(120); // current bar width in px
   const dragging = useRef(false);
   const startX = useRef(0);
@@ -88,11 +82,7 @@ function ScaleBar({
   const scaleLabel = useMemo(() => {
     const mpp = metersPerPixel(zoom, latitude);
     const totalMeters = mpp * barWidth;
-    if (unit === 'km') {
-      return fmtMetric(totalMeters * KM_PER_METER);
-    } else {
-      return fmtImperial(totalMeters * MILES_PER_METER);
-    }
+    return formatRange(totalMeters, unit);
   }, [zoom, latitude, barWidth, unit]);
 
   // ── Measurement distances ──
@@ -103,12 +93,10 @@ function ScaleBar({
     for (let i = 1; i < measurePoints.length; i++) {
       const d = haversine(measurePoints[i - 1], measurePoints[i]);
       total += d;
-      if (unit === 'km') dists.push(fmtMetric(d / 1000));
-      else dists.push(fmtImperial(d * MILES_PER_METER));
+      dists.push(formatRange(d, unit));
     }
     if (measurePoints.length > 2) {
-      if (unit === 'km') dists.push(`Σ ${fmtMetric(total / 1000)}`);
-      else dists.push(`Σ ${fmtImperial(total * MILES_PER_METER)}`);
+      dists.push(`Σ ${formatRange(total, unit)}`);
     }
     return dists;
   }, [measurePoints, unit]);
@@ -150,11 +138,11 @@ function ScaleBar({
 
       {/* Unit toggle */}
       <button
-        onClick={toggleUnit}
+        onClick={cycleUnit}
         className="text-[11px] font-mono tracking-widest px-1.5 py-0.5 rounded border border-[var(--border-primary)] hover:border-cyan-500/50 text-[var(--text-muted)] hover:text-cyan-400 transition-all hover:bg-cyan-950/20 uppercase"
-        title={`Switch to ${unit === 'mi' ? 'Metric (km)' : 'Imperial (mi)'}`}
+        title={`Units: ${UNIT_LABELS[unit]}. Click to change.`}
       >
-        {unit === 'mi' ? 'MI' : 'KM'}
+        {rangeUnit(unit)}
       </button>
 
       {/* Measure mode toggle */}
