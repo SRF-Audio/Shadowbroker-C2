@@ -26,6 +26,16 @@ TICKERS_CRYPTO = [
     ("ADA", "BINANCE:ADAUSDT", "ADA-USD"),
 ]
 
+CRYPTO_LABELS = frozenset(label for label, _finnhub, _yahoo in TICKERS_CRYPTO)
+
+
+def _tag_asset_class(results: dict) -> dict:
+    return {
+        label: {**quote, "asset_class": "crypto" if label in CRYPTO_LABELS else "equity"}
+        for label, quote in results.items()
+    }
+
+
 # Ticker priority for high-frequency updates (we update these every tick)
 PRIORITY_SYMBOLS = ["BTC", "ETH", "NVDA", "PLTR"]
 
@@ -183,6 +193,6 @@ def fetch_financial_markets():
         return
         
     with _data_lock:
-        latest_data["stocks"] = dict(_last_fetch_results)
+        latest_data["stocks"] = _tag_asset_class(_last_fetch_results)
         latest_data["financial_source"] = "finnhub" if use_finnhub else "yfinance"
     _mark_fresh("stocks")
