@@ -64,6 +64,16 @@ describe('useMarkerFormControls', () => {
     renderInMarker();
     expect(mouseDown(screen.getByText('label text')).defaultPrevented).toBe(false);
   });
+
+  it('keeps wheel events inside the popup from reaching the map', () => {
+    const marker = renderInMarker();
+    const reachedMap = vi.fn();
+    marker.addEventListener('wheel', reachedMap);
+    const ev = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120 });
+    screen.getByText('label text').dispatchEvent(ev);
+    expect(reachedMap).not.toHaveBeenCalled();
+    expect(ev.defaultPrevented).toBe(false);
+  });
 });
 
 describe('PinLayerSelect', () => {
