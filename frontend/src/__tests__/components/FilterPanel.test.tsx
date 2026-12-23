@@ -16,6 +16,14 @@ vi.mock('@/hooks/useDataStore', () => ({
   }),
 }));
 
+vi.mock('@/hooks/useTrackedCatalog', () => ({
+  useTrackedCatalog: () => ({
+    categories: ['Celebrity', 'Sports'],
+    operators: ['Michael Dell'],
+    source: null,
+  }),
+}));
+
 vi.mock('@/i18n', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

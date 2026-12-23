@@ -65,6 +65,7 @@ export interface TrackedFlight extends FlightBase {
   alert_wiki?: string;
   alert_type?: string;
   alert_tags?: string[];
+  alert_military?: boolean;
   alert_link?: string;
   alert_socials?: { twitter?: string; instagram?: string };
   tracked_name?: string;
