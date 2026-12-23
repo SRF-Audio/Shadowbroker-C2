@@ -32,9 +32,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#401](https://github.com/SRF-Audio/ShadowBroker-C2/pull/401) Wrap unbroken Meshtastic payloads in the chat view (ready for review)
-- [#402](https://github.com/SRF-Audio/ShadowBroker-C2/pull/402) Keep the Meshtastic draft editable when the lane is blocked (ready for review)
-- [#403](https://github.com/SRF-Audio/ShadowBroker-C2/pull/403) Show the Meshtastic sender popup above other panels (ready for review)
+- [#405](https://github.com/SRF-Audio/ShadowBroker-C2/pull/405) Keep Project 7 complete with every fork and upstream item (ready for review)
 
 ### Epics
 
@@ -120,9 +118,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#393](https://github.com/SRF-Audio/ShadowBroker-C2/issues/393) Add GET /sources: status of each feed
 - [#394](https://github.com/SRF-Audio/ShadowBroker-C2/issues/394) Add GET /changes: items added or updated since a cursor
 - [#395](https://github.com/SRF-Audio/ShadowBroker-C2/issues/395) Add GET /brief: structured summary of an area and time window
-- [#398](https://github.com/SRF-Audio/ShadowBroker-C2/issues/398) [Fix]: Long unbroken Meshtastic payloads widen the chat rows
-- [#399](https://github.com/SRF-Audio/ShadowBroker-C2/issues/399) [Fix]: Meshtastic sender popup is hidden behind the right-hand panels
-- [#400](https://github.com/SRF-Audio/ShadowBroker-C2/issues/400) [Fix]: Meshtastic draft cannot be edited when the lane is blocked
 
 <details>
 <summary><h2>Work status</h2></summary>
@@ -207,9 +202,9 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#393](https://github.com/SRF-Audio/ShadowBroker-C2/issues/393) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/ShadowBroker-C2/issues/297), [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298) | none |
 |  | [#394](https://github.com/SRF-Audio/ShadowBroker-C2/issues/394) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/ShadowBroker-C2/issues/297), [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298) | none |
 |  | [#395](https://github.com/SRF-Audio/ShadowBroker-C2/issues/395) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/ShadowBroker-C2/issues/297), [#298](https://github.com/SRF-Audio/ShadowBroker-C2/issues/298), [#390](https://github.com/SRF-Audio/ShadowBroker-C2/issues/390), [#392](https://github.com/SRF-Audio/ShadowBroker-C2/issues/392), [#393](https://github.com/SRF-Audio/ShadowBroker-C2/issues/393), [#394](https://github.com/SRF-Audio/ShadowBroker-C2/issues/394) | none |
-|  | [#398](https://github.com/SRF-Audio/ShadowBroker-C2/issues/398) | open | [#401](https://github.com/SRF-Audio/ShadowBroker-C2/issues/401) open | none | none | not opened | none | none |
-|  | [#399](https://github.com/SRF-Audio/ShadowBroker-C2/issues/399) | open | [#403](https://github.com/SRF-Audio/ShadowBroker-C2/issues/403) open | none | none | not opened | none | none |
-|  | [#400](https://github.com/SRF-Audio/ShadowBroker-C2/issues/400) | open | [#402](https://github.com/SRF-Audio/ShadowBroker-C2/issues/402) open | none | none | not opened | none | none |
+|  | [#398](https://github.com/SRF-Audio/ShadowBroker-C2/issues/398) | closed | [#401](https://github.com/SRF-Audio/ShadowBroker-C2/issues/401) merged | none | none | not opened | none | none |
+|  | [#399](https://github.com/SRF-Audio/ShadowBroker-C2/issues/399) | closed | [#403](https://github.com/SRF-Audio/ShadowBroker-C2/issues/403) merged | none | none | not opened | none | none |
+|  | [#400](https://github.com/SRF-Audio/ShadowBroker-C2/issues/400) | closed | [#402](https://github.com/SRF-Audio/ShadowBroker-C2/issues/402) merged | none | none | not opened | none | none |
 |  | [#150](https://github.com/SRF-Audio/ShadowBroker-C2/issues/150) | closed | [#212](https://github.com/SRF-Audio/ShadowBroker-C2/issues/212) closed | none | [#813](https://github.com/BigBodyCobain/Shadowbroker/issues/813) | approved | none | none |
 |  | [#180](https://github.com/SRF-Audio/ShadowBroker-C2/issues/180) | closed | [#182](https://github.com/SRF-Audio/ShadowBroker-C2/issues/182) merged | none | [#816](https://github.com/BigBodyCobain/Shadowbroker/issues/816) | draft | none | none |
 
@@ -218,7 +213,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 149 changes, 23 of which are integrated upstream.
+This variant adds 152 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -290,6 +285,9 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Take popup text and fire intensity from the backend | [#358](https://github.com/SRF-Audio/ShadowBroker-C2/pull/358) | [#141](https://github.com/SRF-Audio/ShadowBroker-C2/issues/141) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/947a38f4dcf927ab77763020ed3f475718dd6b7d...7a457b589ded90650ec21d62ddfdfe8b143c69e5) | Fork only |
 | Open the map pin popup when an AI Intel pin row is clicked | [#381](https://github.com/SRF-Audio/ShadowBroker-C2/pull/381) | [#21](https://github.com/SRF-Audio/ShadowBroker-C2/issues/21) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/9965fcad137651d910f3785585806f98882d675f...db69b2d4999d360aaa628566f8f163af1828dd86) | Fork only |
 | Show earthquake depth, time and USGS link | [#375](https://github.com/SRF-Audio/ShadowBroker-C2/pull/375) | [#364](https://github.com/SRF-Audio/ShadowBroker-C2/issues/364) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ae13669fa5a5e48197feede7728445154ea43417...ac7a611bd8bdea2d12a36b42aa03ae4b43515caa) | Fork only |
+| Show the Meshtastic sender popup above other panels | [#403](https://github.com/SRF-Audio/ShadowBroker-C2/pull/403) | [#399](https://github.com/SRF-Audio/ShadowBroker-C2/issues/399) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...97056ca6af827c87c5167127ffc1b18b7b9ee978) | Fork only |
+| Keep the Meshtastic draft editable when the lane is blocked | [#402](https://github.com/SRF-Audio/ShadowBroker-C2/pull/402) | [#400](https://github.com/SRF-Audio/ShadowBroker-C2/issues/400) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...8c6be3759341e89f34ec8848f16917fe23ab0bfa) | Fork only |
+| Wrap unbroken Meshtastic payloads in the chat view | [#401](https://github.com/SRF-Audio/ShadowBroker-C2/pull/401) | [#398](https://github.com/SRF-Audio/ShadowBroker-C2/issues/398) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...19c6e0585feebd2c0373cc496e2c7ffd298e3bc7) | Fork only |
 
 ### Tooling and architecture
 
