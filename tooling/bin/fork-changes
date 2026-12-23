@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Regenerate the fork-versus-upstream sections of .github/README.md from git history and tooling/fork-changes/changes.json."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+README = ROOT / ".github" / "README.md"
+MANIFEST = ROOT / "tooling" / "fork-changes" / "changes.json"
+FORK = "https://github.com/SRF-Audio/ShadowBroker-C2"
+FORK_OWNER = "SRF-Audio"
+UPSTREAM = "https://github.com/BigBodyCobain/Shadowbroker"
+UPSTREAM_REF = "origin/upstream-main"
+FORK_REF = "origin/main"
+START = "<details>\n<summary><h2>Features that differ from ShadowBroker</h2></summary>"
+MERGED = "<details>\n<summary><h2>Merged into upstream</h2></summary>"
+END = "## For everything else, go upstream"
+KIND_TITLES = {
+    "feature": "Features",
+    "fix": "Fixes",
+    "tooling": "Tooling and architecture",
+    "unclassified": "Unclassified: the closed fork issue has no kind label",
+}
+
+
+def git(*args, check=True):
+    result = subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    if check and result.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result
+
+
+def out(*args):
+    return git(*args).stdout.strip()
+
+
+def is_ancestor(ancestor, descendant):
+    return (
+        git("merge-base", "--is-ancestor", ancestor, descendant, check=False).returncode
+        == 0
+    )
+
+
+def short(sha):
+    return out("rev-parse", "--short=7", sha)
+
+
+def upstream_version(sha):
+    text = out("show", f"{sha}:frontend/package.json")
+    return json.loads(text)["version"]
+
+
+def resolve_commit(change):
+    if "commit" in change:
+        return out("rev-parse", change["commit"])
+    pattern = f"^Merge pull request #{change['pr']} from {FORK_OWNER}/"
+    found = out(
+        "log",
+        "--first-parent",
+        "--merges",
+        "--format=%H",
+        f"--grep={pattern}",
+        FORK_REF,
+        "--not",
+        UPSTREAM_REF,
+    ).splitlines()
+    if len(found) != 1:
+        raise SystemExit(
+            f"expected one merge commit for PR #{change['pr']}, found {len(found)}"
+        )
+    return found[0]
+
+
+def merged_into_upstream(head):
+    if not is_ancestor(head, UPSTREAM_REF):
+        return None
+    later = out(
+        "log", "--ancestry-path", "--format=%H", f"{head}..{UPSTREAM_REF}"
+    ).splitlines()
+    return later[-1] if later else head
+
+
+def describe(change):
+    merge = resolve_commit(change)
+    parents = out("show", "-s", "--format=%P", merge).split()
+    head = parents[1] if len(parents) > 1 else merge
+    fork_base = (
+        out("merge-base", parents[0], head)
+        if len(parents) > 1
+        else out("rev-parse", f"{merge}^")
+    )
+    upstream_base = out("merge-base", head, UPSTREAM_REF)
+    if change.get("upstream_branch"):
+        out("rev-parse", "--verify", f"origin/{change['upstream_branch']}")
+    squashed = change.get("merged_upstream")
+    merged_at = (
+        out("rev-parse", squashed["commit"]) if squashed else merged_into_upstream(head)
+    )
+    return {
+        **change,
+        "merge": merge,
+        "head": head,
+        "fork_base": fork_base,
+        "upstream_base": upstream_base,
+        "upstream_base_version": upstream_version(upstream_base),
+        "merged_at": merged_at,
+        "merged_version": upstream_version(merged_at) if merged_at else None,
+    }
+
+
+def issue_links(change):
+    links = [f"[#{n}]({FORK}/issues/{n})" for n in change.get("fork_issues", [])]
+    links += [
+        f"[upstream #{n}]({UPSTREAM}/issues/{n})"
+        for n in change.get("upstream_issues", [])
+    ]
+    return ", ".join(links) or "none"
+
+
+def fork_pr(change):
+    if "pr" in change and "commit" not in change:
+        return f"[#{change['pr']}]({FORK}/pull/{change['pr']})"
+    return f"[`{short(change['merge'])}`]({FORK}/commit/{change['merge']})"
+
+
+def based_on(change):
+    base = change["upstream_base"]
+    return f"`{change['upstream_base_version']}` at [`{short(base)}`]({UPSTREAM}/commit/{base})"
+
+
+def fork_diff(change):
+    return f"[diff]({FORK}/compare/{change['fork_base']}...{change['head']})"
+
+
+def upstream_status(change):
+    if change.get("upstream_pr"):
+        return f"[Upstream PR #{change['upstream_pr']}]({UPSTREAM}/pull/{change['upstream_pr']}) open"
+    if change.get("upstream_branch"):
+        branch = change["upstream_branch"]
+        return f"Branch ready, not yet opened: [`{branch}`]({FORK}/compare/upstream-main...{branch})"
+    return "Fork only"
+
+
+def table(header, rows):
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "|" + "|".join("---" for _ in header) + "|",
+    ]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def render(described):
+    open_changes = [c for c in described if not c["merged_at"]]
+    merged = [c for c in described if c["merged_at"]]
+    tip = out("rev-parse", UPSTREAM_REF)
+    version = upstream_version(tip)
+    sections = [
+        START,
+        "",
+        f"This variant adds {len(described)} changes, {len(merged)} of which are integrated upstream.",
+        "",
+        "Compared against upstream "
+        + f"`{version}` at [`{short(tip)}`]({UPSTREAM}/commit/{tip}), the tip of `upstream-main`. "
+        + f"The full fork diff is [upstream-main...main]({FORK}/compare/upstream-main...main).",
+    ]
+    for kind, title in KIND_TITLES.items():
+        rows = [
+            [
+                c["title"],
+                fork_pr(c),
+                issue_links(c),
+                based_on(c),
+                fork_diff(c),
+                upstream_status(c),
+            ]
+            for c in open_changes
+            if c["kind"] == kind
+        ]
+        if rows:
+            sections += [
+                "",
+                f"### {title}",
+                "",
+                table(
+                    [
+                        "Change",
+                        "Fork",
+                        "Issues",
+                        "Based on upstream",
+                        "Fork diff",
+                        "Upstream status",
+                    ],
+                    rows,
+                ),
+            ]
+    if not open_changes:
+        sections += [
+            "",
+            "Nothing outstanding. Every change has been integrated upstream.",
+        ]
+    sections += ["", "</details>", "", MERGED, ""]
+    if merged:
+        rows = [
+            [
+                c["title"],
+                (
+                    f"[#{pr}]({UPSTREAM}/pull/{pr})"
+                    if (pr := c.get("upstream_pr"))
+                    else "n/a"
+                ),
+                f"`{c['merged_version']}` at [`{short(c['merged_at'])}`]({UPSTREAM}/commit/{c['merged_at']})",
+                fork_pr(c),
+                fork_diff(c),
+            ]
+            for c in merged
+        ]
+        sections.append(
+            table(
+                ["Change", "Upstream PR", "First in upstream", "Fork", "Fork diff"],
+                rows,
+            )
+        )
+    else:
+        sections.append("Nothing has been merged upstream yet.")
+    return "\n".join(sections) + "\n\n</details>\n\n"
+
+
+BOOKKEEPING = re.compile(
+    rf"Merge pull request #\d+ from {FORK_OWNER}/(?:bot/register-upstream-pr-|docs/register-)"
+)
+
+
+def unaccounted(described, ignore):
+    known = {c["merge"] for c in described}
+    prs = set(ignore["prs"])
+    skip = {out("rev-parse", s) for s in ignore["commits"]}
+    missing = []
+    log = out(
+        "log",
+        "--first-parent",
+        "--merges",
+        "--format=%H%x09%s",
+        f"{UPSTREAM_REF}..{FORK_REF}",
+    ).splitlines()
+    for line in log:
+        sha, subject = line.split("\t", 1)
+        match = re.match(r"Merge pull request #(\d+) ", subject)
+        if sha in known or sha in skip or BOOKKEEPING.match(subject):
+            continue
+        if match and int(match.group(1)) in prs:
+            continue
+        missing.append((short(sha), subject, int(match.group(1)) if match else None))
+    return missing
+
+
+def dump_manifest(manifest):
+    ignore = manifest["ignore"]
+    lines = [
+        "{",
+        '  "ignore": {',
+        f'    "prs": {json.dumps(ignore["prs"])},',
+        f'    "commits": {json.dumps(ignore["commits"])}',
+        "  },",
+        '  "changes": [',
+    ]
+    entries = [json.dumps(c, separators=(", ", ": ")) for c in manifest["changes"]]
+    lines += [f"    {e}," for e in entries[:-1]] + [f"    {entries[-1]}"]
+    lines += ["  ]", "}"]
+    return "\n".join(lines) + "\n"
+
+
+def splice(text, block):
+    start = text.index(START)
+    end = text.index(END)
+    return text[:start] + block + text[end:]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="exit non-zero if the README is stale or a merged change is missing from the manifest",
+    )
+    parser.add_argument(
+        "--autofill",
+        metavar="DATA",
+        help="add entries for merged PRs and link upstream PRs from a register_data.py JSON file, then regenerate",
+    )
+    parser.add_argument(
+        "--allow-unaccounted",
+        action="store_true",
+        help="regenerate the README even when other merged changes are missing from the manifest",
+    )
+    args = parser.parse_args()
+    manifest = json.loads(MANIFEST.read_text())
+    if args.autofill:
+        sys.path.insert(0, str(ROOT / "tooling" / "fork-changes"))
+        import autofill
+
+        data = json.loads(Path(args.autofill).read_text())
+        pending = [n for _, _, n in unaccounted([describe(c) for c in manifest["changes"]], manifest["ignore"]) if n]
+        autofill.autofill(manifest, pending, data, lambda sha: git("cat-file", "-e", f"{sha}^{{commit}}", check=False).returncode == 0 and is_ancestor(sha, UPSTREAM_REF))
+        MANIFEST.write_text(dump_manifest(manifest))
+    described = [describe(c) for c in manifest["changes"]]
+    missing = unaccounted(described, manifest["ignore"])
+    if missing and not args.allow_unaccounted:
+        print(
+            "merged on main but absent from tooling/fork-changes/changes.json:",
+            file=sys.stderr,
+        )
+        for sha, subject, _ in missing:
+            print(f"  {sha} {subject}", file=sys.stderr)
+        return 1
+    current = README.read_text()
+    updated = splice(current, render(described))
+    if args.check:
+        if updated != current:
+            print("README is stale; run tooling/bin/fork-changes", file=sys.stderr)
+            return 1
+        return 0
+    README.write_text(updated)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

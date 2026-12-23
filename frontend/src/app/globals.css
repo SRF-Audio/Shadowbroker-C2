@@ -1145,7 +1145,7 @@ html[data-sensor='crt'] body::after {
 html[data-sensor='crt'] .hud-zone { text-shadow: 0 0 7px rgba(150, 255, 60, 0.3); }
 
 /* brand mark (same artwork as the website) */
-.sb-brand-mark { width: 40px; height: auto; filter: drop-shadow(0 0 12px rgba(var(--sb-accent2-rgb), 0.45)); }
+.sb-brand-mark { width: 44px; height: auto; filter: drop-shadow(0 0 12px rgba(var(--sb-accent2-rgb), 0.45)); }
 html[data-sensor='flir'] .sb-brand-mark { filter: hue-rotate(125deg) saturate(1.6) brightness(1.1) drop-shadow(0 0 10px rgba(var(--sb-accent-rgb), 0.55)); }
 html[data-sensor='nvg'] .sb-brand-mark { filter: hue-rotate(-85deg) saturate(1.4) brightness(1.15) drop-shadow(0 0 10px rgba(var(--sb-accent-rgb), 0.55)); }
 html[data-sensor='crt'] .sb-brand-mark { filter: hue-rotate(-115deg) saturate(1.5) brightness(1.1) drop-shadow(0 0 10px rgba(var(--sb-accent-rgb), 0.55)); }
@@ -1223,8 +1223,6 @@ html[data-theme='light'][data-sensor='off']:not([data-basemap='satellite']) .sb-
   html[data-sensor='crt'] [class*='!rounded']:not([class*='dot']) { border-radius: 0 !important; }
 }
 
-/* 3D globe: deep space behind the planet (the map canvas is transparent off the globe). */
-/* Globe view: deep-space backdrop with a faint tiled starfield (static, painted once). */
 [data-map-projection='globe'] {
   background:
     radial-gradient(2px 2px at 44% 22%, rgba(255,255,255,0.8), transparent),
@@ -1269,11 +1267,7 @@ html[data-theme='light'][data-sensor='off']:not([data-basemap='satellite']) .sb-
     191px 191px,
     100% 100%;
 }
-/* MapLibre tags an HTML marker on the far side of the globe as covered; hide it outright
-   (its default is a 20% ghost) so labels never show through the planet while it spins. */
 [data-map-projection='globe'] .maplibregl-marker-covered {
-  /* opacity, not visibility: a child can set visibility back to visible, it cannot undo a
-     parent's opacity. !important beats the inline opacity MapLibre writes. */
   opacity: 0 !important;
 }
 [data-map-projection='globe'] .maplibregl-marker-covered,
@@ -1281,8 +1275,6 @@ html[data-theme='light'][data-sensor='off']:not([data-basemap='satellite']) .sb-
   pointer-events: none !important;
 }
 
-/* Globe: a satellite popup opened beside its model far from the model's height has nothing
-   to point at. */
 .sb-popup-notip .maplibregl-popup-tip {
   display: none;
 }

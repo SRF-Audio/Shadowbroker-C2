@@ -502,12 +502,22 @@ def _load_cache():
         logger.error(f"Failed to load AIS cache: {e}")
 
 
+LIVE_VESSEL_STALE_AFTER_S = 900
+
+
 def prune_stale_vessels():
-    """Remove vessels not updated in the last 15 minutes. Safe to call from a scheduler."""
+    """Remove vessels not updated within their own stale window. Safe to call from a scheduler.
+
+    A vessel inherits LIVE_VESSEL_STALE_AFTER_S unless its source polls more
+    slowly than that and records a longer ``_stale_after_s`` on the vessel.
+    """
     now = time.time()
-    stale_cutoff = now - 900
     with _vessels_lock:
-        stale_keys = [k for k, v in _vessels.items() if v.get("_updated", 0) < stale_cutoff]
+        stale_keys = [
+            k
+            for k, v in _vessels.items()
+            if now - v.get("_updated", 0) > v.get("_stale_after_s", LIVE_VESSEL_STALE_AFTER_S)
+        ]
         for k in stale_keys:
             del _vessels[k]
             _vessel_trails.pop(k, None)
@@ -579,6 +589,7 @@ def ingest_ais_catcher(msgs: list[dict]) -> int:
                     heading = msg.get("heading", 511)
                     vessel["heading"] = heading if heading != 511 else vessel.get("cog", 0)
                     vessel["_updated"] = now
+                    vessel.pop("_stale_after_s", None)
                     _record_vessel_trail_locked(mmsi, lat, lon, vessel["sog"], now)
                     if msg.get("shipname"):
                         vessel["name"] = msg["shipname"].strip()
@@ -738,6 +749,7 @@ def _ais_stream_loop():
                         vessel["heading"] = heading if heading != 511 else report.get("Cog", 0)
                         now_ts = time.time()
                         vessel["_updated"] = now_ts
+                        vessel.pop("_stale_after_s", None)
                         _record_vessel_trail_locked(mmsi, lat, lng, vessel["sog"], now_ts)
                         # Use metadata name if we don't have one yet
                         if not vessel.get("name") or vessel["name"] == "UNKNOWN":

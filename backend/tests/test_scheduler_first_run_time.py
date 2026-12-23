@@ -32,7 +32,6 @@ def test_first_run_lands_after_the_delay_in_any_time_zone():
 
 
 def test_naive_utc_first_run_is_hours_off_west_of_utc():
-    # The old pattern, kept here to show what the fix guards against.
     delay = _first_run_delay_s(datetime.utcnow() + timedelta(seconds=180), "America/Denver")
     assert delay > 5 * 3600
 

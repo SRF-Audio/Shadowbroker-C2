@@ -87,16 +87,17 @@ cctv.db
 # MLS bindings, relay spools, caches) and MUST NOT be committed.
 # Only static reference datasets that ship with the repo are whitelisted.
 backend/data/*
-# Country centre points for the Live TV layer (mledoze/countries, ODbL).
 !backend/data/country_centers.json
 !backend/data/datacenters.json
 !backend/data/datacenters_geocoded.json
 !backend/data/military_bases.json
 !backend/data/plan_ccg_vessels.json
-!backend/data/plane_alert_db.json
+!backend/data/plane_alert_db.csv
+!backend/data/plane_alert_db.NOTICE.md
 !backend/data/power_plants.json
 !backend/data/tracked_names.json
 !backend/data/yacht_alert_db.json
+!backend/data/datasets
 # Issue #206: bundled KiwiSDR receiver directory used as last-resort
 # fallback when rx.linkfanel.net (HTTP-only upstream) is unreachable
 # or returns content that fails our integrity validation.
@@ -301,6 +302,7 @@ hermes-agent/
 # Per-agent instruction files dropped at repo root by various tools.
 # These are operator-side preferences, not part of the project contract.
 AGENTS.md
+!/AGENTS.md
 GEMINI.md
 CLAUDE.md
 .github/copilot-instructions.md
@@ -315,3 +317,8 @@ backend/tests/test_carrier_tracker_region_centers.py
 
 # Generated from the installed MapLibre dependency by next.config.ts
 /frontend/public/maplibre-gl-worker.mjs
+
+/tooling/e2e/evidence/
+/tooling/e2e/node_modules/
+
+/frontend/src/mesh/privacyCoreWasm/

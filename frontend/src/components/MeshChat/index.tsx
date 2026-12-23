@@ -30,10 +30,22 @@ import {
   EyeOff,
   Eye,
 } from 'lucide-react';
+import {
+} from '@/mesh/contactTrustSummary';
 import { useMeshChatController } from './useMeshChatController';
 import { MeshDirectTargetChip } from './MeshDirectTargetChip';
-import { normalizeMeshDirectAddress, timeAgo } from './utils';
-import { MSG_COLORS } from './types';
+import { MeshMessageText } from './MeshMessageText';
+import { BodyPortal } from './BodyPortal';
+import { MeshDateSeparator } from './MeshDateSeparator';
+import {
+  groupRepeatedMeshMessages,
+  meshAbsoluteTime,
+  meshDayLabel,
+  meshMessageKeys,
+  meshSenderColor,
+  normalizeMeshDirectAddress,
+  timeAgo,
+} from './utils';
 import type { MeshChatProps, Tab } from './types';
 
 // ─── Presentational Shell ──────────────────────────────────────────────────
@@ -57,7 +69,6 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     setActiveTab,
     inputValue,
     setInputValue,
-    busy,
     sendError,
     setSendError,
     identityWizardOpen,
@@ -123,6 +134,8 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     activeChannels,
     filteredMeshMessages,
     meshInboxMessages,
+    showMeshPackets,
+    setShowMeshPackets,
     // Dead Drop / DM
     totalDmNotify,
     // Mute
@@ -160,11 +173,14 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     openTerminal,
     // Derived display
     inputDisabled,
+    draftInput,
     privateLaneHint,
     privateInfonetBlockedDetail,
     wormholeDescriptor,
     // Refs
     messagesEndRef,
+    hasNewMeshMessages,
+    jumpToLatestMessage,
     inputRef,
     popupRef,
     cursorMirrorRef,
@@ -177,6 +193,8 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     syncCursorPosition,
     onSettingsClick,
   } = ctrl;
+  const channelMessageGroups = groupRepeatedMeshMessages(filteredMeshMessages);
+  const inboxMessageKeys = meshMessageKeys(meshInboxMessages);
 
   useEffect(() => {
     if (activeTab !== 'dms') {
@@ -625,6 +643,18 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                         MESSAGE
                       </button>
                     </div>
+                    <button
+                      onClick={() => setShowMeshPackets((prev) => !prev)}
+                      aria-pressed={showMeshPackets}
+                      title={showMeshPackets ? 'Hide non-text packets' : 'Show non-text packets'}
+                      className={`ml-auto px-2 py-0.5 text-[11px] font-mono tracking-wider border transition-colors ${
+                        showMeshPackets
+                          ? 'border-slate-500/40 text-slate-300 bg-slate-900/30'
+                          : 'border-[var(--border-primary)]/40 text-[var(--text-muted)] hover:text-slate-300'
+                      }`}
+                    >
+                      PACKETS
+                    </button>
                   </div>
                   <div className="flex-1 overflow-y-auto styled-scrollbar sb-scroll-fade px-3 py-1.5 border-l-2 border-cyan-800/25">
                     {meshView === 'message' && (
@@ -843,7 +873,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                           </div>
                         )}
                         {meshInboxMessages.map((m, i) => (
-                          <div key={`${m.timestamp}-${i}`} className="py-0.5 leading-[1.65]">
+                          <div key={inboxMessageKeys[i]} className="py-0.5 leading-[1.65]">
                             <div className="flex items-start gap-1.5 text-[12px] font-mono">
                               <button
                                 onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
@@ -855,11 +885,15 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                                 <div className="text-[10px] text-amber-200/70 mb-0.5">
                                   TO {activePublicMeshAddress.toUpperCase()}
                                 </div>
-                                <div className="break-words whitespace-pre-wrap text-amber-100/90">
-                                  {m.text}
-                                </div>
+                                <MeshMessageText
+                                  text={m.text}
+                                  className="block text-amber-100/90"
+                                />
                               </div>
-                              <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
+                              <span
+                                className="text-[var(--text-muted)] shrink-0 text-[11px]"
+                                title={meshAbsoluteTime(m.timestamp)}
+                              >
                                 {timeAgo(m.timestamp)}
                               </span>
                             </div>
@@ -868,26 +902,56 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                       </>
                     )}
                     {meshView === 'channel' &&
-                      filteredMeshMessages.map((m, i) => (
-                        <div key={`${m.timestamp}-${i}`} className="py-0.5 leading-[1.65]">
-                          <div className="flex gap-1.5 text-[12px] font-mono">
-                            <button
-                              onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
-                              className="text-green-400 shrink-0 hover:text-green-300 hover:underline cursor-pointer"
+                      channelMessageGroups.map((group, i) => {
+                        const m = group.message;
+                        const day = meshDayLabel(m.timestamp);
+                        const showDay =
+                          day !== '' &&
+                          (i === 0 || meshDayLabel(channelMessageGroups[i - 1].message.timestamp) !== day);
+                        return (
+                          <React.Fragment key={group.key}>
+                            {showDay && <MeshDateSeparator label={day} />}
+                            <div
+                              className={`py-0.5 leading-[1.65] ${m.kind && m.kind !== 'text' ? 'opacity-50 italic' : ''}`}
                             >
-                              {displayPublicMeshSender(m.from)}
-                            </button>
-                            <span
-                              className={`${MSG_COLORS[i % MSG_COLORS.length]} break-words whitespace-pre-wrap flex-1`}
-                            >
-                              {m.text}
-                            </span>
-                            <span className="text-[var(--text-muted)] shrink-0 text-[11px]">
-                              {timeAgo(m.timestamp)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                              <div className="flex gap-1.5 text-[12px] font-mono">
+                                <button
+                                  onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
+                                  className="text-green-400 shrink-0 hover:text-green-300 hover:underline cursor-pointer"
+                                >
+                                  {displayPublicMeshSender(m.from)}
+                                </button>
+                                <MeshMessageText
+                                  text={m.text}
+                                  className={meshSenderColor(m.from)}
+                                />
+                                {group.count > 1 && (
+                                  <span
+                                    className="text-amber-300/80 shrink-0 text-[11px]"
+                                    title={`First ${meshAbsoluteTime(m.timestamp)}, last ${meshAbsoluteTime(group.latest)}`}
+                                  >
+                                    ×{group.count}
+                                  </span>
+                                )}
+                                <span
+                                  className="text-[var(--text-muted)] shrink-0 text-[11px]"
+                                  title={meshAbsoluteTime(group.latest)}
+                                >
+                                  {timeAgo(group.latest)}
+                                </span>
+                              </div>
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                    {meshView === 'channel' && hasNewMeshMessages && (
+                      <button
+                        onClick={jumpToLatestMessage}
+                        className="sticky bottom-1 mx-auto block rounded border border-green-500/40 bg-black/80 px-2 py-0.5 text-[11px] font-mono text-green-300 hover:bg-green-950/60 cursor-pointer"
+                      >
+                        New messages ↓
+                      </button>
+                    )}
                     <div ref={messagesEndRef} />
                   </div>
                 </>
@@ -1013,11 +1077,12 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                           }
                         }}
                         placeholder=""
-                        disabled={inputDisabled}
+                        disabled={draftInput.disabled}
+                        readOnly={draftInput.readOnly}
                         rows={1}
                         className="w-full bg-transparent text-[11px] font-mono text-cyan-400 outline-none border-none resize-none placeholder:text-[var(--text-muted)] disabled:opacity-30 leading-[1.65] caret-transparent min-h-[18px] max-h-24 pr-1"
                       />
-                      {!busy && !inputDisabled && inputFocused && (
+                      {!draftInput.readOnly && !draftInput.disabled && inputFocused && (
                         <span
                           className="absolute pointer-events-none w-[7px] h-[14px] bg-cyan-400/90 animate-[blink_1s_step-end_infinite]"
                           style={{
@@ -1431,6 +1496,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
 
       {/* ─── SENDER POPUP (fixed position) ─── */}
       {senderPopup && (
+        <BodyPortal>
         <div
           ref={popupRef}
           className="fixed z-[500] bg-[var(--bg-primary)]/95 border border-[var(--border-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.4)] backdrop-blur-sm py-1 min-w-[140px]"
@@ -1542,6 +1608,7 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
             </>
           )}
         </div>
+        </BodyPortal>
       )}
 
       {/* ─── MUTE CONFIRMATION DIALOG ─── */}

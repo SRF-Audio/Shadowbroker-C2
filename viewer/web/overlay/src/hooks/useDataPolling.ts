@@ -63,12 +63,6 @@ async function getJson<T>(path: string, version?: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/**
- * Amateur-satellite orbits published next to the data files. The map places
- * each satellite from its orbit at every frame; without them it would show
- * where the satellite was when the data was written, minutes ago, which for
- * a satellite is thousands of km.
- */
 interface OrbitDoc {
   schema: number;
   sats: { norad: string; name: string; tle1: string; tle2: string }[];
@@ -77,9 +71,7 @@ const ORBITS_PATH = 'orbits/amateur.json';
 const ORBITS_EVERY_MS = 60 * 60 * 1000;
 let orbitSats: Record<string, unknown>[] | null = null;
 
-/** The published satellite list, or the orbit list if the published one has no orbits. */
 function withOrbits(data: Record<string, unknown>): Record<string, unknown> {
-  // The TV and radio lists come from files of their own (page.tsx), not the bundles.
   if ('live_tv' in data || 'radio_stations' in data) {
     data = { ...data };
     delete data.live_tv;
@@ -101,11 +93,8 @@ async function loadOrbits(): Promise<void> {
     if (typeof o?.tle1 !== 'string' || typeof o?.tle2 !== 'string' || typeof o?.name !== 'string') continue;
     const orbit = orbitFor(o.tle1, o.tle2);
     if (!orbit) continue;
-    // Where it is now (the map re-places it from the orbit at every refresh).
     const here = orbitPointAt(orbit, now);
     list.push({
-      // Its own id, so the data store never mistakes this list for a snapshot without
-      // orbits that happens to have the same names and positions.
       id: `orbit:${String(o.norad).slice(0, 12)}`,
       name: o.name.slice(0, 80),
       norad_id: o.norad,

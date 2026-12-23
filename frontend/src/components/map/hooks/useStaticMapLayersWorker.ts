@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DependencyList } from 'react';
+import { useChangeToken, useLatest } from '@/components/map/hooks/useChangeToken';
 import type {
   StaticMapLayersBuildPayload,
   StaticMapLayersDataPayload,
@@ -102,6 +103,10 @@ export function useStaticMapLayersWorker(
   buildDeps: DependencyList,
 ): StaticMapLayersResult {
   const [result, setResult] = useState<StaticMapLayersResult>(EMPTY_RESULT);
+  const dataToken = useChangeToken(dataDeps);
+  const buildToken = useChangeToken(buildDeps);
+  const dataPayloadRef = useLatest(dataPayload);
+  const buildPayloadRef = useLatest(buildPayload);
   const [syncVersion, setSyncVersion] = useState(0);
   const syncVersionRef = useRef(0);
   const buildRequestVersionRef = useRef(0);
@@ -111,7 +116,7 @@ export function useStaticMapLayersWorker(
     const requestId = nextRequestId('mapsync');
     const currentSyncVersion = ++syncVersionRef.current;
 
-    callWorker({ id: requestId, action: 'sync_static_layers', payload: dataPayload })
+    callWorker({ id: requestId, action: 'sync_static_layers', payload: dataPayloadRef.current })
       .then(() => {
         if (!cancelled) {
           setSyncVersion(currentSyncVersion);
@@ -126,14 +131,14 @@ export function useStaticMapLayersWorker(
     return () => {
       cancelled = true;
     };
-  }, dataDeps);
+  }, [dataToken, dataPayloadRef]);
 
   useEffect(() => {
     let cancelled = false;
     const requestVersion = ++buildRequestVersionRef.current;
     const requestId = nextRequestId('mapbuild');
 
-    callWorker({ id: requestId, action: 'build_static_layers', payload: buildPayload })
+    callWorker({ id: requestId, action: 'build_static_layers', payload: buildPayloadRef.current })
       .then((next) => {
         if (
           !cancelled &&
@@ -152,7 +157,7 @@ export function useStaticMapLayersWorker(
     return () => {
       cancelled = true;
     };
-  }, [syncVersion, ...buildDeps]);
+  }, [syncVersion, buildToken, buildPayloadRef]);
 
   return result;
 }

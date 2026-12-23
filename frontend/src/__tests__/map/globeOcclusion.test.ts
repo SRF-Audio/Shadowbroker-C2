@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import { isBehindGlobe } from '@/components/map/globeOcclusion';
 
-/**
- * A stand-in map: project/unproject round-trip a location unless it is on the
- * far hemisphere from the camera's centre, where the screen point lands on the
- * front surface instead (what MapLibre's globe does).
- */
 function fakeMap(type: 'globe' | 'mercator', centerLng = 0): MaplibreMap {
   const front = (lng: number) => {
     let d = Math.abs(lng - centerLng) % 360;
@@ -28,7 +23,7 @@ describe('isBehindGlobe', () => {
 
   it('keeps locations on the near side of the globe', () => {
     expect(isBehindGlobe(fakeMap('globe'), 20, 45)).toBe(false);
-    expect(isBehindGlobe(fakeMap('globe', 175), -178, 0)).toBe(false); // across the antimeridian
+    expect(isBehindGlobe(fakeMap('globe', 175), -178, 0)).toBe(false);
   });
 
   it('flags locations on the far side', () => {

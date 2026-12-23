@@ -256,6 +256,7 @@ def fetch_aishub_vessels() -> int:
                     "cog": normalized["cog"],
                     "heading": normalized["heading"],
                     "_updated": now,
+                    "_stale_after_s": aishub_poll_interval_minutes() * 120,
                     "source": "aishub",
                 }
             )

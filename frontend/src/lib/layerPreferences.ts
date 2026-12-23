@@ -9,7 +9,6 @@ export const LAYER_PREFERENCES_CHANGED_EVENT = 'sb:layer-preferences-changed';
 export const MAP_STYLES = ['DEFAULT', 'SATELLITE', 'OSM'] as const;
 export type MapStyle = (typeof MAP_STYLES)[number];
 
-/** FLAT is the classic Web Mercator map; GLOBE wraps the same layers round a 3D Earth. */
 export const MAP_PROJECTIONS = ['FLAT', 'GLOBE'] as const;
 export type MapProjection = (typeof MAP_PROJECTIONS)[number];
 
@@ -34,6 +33,7 @@ type DashboardPrefsV1 = {
   mapStyle?: string;
   mapProjection?: string;
   filters?: Record<string, string[]>;
+  filterHighlight?: boolean | null;
   layerSectionsExpanded?: Record<string, boolean>;
 };
 
@@ -151,7 +151,9 @@ function readDashboardPrefs(): DashboardPrefsV1 {
 function writeDashboardPrefs(patch: Omit<DashboardPrefsV1, 'version'>): void {
   if (typeof window === 'undefined') return;
   try {
-    const { version: _version, ...current } = readDashboardPrefs();
+    const current = Object.fromEntries(
+      Object.entries(readDashboardPrefs()).filter(([key]) => key !== 'version'),
+    );
     localStorage.setItem(
       DASHBOARD_PREFS_STORAGE_KEY,
       JSON.stringify({
@@ -285,7 +287,9 @@ export function saveActiveLayers(layers: ActiveLayers): void {
 export function clearActiveLayersPreference(): void {
   if (typeof window === 'undefined') return;
   try {
-    const { version: _version, layers: _layers, ...rest } = readDashboardPrefs();
+    const rest = Object.fromEntries(
+      Object.entries(readDashboardPrefs()).filter(([key]) => key !== 'version' && key !== 'layers'),
+    );
     localStorage.setItem(
       DASHBOARD_PREFS_STORAGE_KEY,
       JSON.stringify({ version: DASHBOARD_PREFS_VERSION, ...rest }),
@@ -336,6 +340,15 @@ export function loadActiveFilters(): Record<string, string[]> {
 
 export function saveActiveFilters(filters: Record<string, string[]>): void {
   writeDashboardPrefs({ filters });
+}
+
+export function loadFilterHighlight(): boolean | null {
+  const saved = readDashboardPrefs().filterHighlight;
+  return typeof saved === 'boolean' ? saved : null;
+}
+
+export function saveFilterHighlight(enabled: boolean | null): void {
+  writeDashboardPrefs({ filterHighlight: enabled });
 }
 
 export function getDefaultLayerSectionExpanded(): Record<string, boolean> {

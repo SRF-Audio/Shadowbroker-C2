@@ -73,11 +73,9 @@ interface TrackedFlightLabelsProps {
   zoom: number;
   inView: (lat: number, lng: number) => boolean;
   interpFlight: (f: TrackedFlight) => [number, number];
-  /** Globe: where each 3D model is drawn. The names then follow the models, not the ground. */
   modelPoint?: ModelPoint | null;
 }
 
-/** A tracked aircraft's name and its colour at this zoom, or null when it gets none. */
 function trackedFlightLabel(f: TrackedFlight, zoom: number): { name: string; color: string } | null {
   const alertColor = f.alert_color || '#ff1493';
   if (alertColor === 'yellow' || alertColor === 'black') return null;
@@ -100,7 +98,6 @@ function trackedFlightLabel(f: TrackedFlight, zoom: number): { name: string; col
   return { name: String(name), color: grounded ? '#8ea3bf' : TRACKED_LABEL_COLOR_MAP[alertColor] || alertColor };
 }
 
-/** An aircraft's name plate, the same on the flat map and on the globe. */
 function AircraftNamePlate({ kind, name, color, zoom }: { kind: string; name: string; color: string; zoom: number }) {
   return (
     <div
@@ -148,7 +145,6 @@ export function TrackedFlightLabels({
   const placed: { x: number; y: number }[] = [];
   const collides = (lng: number, lat: number): boolean => {
     if (!map) return false;
-    // a label on the far side of the globe is hidden, so it must not claim screen room
     if (isBehindGlobe(map, lng, lat)) return true;
     const pt = map.project([lng, lat]);
     if (placed.some((q) => Math.abs(q.x - pt.x) < 96 && Math.abs(q.y - pt.y) < 18)) return true;
@@ -295,7 +291,6 @@ interface UavLabelsProps {
   uavs: UAV[];
   inView: (lat: number, lng: number) => boolean;
   zoom?: number;
-  /** Globe: where each 3D model is drawn (see TrackedFlightLabels). */
   modelPoint?: ModelPoint | null;
 }
 
@@ -311,7 +306,6 @@ export function UavLabels({ uavs, inView, zoom = 5, modelPoint }: UavLabelsProps
         pointOf={modelPoint}
         labels={uavs.map((uav, i) => ({
           key: `uav-label-${i}`,
-          // A drone that is also in an aircraft feed is drawn from there, under its ICAO id.
           ids: [String(uav.id || uav.icao24 || `uav-${i}`), String(uav.icao24 || '')],
           node: <AircraftNamePlate kind="uav" zoom={zoom} {...uavLabel(uav)} />,
         }))}
@@ -396,10 +390,6 @@ interface ThreatMarkerProps {
   selectedEntity: SelectedEntity | null;
   onEntityClick?: (entity: SelectedEntity | null) => void;
   onDismiss?: (alertKey: string) => void;
-  /**
-   * Globe view: stories are drawn as markers on the ground, so only the selected story's
-   * callout shows, sitting just above its point (never spread off into space).
-   */
   groundMode?: boolean;
 }
 
@@ -451,7 +441,6 @@ export function ThreatMarkers({
         const score = n.risk_score || 0;
         const riskColor = getRiskColor(score);
         const alertKey = n.alertKey || `${n.title}|${n.coords?.[0]},${n.coords?.[1]}`;
-        // Globe: only the selected story gets a callout; the rest are ground markers.
         if (groundMode && !(selectedEntity?.type === 'news' && selectedEntity.id === alertKey)) return null;
 
         // Color-blind accessible border pattern based on severity

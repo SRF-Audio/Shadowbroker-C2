@@ -8,7 +8,6 @@ import {
   buildPetitionSignPayload,
   buildPetitionVotePayload,
   fetchPetitions,
-  freshLocalId,
   previewPetitionPayload,
   signAndAppend,
   type PetitionPayload,

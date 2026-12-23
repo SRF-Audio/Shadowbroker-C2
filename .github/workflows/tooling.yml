@@ -1,0 +1,152 @@
+name: Tooling
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+      docs: ${{ steps.paths.outputs.docs }}
+      helm: ${{ steps.paths.outputs.helm }}
+      toolchain: ${{ steps.paths.outputs.toolchain }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install the pinned YAML reader
+        run: python3 -m pip install --require-hashes --no-deps -r tooling/ci/requirements.txt
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}" --before "$BEFORE"
+
+  no-comments:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install the pinned YAML reader
+        run: python3 -m pip install --require-hashes --no-deps -r tooling/ci/requirements.txt
+      - name: Hook tests
+        run: python3 -I -m unittest discover -s tooling/hooks
+      - name: Fork changes tests
+        run: python3 -I -m unittest discover -s tooling/fork-changes
+      - name: Upstream flow tests
+        run: python3 -I -m unittest discover -s tooling/upstream
+      - name: Status gate tests
+        run: python3 -I -m unittest discover -s tooling/status
+      - name: Path-aware CI tests
+        run: python3 -I -m unittest discover -s tooling/ci
+      - name: Whole-file check on fork-owned paths
+        run: python3 -I tooling/hooks/no_added_comments.py --whole tooling renovate.json .github/workflows/tooling.yml .github/workflows/upstream-pr.yml .github/ISSUE_TEMPLATE
+      - name: Added lines in this change
+        if: github.event_name == 'pull_request'
+        run: python3 -I tooling/hooks/no_added_comments.py --base "origin/${{ github.base_ref }}"
+
+  upstream-clean:
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Upstream-bound branches carry no fork-only code
+        env:
+          BRANCH: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -I tooling/upstream/clean_check.py --branch "$BRANCH" --head "$HEAD_SHA"
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install pinned toolchain
+        run: bash tooling/bin/setup --all
+      - name: Helm lint, template and kubeconform
+        run: bash tooling/lint/helm-lint
+      - name: Helm secret reference rendering
+        run: bash tooling/lint/helm-secret-refs-test
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Spelling and formatting of changed Markdown
+        run: bash tooling/ci/docs-check
+
+  status-image-smoke:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the status image, start it and answer /healthz
+        run: bash tooling/ci/status-image-smoke
+
+  toolchain-image:
+    needs: changes
+    if: needs.changes.outputs.toolchain == 'true'
+    runs-on: ${{ github.event_name == 'push' && 'rainsong-shadowbroker-build' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/srf-audio/shadowbroker-toolchain
+      TOOLCHAIN_ENGINE: ${{ github.event_name == 'push' && 'buildah' || 'docker' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build
+        run: bash tooling/bin/build-toolchain "${IMAGE}:${{ github.sha }}"
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/auth.json
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | buildah login -u "$REGISTRY_USER" --password-stdin ghcr.io
+          buildah push "${IMAGE}:${{ github.sha }}" "docker://${IMAGE}:${{ github.sha }}"
+          buildah push "${IMAGE}:${{ github.sha }}" "docker://${IMAGE}:latest"

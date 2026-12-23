@@ -28,14 +28,14 @@ from sgp4.api import Satrec, jday
 logger = logging.getLogger(__name__)
 
 ORBITS_URL_DEFAULT = "https://bigbodycobain.github.io/shadowbroker-live-data/orbits/amateur.json"
-_FETCH_INTERVAL_S = 12 * 3600  # the collector refreshes the file every few hours
+_FETCH_INTERVAL_S = 12 * 3600
 _RETRY_AFTER_FAIL_S = 3600
-_MAX_ORBIT_AGE_S = 14 * 86400  # older orbits drift too far to be worth drawing
+_MAX_ORBIT_AGE_S = 14 * 86400
 _CACHE_PATH = Path(__file__).parent.parent / "data" / "amateur_orbits.json"
 _MAX_BYTES = 5 * 1024 * 1024
 
 _orbits: dict = {"sats": None, "generated_at": "", "next_fetch": 0.0}
-_satrecs: dict[str, Satrec] = {}  # tle1 -> parsed orbit
+_satrecs: dict[str, Satrec] = {}
 _last_result: list[dict] = []
 
 

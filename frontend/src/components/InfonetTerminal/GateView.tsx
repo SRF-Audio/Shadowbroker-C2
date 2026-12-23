@@ -506,6 +506,8 @@ export default function GateView({
     [hydrateMessages],
   );
 
+  const hasLocalAccess = Boolean(status?.has_local_access);
+
   const refreshGate = useCallback(async (options: { force?: boolean } = {}): Promise<boolean> => {
     if (!gateId) return false;
     setLoading(true);
@@ -522,7 +524,7 @@ export default function GateView({
         setRoomError(String(nextStatus?.detail || 'Gate access still syncing'));
         return false;
       }
-      if (options.force || !streamOwned || !status?.has_local_access) {
+      if (options.force || !streamOwned || !hasLocalAccess) {
         await syncBrowserWormholeGateState(gateId).catch(() => false);
       }
       const snapshot = await fetchGateMessageSnapshotState(gateId, ACTIVE_GATE_ROOM_MESSAGE_LIMIT, {
@@ -538,7 +540,7 @@ export default function GateView({
     } finally {
       setLoading(false);
     }
-  }, [applyGateMessages, gateId, status?.has_local_access]);
+  }, [applyGateMessages, gateId, hasLocalAccess]);
 
   useEffect(() => {
     if (!gateId || !status?.has_local_access || !streamEnabledForGate) {

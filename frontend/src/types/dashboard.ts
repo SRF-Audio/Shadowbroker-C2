@@ -16,14 +16,16 @@ export interface FlightBase {
   speed_knots: number | null;
   registration: string;
   model: string;
+  type_code?: string;
+  type_name?: string;
+  is_military?: boolean;
+  photo_key?: string;
   icao24: string;
   squawk?: string;
   aircraft_category?: string;
   nac_p?: number;
   _seen_at?: number;
-  /** When the position was taken, epoch seconds (OpenSky time_position). */
   pos_ts?: number | null;
-  /** Ground elevation (m) under a low aircraft near a high airport; heights are above sea level. */
   gnd?: number;
   origin_loc?: [number, number] | null;
   dest_loc?: [number, number] | null;
@@ -31,12 +33,19 @@ export interface FlightBase {
   dest_name?: string;
   trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
   holding?: boolean;
-  emissions?: { fuel_gph: number; co2_kg_per_hour: number };
+  emissions?: {
+    fuel_gph: number;
+    co2_kg_per_hour: number;
+    observed_seconds?: number;
+    fuel_gallons_burned?: number;
+    co2_kg_emitted?: number;
+  };
 }
 
 export interface CommercialFlight extends FlightBase {
   type: 'commercial_flight';
   airline_code?: string;
+  airline_name?: string;
   supplemental_source?: string;
 }
 
@@ -59,12 +68,14 @@ export interface TrackedFlight extends FlightBase {
   type: 'tracked_flight';
   alert_category?: string;
   alert_operator?: string;
+  potus_fleet?: string;
   alert_special?: string;
   alert_flag?: string;
   alert_color?: string;
   alert_wiki?: string;
   alert_type?: string;
   alert_tags?: string[];
+  alert_military?: boolean;
   alert_link?: string;
   alert_socials?: { twitter?: string; instagram?: string };
   tracked_name?: string;
@@ -170,6 +181,8 @@ export interface Satellite {
   id: number;
   name: string;
   mission: SatelliteMission;
+  mission_label: string;
+  color: string;
   sat_type: string;
   country: string;
   wiki?: string;
@@ -178,7 +191,6 @@ export interface Satellite {
   alt_km: number;
   speed_knots: number;
   heading: number;
-  /** When the position was computed, epoch seconds. */
   pos_ts?: number;
 }
 
@@ -245,6 +257,7 @@ export interface FireHotspot {
   lat: number;
   lng: number;
   frp: number;
+  intensity: string;
   brightness: number;
   confidence: string;
   daynight: string;
@@ -354,12 +367,9 @@ export interface TinyGSSatellite {
   frequency?: string;
   sgp4_propagated?: boolean;
   tinygs_confirmed?: boolean;
-  /** NORAD catalogue number. */
   norad_id?: string;
-  /** Two-line orbit; when present the map computes the position itself. */
   tle1?: string;
   tle2?: string;
-  /** When lat/lng were computed (epoch seconds). */
   pos_ts?: number;
 }
 
@@ -376,7 +386,6 @@ export interface Scanner {
   description: string;
 }
 
-// ─── Live TV (iptv-org news channels) and broadcast radio (Radio Browser) ───
 
 export interface LiveTvStream {
   url: string;
@@ -390,7 +399,6 @@ export interface LiveTvChannel {
   name: string;
   network?: string | null;
   website?: string | null;
-  /** false: it did not answer when the list was made (off air, or limited to its country). */
   works?: boolean;
   streams: LiveTvStream[];
 }
@@ -409,7 +417,6 @@ export interface RadioStation {
   id: string;
   name: string;
   url: string;
-  /** null for stations listed in the picker without coordinates */
   lat: number | null;
   lng: number | null;
   country?: string;
@@ -474,6 +481,11 @@ export interface InternetOutage {
   severity: number;
   lat: number;
   lng: number;
+  probe_count?: number;
+  source_label: string;
+  measure_label: string;
+  measure_value: string;
+  severity_note: string;
 }
 
 // ─── DATA CENTERS ───────────────────────────────────────────────────────────
@@ -512,6 +524,8 @@ export interface MilitaryBase {
   country: string;
   operator: string;
   branch: string;
+  branch_label: string;
+  color: string;
   lat: number;
   lng: number;
 }
@@ -696,6 +710,7 @@ export interface NewsArticle {
   alertKey?: string;
   published?: string;
   articles?: NewsArticle[];
+  cluster_count?: number;
   prediction_odds?: {
     title: string;
     polymarket_pct: number | null;
@@ -1404,13 +1419,20 @@ export interface MaplibreViewerProps {
   data: DashboardData;
   activeLayers: ActiveLayers;
   activeStyle?: string;
-  /** FLAT (Web Mercator, the default) or GLOBE (3D Earth). */
   projection?: 'FLAT' | 'GLOBE';
   activeFilters?: Record<string, string[]>;
+  filterFitRevision?: number;
+  filterHighlightEnabled?: boolean | null;
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;
   selectedEntity: SelectedEntity | null;
+  secondaryEntity?: SelectedEntity | null;
+  onSecondaryEntityClick?: (entity: SelectedEntity) => void;
+  onSecondaryClear?: () => void;
+  onSwapSelection?: () => void;
+  pinSelectRequest?: { id: string; ts: number } | null;
+  pinsVersion?: number;
   onMouseCoords: (coords: { lat: number; lng: number }) => void;
   onRightClick: (coords: { lat: number; lng: number }) => void;
   regionDossier: RegionDossier | null;

@@ -1,29 +1,15 @@
-/**
- * Small building blocks for the globe's 3D models (altitudeObjectsLayer, satelliteMeshes).
- *
- * Local frame: x = right, y = forward (nose / heading), z = up (away from Earth).
- * Each vertex: position (3), normal (3), tint (1). Tints: see TINT.
- */
 export type Vec3 = [number, number, number];
 
-/** What a vertex is made of; the model shader picks its colour from this. */
 export const TINT = {
-  /** The object's own colour. */
   body: 0,
-  /** Solar cells on a wing along x: the shader turns them about x towards the camera. */
   wing: 1,
-  /** The `glow` colour on a wing: turns with its cells. */
   wingRim: 0.4,
-  /** Solar cells fixed to the body. */
   cells: 1.3,
-  /** Rotor blades (aircraft only). */
   rotor: 2,
   silver: 3,
   gold: 4,
   dark: 5,
-  /** The object's own colour, bright even in Earth's shadow. */
   glow: 6,
-  /** A lighter shade of `glow`. */
   glowLight: 7,
 } as const;
 
@@ -37,9 +23,7 @@ export function tri(out: MeshBuilder, a: Vec3, b: Vec3, c: Vec3, tint: number) {
   for (const p of [a, b, c]) out.push(p[0], p[1], p[2], n[0] / len, n[1] / len, n[2] / len, tint);
 }
 
-/** Convex polygon (counter-clockwise seen from +z) extruded between z0 and z1. */
 export function slab(out: MeshBuilder, polyIn: [number, number][], z0: number, z1: number, tint: number) {
-  // Accept either winding: make it counter-clockwise so every face points outwards.
   let area = 0;
   for (let i = 0; i < polyIn.length; i++) {
     const [x0, y0] = polyIn[i];
@@ -60,10 +44,8 @@ export function slab(out: MeshBuilder, polyIn: [number, number][], z0: number, z
   }
 }
 
-/** Polygon in the y/z plane (counter-clockwise seen from +x) extruded between x0 and x1. */
 export function fin(out: MeshBuilder, poly: [number, number][], x0: number, x1: number, tint: number) {
   const tmp: MeshBuilder = [];
-  // Build in a swapped frame (y→x, z→y, x→z), then rotate back: keeps one extrusion routine.
   slab(tmp, poly, x0, x1, tint);
   for (let i = 0; i < tmp.length; i += 7) {
     const [px, py, pz, nx, ny, nz, t] = tmp.slice(i, i + 7);
@@ -75,10 +57,6 @@ export function box(out: MeshBuilder, x0: number, x1: number, y0: number, y1: nu
   slab(out, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1, tint);
 }
 
-/**
- * A rounded body along the y axis: elliptical cross-sections [y, half width, bottom z, top z]
- * from nose to tail, joined into a closed shell (ends capped).
- */
 export function loft(out: MeshBuilder, stations: [number, number, number, number][], tint: number, segs = 10) {
   const rings = stations.map(([y, hw, zb, zt]) => {
     const zc = (zb + zt) / 2;
@@ -93,7 +71,6 @@ export function loft(out: MeshBuilder, stations: [number, number, number, number
     const b = rings[r + 1];
     for (let i = 0; i < segs; i++) {
       const j = (i + 1) % segs;
-      // Outward winding with y decreasing from ring r to r + 1 (nose to tail).
       tri(out, a[i], b[j], b[i], tint);
       tri(out, a[i], a[j], b[j], tint);
     }
@@ -110,7 +87,6 @@ export function loft(out: MeshBuilder, stations: [number, number, number, number
   capAt(rings[rings.length - 1], false);
 }
 
-/** A thin blade in the x/y plane, centred on (cx, cy), at angle a, from -L to +L. */
 export function bladeXY(cx: number, cy: number, a: number, L: number, w: number): [number, number][] {
   const c = Math.cos(a);
   const s = Math.sin(a);
@@ -122,10 +98,6 @@ export function bladeXY(cx: number, cy: number, a: number, L: number, w: number)
   ];
 }
 
-/**
- * A surface of revolution: `profile` is [radius, height] from bottom to top, turned about
- * `axis` through `origin`. Round (smooth) around the axis.
- */
 export function revolve(
   out: MeshBuilder,
   profile: [number, number][],
@@ -175,12 +147,10 @@ export function revolve(
   }
 }
 
-/** A closed cylinder (or cone) from h0 to h1 along `axis`. */
 export function tube(out: MeshBuilder, origin: Vec3, axis: Vec3, h0: number, h1: number, r0: number, r1: number, tint: number, segs = 16) {
   revolve(out, [[0, h0], [r0, h0], [r1, h1], [0, h1]], origin, axis, tint, segs);
 }
 
-/** A sphere. */
 export function ball(out: MeshBuilder, c: Vec3, r: number, tint: number, segs = 20) {
   const rows = Math.round(segs / 2);
   const profile = Array.from({ length: rows + 1 }, (_, i) => {
@@ -190,14 +160,11 @@ export function ball(out: MeshBuilder, c: Vec3, r: number, tint: number, segs = 
   const at = out.length;
   revolve(out, profile, c, [0, 0, 1], tint, segs);
   for (let i = at; i < out.length; i += 7) {
-    // Smooth all over: the normal of a sphere is its radius.
     for (let k = 0; k < 3; k++) out[i + 3 + k] = (out[i + k] - c[k]) / r;
   }
 }
 
-/** A ball covered in square solar cells, like Telstar: rows of tiles just above a ball of the frame's tint. */
 export function tiledBall(out: MeshBuilder, r: number, frame: number, tile: (row: number, i: number) => number, around = 10) {
-  // The frame sits low enough that a flat tile's middle never sinks into it.
   ball(out, [0, 0, 0], r * 0.925, frame, 22);
   const R = r;
   const rad = Math.PI / 180;
@@ -209,25 +176,21 @@ export function tiledBall(out: MeshBuilder, r: number, frame: number, tile: (row
     for (let i = 0; i < n; i++) {
       const l0 = (i + 0.04) * w;
       const l1 = (i + 0.96) * w;
-      // Each corner keeps the sphere's own normal, so the ball shades round.
       const c: [number, number][] = [[a * rad, l0], [a * rad, l1], [b * rad, l1], [b * rad, l0]];
       for (const j of [0, 1, 2, 0, 2, 3]) out.push(...on(c[j][0], c[j][1], R), ...on(c[j][0], c[j][1], 1), tile(row, i));
     }
   });
 }
 
-/** A bowl antenna opening along `axis`, its back at `origin`, with a feed on a mast. */
 export function dish(out: MeshBuilder, origin: Vec3, axis: Vec3, R: number, depth: number, front: number, back: number) {
   const steps = 4;
   const bowl = Array.from({ length: steps + 1 }, (_, i) => [(i / steps) * R, (i / steps) ** 2 * depth] as [number, number]);
-  // Outside, then the inside a hair above it (each lit from its own side).
   revolve(out, bowl, origin, axis, back, 20);
   revolve(out, [...bowl].reverse().map(([r, h]) => [r * 0.985, h + 0.02] as [number, number]), origin, axis, front, 20);
   tube(out, origin, axis, 0.02, depth + R * 0.45, 0.018, 0.018, TINT.silver, 5);
   tube(out, origin, axis, depth + R * 0.4, depth + R * 0.55, 0.05, 0.03, TINT.gold, 8);
 }
 
-/** A straight rod between two points. */
 export function rod(out: MeshBuilder, a: Vec3, b: Vec3, r: number, tint: number) {
   const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   tube(out, a, d, 0, Math.hypot(...d), r, r, tint, 6);

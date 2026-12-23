@@ -70,7 +70,7 @@ class MeshMessageLog(deque):
                     self._lines += 1
                 self._write_failed = False
             except (OSError, TypeError, ValueError) as exc:
-                if not self._write_failed:  # once per outage, not once per message
+                if not self._write_failed:
                     logger.warning("mesh message history not saved: %s", exc)
                 self._write_failed = True
 
@@ -97,7 +97,7 @@ class MeshMessageLog(deque):
             try:
                 message = json.loads(line)
             except ValueError:
-                continue  # for example a line cut short by a power loss
+                continue
             if isinstance(message, dict) and message.get("text") and not self._expired(message):
                 super().appendleft(message)
         try:

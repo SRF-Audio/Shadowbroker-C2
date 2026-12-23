@@ -1,13 +1,13 @@
 """Ship and geopolitics fetchers — AIS vessels, carriers, frontlines, GDELT, LiveUAmap, fishing."""
 
-import csv
 import concurrent.futures
-import io
 import math
 import os
 import logging
 import time
 from urllib.parse import urlencode
+from services import static_datasets
+from services.fetchers.ground_elevation import load_airport_elevations
 from services.network_utils import fetch_with_curl
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.retry import with_retry
@@ -76,9 +76,6 @@ def fetch_ships():
     _mark_fresh("ships")
 
 
-# ---------------------------------------------------------------------------
-# Airports (ourairports.com)
-# ---------------------------------------------------------------------------
 cached_airports = []
 
 
@@ -120,38 +117,16 @@ def find_nearest_airport(lat, lng, max_distance_nm=200):
 
 
 def fetch_airports():
-    global cached_airports
     if not cached_airports:
-        logger.info("Downloading global airports database from ourairports.com...")
         try:
-            url = "https://ourairports.com/data/airports.csv"
-            response = fetch_with_curl(url, timeout=15)
-            if response.status_code == 200:
-                f = io.StringIO(response.text)
-                reader = csv.DictReader(f)
-                elevations = []
-                for row in reader:
-                    if row.get("type") in ("large_airport", "medium_airport") and row.get("elevation_ft"):
-                        elevations.append(
-                            (row.get("latitude_deg"), row.get("longitude_deg"), row.get("elevation_ft"))
-                        )
-                    if row["type"] == "large_airport" and row["iata_code"]:
-                        cached_airports.append(
-                            {
-                                "id": row["ident"],
-                                "name": row["name"],
-                                "iata": row["iata_code"],
-                                "lat": float(row["latitude_deg"]),
-                                "lng": float(row["longitude_deg"]),
-                                "type": "airport",
-                            }
-                        )
-                logger.info(f"Loaded {len(cached_airports)} large airports into cache.")
-                from services.fetchers.ground_elevation import load_airport_elevations
+            cached_airports.extend(static_datasets.load("airports"))
+            elevations = static_datasets.load("airport_elevations")
+        except static_datasets.DatasetError as e:
+            logger.error(f"Error loading airports dataset: {e}")
+        else:
+            logger.info(f"Loaded {len(cached_airports)} large airports from the pinned dataset.")
 
-                logger.info(f"Indexed {load_airport_elevations(elevations)} airports' elevations.")
-        except (ConnectionError, TimeoutError, OSError, ValueError, KeyError, TypeError) as e:
-            logger.error(f"Error fetching airports: {e}")
+            logger.info(f"Indexed {load_airport_elevations(elevations)} airports' elevations.")
 
     with _data_lock:
         latest_data["airports"] = cached_airports

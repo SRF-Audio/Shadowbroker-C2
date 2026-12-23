@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+component="${1:?component}"
+repo="${GITHUB_REPOSITORY,,}"
+
+python3 -I "$root/tooling/ci/registry.py" label "ghcr.io/${repo}-${component}:latest" org.opencontainers.image.revision 2>/dev/null || true

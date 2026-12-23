@@ -1,22 +1,13 @@
-/**
- * The amateur (TinyGS) satellites' names on the globe, beside their 3D models.
- *
- * A map label can only sit on the ground, so these are written on a canvas over the map, at
- * the screen position the 3D layer gives each satellite (its orbit height, its motion,
- * hidden behind the planet). Same text as on the flat map.
- */
 import type { Map as MaplibreMap } from 'maplibre-gl';
 import type { AltitudeObjectsLayer } from '@/components/map/altitudeObjectsLayer';
 
 const TYPE = 'tinygs_satellite';
 const FONT = '10px "Noto Sans", system-ui, sans-serif';
-/** Name below the model: its radius plus this (px). */
 const LABEL_GAP = 9;
 const LABEL_H = 12;
 
 export type LabelBox = { x: number; y: number; w: number };
 
-/** Which names to write so that none overlap: first come, first served (a fixed order). */
 export function labelsThatFit(boxes: LabelBox[], height = LABEL_H, gap = 4): boolean[] {
   const kept: LabelBox[] = [];
   return boxes.map((b) => {
@@ -28,7 +19,6 @@ export function labelsThatFit(boxes: LabelBox[], height = LABEL_H, gap = 4): boo
   });
 }
 
-/** Starts drawing; returns the function that stops it and removes the canvas. */
 export function attachTinygsGlobeNames(
   map: MaplibreMap,
   layer: () => AltitudeObjectsLayer | null,
@@ -57,7 +47,6 @@ export function attachTinygsGlobeNames(
     ctx.clearRect(0, 0, W, H);
     const view = layer()?.screenPointsOf(TYPE);
     if (!view) return;
-    // With one object selected the 3D layer shows only that one; these step back, not away.
     ctx.globalAlpha = view.othersHidden ? 0.35 : 1;
     ctx.font = FONT;
     ctx.textAlign = 'center';
@@ -74,7 +63,6 @@ export function attachTinygsGlobeNames(
         if (w === undefined) widths.set(names[i], (w = ctx.measureText(names[i]).width));
         return { x: p.x, y: p.y + p.r, w };
       }),
-      // The whole globe in view: fewer names, well apart; every one that fits from zoom 4.
       LABEL_H + 44 * far,
       4 + 40 * far,
     );

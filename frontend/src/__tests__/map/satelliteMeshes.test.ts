@@ -6,7 +6,7 @@ describe('satellite models', () => {
   it.each(SATELLITE_MESHES.map((k) => [k]))('%s is a sound, light mesh', (kind) => {
     const m = buildSatelliteMesh(kind);
     expect(m.length).toBeGreaterThan(0);
-    expect(m.length % 21).toBe(0); // whole triangles of 7-number vertices
+    expect(m.length % 21).toBe(0);
     expect(m.length / 21).toBeLessThan(2000);
     for (let i = 0; i < m.length; i += 7) {
       expect(Number.isFinite(m[i] + m[i + 1] + m[i + 2] + m[i + 6])).toBe(true);

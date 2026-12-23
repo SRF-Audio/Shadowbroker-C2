@@ -25,7 +25,7 @@ def test_live_tv_keeps_only_safe_news_streams_grouped_by_country():
     ]
     countries = {c["country"]: c for c in broadcast.build_live_tv_countries(channels, streams)}
 
-    assert set(countries) == {"FR", "GB"}  # iptv-org "UK" is mapped to ISO "GB"
+    assert set(countries) == {"FR", "GB"}
     fr = countries["FR"]
     assert fr["channel_count"] == 1
     urls = [s["url"] for s in fr["channels"][0]["streams"]]
@@ -119,11 +119,11 @@ def fresh(monkeypatch):
 
 def test_an_outage_upstream_is_not_hammered(fresh):
     clock, asked = fresh
-    for _ in range(12):  # an hour of five-minute refresh cycles
+    for _ in range(12):
         broadcast.fetch_live_tv()
         broadcast.fetch_radio_stations()
         clock["t"] += 299
-    assert len(asked) == 2  # one attempt each
+    assert len(asked) == 2
     clock["t"] += 60
     broadcast.fetch_live_tv()
     assert len(asked) == 3
@@ -134,7 +134,7 @@ def test_the_player_says_so_when_there_is_no_channel_list(fresh):
     for _ in range(3):
         with pytest.raises(ConnectionError):
             broadcast.get_tv_guide()
-    assert len(asked) == 1  # pressing retry at once does not ask again
+    assert len(asked) == 1
     clock["t"] += 61
     with pytest.raises(ConnectionError):
         broadcast.get_tv_guide()

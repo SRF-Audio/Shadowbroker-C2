@@ -38,6 +38,45 @@ def _gmst(jd_ut1):
     return gmst_rad
 
 
+_MISSION_LABELS = {
+    "military_recon": "🔴 MILITARY RECON",
+    "military_sar": "🔴 MILITARY SAR",
+    "military_comms": "🔴 MILITARY COMMS",
+    "sar": "🔷 SAR IMAGING",
+    "sigint": "🟠 SIGINT / ELINT",
+    "navigation": "🔵 NAVIGATION",
+    "early_warning": "🟣 EARLY WARNING",
+    "commercial_imaging": "🟢 COMMERCIAL IMAGING",
+    "space_station": "🏠 SPACE STATION",
+    "starlink": "🌐 STARLINK",
+    "constellation": "🌐 CONSTELLATION",
+    "communication": "📡 COMMUNICATION",
+}
+
+_MISSION_COLORS = {
+    "military_recon": "#ff3333",
+    "military_sar": "#ff3333",
+    "military_comms": "#ff6644",
+    "sar": "#00e5ff",
+    "sigint": "#ffffff",
+    "navigation": "#4488ff",
+    "early_warning": "#ff00ff",
+    "commercial_imaging": "#44ff44",
+    "space_station": "#ffdd00",
+    "starlink": "#8899bb",
+    "constellation": "#7799cc",
+}
+_MISSION_DEFAULT_COLOR = "#aaaaaa"
+
+
+def _apply_mission_display(sats: list[dict]) -> list[dict]:
+    for sat in sats:
+        mission = sat.get("mission") or "general"
+        sat["mission_label"] = _MISSION_LABELS.get(mission, f"⚪ {mission.upper()}")
+        sat["color"] = _MISSION_COLORS.get(mission, _MISSION_DEFAULT_COLOR)
+    return sats
+
+
 # Satellite GP data cache
 # CelesTrak fair use: fetch at most once per 24 hours (86400s).
 # SGP4 propagation runs every 60s using cached TLEs — positions stay live.
@@ -838,7 +877,7 @@ def fetch_satellites():
         if not data:
             logger.warning("No satellite GP data available from any source")
             with _data_lock:
-                latest_data["satellites"] = sats
+                latest_data["satellites"] = _apply_mission_display(sats)
             return
 
         if (
@@ -926,9 +965,6 @@ def fetch_satellites():
             logger.error(f"Satellites: Decay detection error: {e}")
 
         now = datetime.utcnow()
-        # When these positions are for (epoch s): the map moves each satellite on from it.
-        # The source's freshness time is set later, after the loop (and a page falls back
-        # to when it received the data), so it is not when the positions were computed.
         pos_ts = round((now - datetime(1970, 1, 1)).total_seconds(), 2)
         jd, fr = jday(
             now.year, now.month, now.day, now.hour, now.minute, now.second + now.microsecond / 1e6
@@ -1045,7 +1081,7 @@ def fetch_satellites():
         logger.error(f"Error fetching satellites: {e}")
     if sats:
         with _data_lock:
-            latest_data["satellites"] = sats
+            latest_data["satellites"] = _apply_mission_display(sats)
             latest_data["satellite_source"] = _sat_gp_cache.get("source", "none")
             latest_data["satellite_analysis"] = {
                 "maneuvers": maneuver_alerts,

@@ -3,31 +3,20 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { Ruler, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { useDistanceUnit } from '@/lib/distanceUnit';
+import { distanceM } from '@/lib/trackKinematics';
+import { formatRange, rangeUnit, useUnitSystem, type UnitSystem } from '@/lib/unitSystem';
+import { useVectorMinutes } from '@/lib/vectorTime';
 
-/**
- * Dynamic Scale Bar with:
- *   1. Auto-scaling distance display based on zoom level
- *   2. Draggable right edge to manually resize the ruler
- *   3. Measurement mode toggle — lets the user place up to 3 waypoints on the map
- */
 
-const MILES_PER_METER = 0.000621371;
-const KM_PER_METER = 0.001;
-
-/** Metres per pixel at a given zoom & latitude (Web Mercator). */
 function metersPerPixel(zoom: number, latitude: number) {
   return (156543.03392 * Math.cos((latitude * Math.PI) / 180)) / Math.pow(2, zoom);
 }
 
-/** Format a metric distance nicely. */
-function fmtMetric(km: number) {
-  return km >= 1 ? `${km.toFixed(km < 10 ? 1 : 0)} km` : `${Math.round(km * 1000)} m`;
-}
-/** Format an imperial distance nicely. */
-function fmtImperial(mi: number) {
-  return mi >= 1 ? `${mi.toFixed(mi < 10 ? 1 : 0)} mi` : `${Math.round(mi * 5280)} ft`;
-}
+const UNIT_LABELS: Record<UnitSystem, string> = {
+  nautical: 'Nautical (nm, kt)',
+  metric: 'Metric (km, km/h)',
+  imperial: 'Imperial (mi, mph)',
+};
 
 interface MeasurePoint {
   lat: number;
@@ -52,8 +41,9 @@ function ScaleBar({
   onClearMeasure,
 }: ScaleBarProps) {
   const { t } = useTranslation();
-  const [unit, toggleUnit] = useDistanceUnit();
-  const [barWidth, setBarWidth] = useState(120); // current bar width in px
+  const [unit, cycleUnit] = useUnitSystem();
+  const [vectorMinutes, cycleVectorMinutes] = useVectorMinutes();
+  const [barWidth, setBarWidth] = useState(120);
   const dragging = useRef(false);
   const startX = useRef(0);
   const startW = useRef(0);
@@ -61,7 +51,6 @@ function ScaleBar({
   const MIN_BAR = 60;
   const MAX_BAR = 280;
 
-  // ── Draggable right edge ──
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault();
@@ -84,38 +73,32 @@ function ScaleBar({
     dragging.current = false;
   }, []);
 
-  // ── Distance label for the current bar width ──
   const scaleLabel = useMemo(() => {
     const mpp = metersPerPixel(zoom, latitude);
     const totalMeters = mpp * barWidth;
-    if (unit === 'km') {
-      return fmtMetric(totalMeters * KM_PER_METER);
-    } else {
-      return fmtImperial(totalMeters * MILES_PER_METER);
-    }
+    return formatRange(totalMeters, unit);
   }, [zoom, latitude, barWidth, unit]);
 
-  // ── Measurement distances ──
   const segmentDistances = useMemo(() => {
     if (!measurePoints || measurePoints.length < 2) return [];
     const dists: string[] = [];
     let total = 0;
     for (let i = 1; i < measurePoints.length; i++) {
-      const d = haversine(measurePoints[i - 1], measurePoints[i]);
+      const d = distanceM(
+        { lat: measurePoints[i - 1].lat, lon: measurePoints[i - 1].lng },
+        { lat: measurePoints[i].lat, lon: measurePoints[i].lng },
+      );
       total += d;
-      if (unit === 'km') dists.push(fmtMetric(d / 1000));
-      else dists.push(fmtImperial(d * MILES_PER_METER));
+      dists.push(formatRange(d, unit));
     }
     if (measurePoints.length > 2) {
-      if (unit === 'km') dists.push(`Σ ${fmtMetric(total / 1000)}`);
-      else dists.push(`Σ ${fmtImperial(total * MILES_PER_METER)}`);
+      dists.push(`Σ ${formatRange(total, unit)}`);
     }
     return dists;
   }, [measurePoints, unit]);
 
   return (
     <div className="flex items-end gap-3 select-none">
-      {/* Scale ruler */}
       <div className="flex flex-col items-start">
         <div
           className="flex items-end relative"
@@ -123,19 +106,15 @@ function ScaleBar({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
         >
-          {/* Left tick */}
           <div className="w-px h-2.5 bg-cyan-400 flex-shrink-0" />
-          {/* Bar */}
           <div
             className="flex-1 h-px bg-cyan-400 relative"
             style={{ boxShadow: '0 0 6px rgba(0,255,255,0.3)' }}
           >
-            {/* Graduation marks */}
             <div className="absolute left-1/4 top-0 w-px h-1.5 bg-cyan-400/50" />
             <div className="absolute left-1/2 top-0 w-px h-2 bg-cyan-400/70" />
             <div className="absolute left-3/4 top-0 w-px h-1.5 bg-cyan-400/50" />
           </div>
-          {/* Draggable right tick */}
           <div
             className="relative w-px h-2.5 bg-cyan-400 cursor-ew-resize flex-shrink-0 hover:bg-cyan-200 transition-colors after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-['']"
             onPointerDown={onPointerDown}
@@ -148,16 +127,23 @@ function ScaleBar({
         </span>
       </div>
 
-      {/* Unit toggle */}
       <button
-        onClick={toggleUnit}
+        onClick={cycleUnit}
         className="text-[11px] font-mono tracking-widest px-1.5 py-0.5 rounded border border-[var(--border-primary)] hover:border-cyan-500/50 text-[var(--text-muted)] hover:text-cyan-400 transition-all hover:bg-cyan-950/20 uppercase"
-        title={`Switch to ${unit === 'mi' ? 'Metric (km)' : 'Imperial (mi)'}`}
+        title={`Units: ${UNIT_LABELS[unit]}. Click to change.`}
       >
-        {unit === 'mi' ? 'MI' : 'KM'}
+        {rangeUnit(unit)}
       </button>
 
-      {/* Measure mode toggle */}
+      <button
+        onClick={cycleVectorMinutes}
+        className="text-[11px] font-mono tracking-widest px-1.5 py-0.5 rounded border border-[var(--border-primary)] hover:border-cyan-500/50 text-[var(--text-muted)] hover:text-cyan-400 transition-all hover:bg-cyan-950/20 uppercase"
+        title={`Velocity vector: ${vectorMinutes} min ahead. Click to change.`}
+        aria-label={`Vector ${vectorMinutes} min`}
+      >
+        {`VEC ${vectorMinutes}m`}
+      </button>
+
       <button
         onClick={onToggleMeasure}
         className={`flex items-center gap-1 text-[11px] font-mono tracking-widest uppercase px-2 py-0.5 rounded border transition-all ${
@@ -171,7 +157,6 @@ function ScaleBar({
         {measureMode ? 'MEASURING' : t('map.measure')}
       </button>
 
-      {/* Clear measurements */}
       {measureMode && measurePoints && measurePoints.length > 0 && (
         <button
           onClick={onClearMeasure}
@@ -182,7 +167,6 @@ function ScaleBar({
         </button>
       )}
 
-      {/* Segment distances readout */}
       {segmentDistances.length > 0 && (
         <div className="flex items-center gap-2 ml-1">
           {segmentDistances.map((d, i) => (
@@ -201,18 +185,6 @@ function ScaleBar({
       )}
     </div>
   );
-}
-
-/** Haversine distance in meters between two lat/lng points. */
-function haversine(a: MeasurePoint, b: MeasurePoint): number {
-  const R = 6371000;
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const sa = Math.sin(dLat / 2);
-  const sb = Math.sin(dLng / 2);
-  const h =
-    sa * sa + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * sb * sb;
-  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 export default React.memo(ScaleBar);

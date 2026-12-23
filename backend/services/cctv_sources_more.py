@@ -21,8 +21,6 @@ from services import cctv_pipeline as _cp
 
 logger = logging.getLogger(__name__)
 
-# Hosts the cameras below are served from. Exact hosts, or a parent domain
-# where an agency spreads cameras over numbered subdomains of its own.
 MO_STREAM_HOSTS = (
     "6b0f0009ce3a0.streamlock.net",
     "6b0f035796885.streamlock.net",
@@ -35,7 +33,6 @@ MO_STREAM_HOSTS = (
     "6b0f02fe7c5be.streamlock.net",
     "6b0f00545f2b1.streamlock.net",
 )
-# Image hosts of the CC0 webcams in South Tyrol's Open Data Hub catalogue.
 SOUTH_TYROL_MEDIA_HOSTS = (
     "www.autobrennero.it",
     "wtvthmb.feratel.com",
@@ -47,39 +44,39 @@ SOUTH_TYROL_MEDIA_HOSTS = (
 BUSAN_STREAM_HOSTS = tuple(f"its-stream{n}.busan.go.kr" for n in range(1, 10))
 
 MORE_CCTV_MEDIA_HOSTS = (
-    "nysdot.skyvdn.com",              # New York State (HLS)
-    "www.trimarc.org",                # Kentucky / Louisville TRIMARC
-    *MO_STREAM_HOSTS,                 # Missouri MoDOT (HLS)
-    "stream.oktraffic.org",           # Oklahoma (HLS)
-    "sd.cdn.iteris-atis.com",         # South Dakota
-    "api.algotraffic.com",            # Alabama
-    "itscameras.dot.state.oh.us",     # Ohio
-    "www.dot.nd.gov",                 # North Dakota
-    "egov.cityofsalem.net",           # Salem OR
-    "maps.cityofloveland.org",        # Loveland CO
-    "irecam.carsprogram.org",         # Ireland TII
-    "kamera.atlas.vegvesen.no",       # Norway Statens vegvesen
-    "www.bayerninfo.de",              # Bavaria BayernInfo
-    "www.cita.lu",                    # Luxembourg CITA
-    "www.bison-fute.gouv.fr",         # France Bison Futé
-    *SOUTH_TYROL_MEDIA_HOSTS,         # South Tyrol / Dolomites (Open Data Hub, CC0)
-    "www.i-traffic.co.za",            # South Africa SANRAL
-    "its.act.pr.gov",                 # Puerto Rico
-    "stcameleonprod.blob.core.windows.net",  # City of Surrey BC (its own storage account)
-    "cosmos.surrey.ca",               # City of Surrey BC
-    "ww5.yorkmaps.ca",                # York Region ON
-    "images.geonet.org.nz",           # GeoNet volcano cameras
-    "www.horizons.govt.nz",           # Horizons Regional Council NZ
-    "avo-volcview.wr.usgs.gov",       # USGS volcano webcams
-    "giaothong.hochiminhcity.gov.vn", # Ho Chi Minh City
-    "douro.pref.ishikawa.lg.jp",      # Ishikawa
-    "toyama-douro.toyama.toyama.jp",  # Toyama
-    "www.hozen.pref.fukui.lg.jp",     # Fukui
+    "nysdot.skyvdn.com",
+    "www.trimarc.org",
+    *MO_STREAM_HOSTS,
+    "stream.oktraffic.org",
+    "sd.cdn.iteris-atis.com",
+    "api.algotraffic.com",
+    "itscameras.dot.state.oh.us",
+    "www.dot.nd.gov",
+    "egov.cityofsalem.net",
+    "maps.cityofloveland.org",
+    "irecam.carsprogram.org",
+    "kamera.atlas.vegvesen.no",
+    "www.bayerninfo.de",
+    "www.cita.lu",
+    "www.bison-fute.gouv.fr",
+    *SOUTH_TYROL_MEDIA_HOSTS,
+    "www.i-traffic.co.za",
+    "its.act.pr.gov",
+    "stcameleonprod.blob.core.windows.net",
+    "cosmos.surrey.ca",
+    "ww5.yorkmaps.ca",
+    "images.geonet.org.nz",
+    "www.horizons.govt.nz",
+    "avo-volcview.wr.usgs.gov",
+    "giaothong.hochiminhcity.gov.vn",
+    "douro.pref.ishikawa.lg.jp",
+    "toyama-douro.toyama.toyama.jp",
+    "www.hozen.pref.fukui.lg.jp",
     "www.roadnavi.pref.hiroshima.lg.jp",
-    "www.town.kitahiroshima.lg.jp",   # Hiroshima
-    "cctvkanjeng.gresikkab.go.id",    # Gresik (HLS)
-    *BUSAN_STREAM_HOSTS,              # Busan (HLS)
-    "webcctv.its.ulsan.kr",           # Ulsan (HLS)
+    "www.town.kitahiroshima.lg.jp",
+    "cctvkanjeng.gresikkab.go.id",
+    *BUSAN_STREAM_HOSTS,
+    "webcctv.its.ulsan.kr",
 )
 MORE_CCTV_HLS_HOSTS = ("nysdot.skyvdn.com", *MO_STREAM_HOSTS, "stream.oktraffic.org",
                        "cctvkanjeng.gresikkab.go.id", *BUSAN_STREAM_HOSTS,
@@ -206,7 +203,6 @@ class KentuckyKYTCIngestor(_cp.BaseCCTVIngestor):
         seen: set[str] = set()
         for feat in _features(data):
             props = (feat.get("properties") if isinstance(feat, dict) else None) or {}
-            # TRIMARC serves the picture over https too; the feed spells http.
             url = _media_on(props.get("snapshot"), ("www.trimarc.org",), upgrade_http=True)
             match = re.fullmatch(r"https://www\.trimarc\.org/images/milestone/([\w-]+)\.jpg", url)
             if not match or match.group(1) in seen:
@@ -371,7 +367,6 @@ class OhioOHGOIngestor(_cp.BaseCCTVIngestor):
             if not coords:
                 continue
             for view in marker.get("Cameras") or []:
-                # TRIMARC cameras near Cincinnati come from the Kentucky source.
                 url = _media_on((view or {}).get("LargeURL"), ("itscameras.dot.state.oh.us",))
                 match = re.fullmatch(r"https://itscameras\.dot\.state\.oh\.us/images/([\w/.-]+)\.jpg", url)
                 if not match or match.group(1) in seen:
@@ -429,7 +424,7 @@ class SeattleSDOTIngestor(_cp.BaseCCTVIngestor):
             point = (feat or {}).get("PointCoordinate") if isinstance(feat, dict) else None
             if not isinstance(point, list) or len(point) < 2:
                 continue
-            coords = _cp._lat_lon_in(point[0], point[1], self.BOUNDS)  # [lat, lon]
+            coords = _cp._lat_lon_in(point[0], point[1], self.BOUNDS)
             if not coords:
                 continue
             for cam in feat.get("Cameras") or []:
@@ -485,9 +480,6 @@ class ArcGISCityCamerasIngestor(_cp.BaseCCTVIngestor):
         return cameras
 
 
-# --------------------------------------------------------------------------
-# Europe
-# --------------------------------------------------------------------------
 
 
 class NorwayVegvesenIngestor(_cp.BaseCCTVIngestor):
@@ -716,9 +708,6 @@ class SouthTyrolWebcamsIngestor(_cp.BaseCCTVIngestor):
         return cameras
 
 
-# --------------------------------------------------------------------------
-# Africa, the Americas outside the US mainland, Oceania; volcano cameras
-# --------------------------------------------------------------------------
 
 
 class SouthAfricaITrafficIngestor(_cp.BaseCCTVIngestor):
@@ -807,7 +796,6 @@ class GeoNetVolcanoIngestor(_cp.BaseCCTVIngestor):
                     continue
                 if not isinstance(coords_raw, list) or len(coords_raw) < 2:
                     continue
-                # GeoNet lists [lat, lon]; the Kermadecs sit just east of the antimeridian.
                 try:
                     lat, lon = float(coords_raw[0]), float(coords_raw[1]) % 360
                 except (TypeError, ValueError):
@@ -860,7 +848,6 @@ class USGSAshcamIngestor(_cp.BaseCCTVIngestor):
         return cameras
 
 
-# --- Asia -----------------------------------------------------------------
 
 class HoChiMinhCityIngestor(_cp.BaseCCTVIngestor):
     """Ho Chi Minh City Department of Transport traffic cameras (Vietnam)."""
@@ -1011,7 +998,7 @@ class HiroshimaDoboXIngestor(_cp.BaseCCTVIngestor):
 class GresikCCTVIngestor(_cp.BaseCCTVIngestor):
     """Gresik Regency public CCTV map (Indonesia), live HLS."""
 
-    BASE = "https://cctvkanjeng.gresikkab.go.id"  # the older cctv. host redirects here
+    BASE = "https://cctvkanjeng.gresikkab.go.id"
     BOUNDS = (-7.4, -5.6, 112.2, 112.9)
 
     def fetch_data(self) -> List[Dict[str, Any]]:
@@ -1079,7 +1066,6 @@ class UlsanITSIngestor(_cp.BaseCCTVIngestor):
 
 
 def _live_lookup_ingestors() -> List[tuple]:
-    # Sources whose current picture is looked up when a camera is opened.
     from services.cctv_live_lookup import live_cctv_ingestors
 
     return live_cctv_ingestors()
@@ -1091,7 +1077,7 @@ def more_cctv_ingestors() -> List[tuple]:
         (CARS511xIngestor(
             "https://api-511x-nysdot.carsprogram.org/cameras/map-features", "NY511", "New York State 511NY",
             (40.4, 45.1, -79.9, -71.7), "https://public.carsprogram.org/cameras/NYSDOT/",
-            ("nysdot.skyvdn.com",), skip_owners=("NYC DOT",),  # NYC DOT has its own source
+            ("nysdot.skyvdn.com",), skip_owners=("NYC DOT",),
         ), "cctv_ny511"),
         (_cp.CARS511Ingestor("https://mass511.com", "MADOT", "MassDOT 511", (41.2, 42.9, -73.5, -69.9)), "cctv_ma511"),
         (OhioOHGOIngestor(), "cctv_oh_ohgo"),

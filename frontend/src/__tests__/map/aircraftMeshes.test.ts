@@ -47,7 +47,6 @@ describe('aircraft models', () => {
       T38: 'talon', A10: 'warthog', B2: 'flyingWing', B1: 'swingWing', B52: 'stratofortress', C17: 'airlifter', C5M: 'airlifter', C30J: 'hercules', P3: 'orion',
       K35R: 'tanker', E3TF: 'awacs', E2: 'hawkeye', U2: 'spyplane', Q9: 'reaper', Q4: 'globalHawk', TEX2: 'texan', BALL: 'balloon', AS20: 'glider',
       R44: 'heliLight', AS50: 'heliLight', H60: 'heliHawk', H64: 'heliApache', H47: 'heliChinook', H53: 'heliHeavy', V22: 'tiltrotor', AS65: 'heli', EC35: 'heli',
-      // Codes that look like others'
       E35L: 'rearJet', E390: 'twinLifter', E314: 'texan', E300: 'lowWing', BE95: 'lightTwin', IL96: 'wideQuad', B703: 'oldQuad', SHIP: 'airship', C2: 'turboTwin',
       SU24: 'swingWing', B722: 'rearJet', B720: 'oldQuad', C160: 'turboTwin', FA50: 'bizJet', PC24: 'lightJet', E75L: 'plane', SW4: 'kingAir', F2TH: 'bizJet',
     };

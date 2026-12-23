@@ -59,7 +59,6 @@ IP2LOCATION_DOWNLOAD_URL = "https://www.ip2location.com/download"
 IP2LOCATION_CODES = {"city": "DB11LITEMMDB", "asn": "DBASNLITEMMDB"}
 IP2LOCATION_FILE_KINDS = {"city": "db11", "asn": "asn"}
 _IP2LOCATION_FILE_RE = re.compile(r"^ip2location-lite-(db11|asn)-(\d{4}-\d{2}-\d{2})\.mmdb$")
-# The token link answers with one redirect to a short-lived signed link on this storage host.
 _IP2LOCATION_REDIRECT_HOST = ".r2.cloudflarestorage.com"
 
 # The City Lite file is about 60 MB compressed and 130 MB unpacked; these caps
@@ -71,7 +70,7 @@ _PROBE_IP = "1.1.1.1"
 
 _lock = threading.Lock()  # guards _readers
 _update_lock = threading.Lock()  # one download at a time
-_readers: dict[tuple[str, str], tuple[str, Any]] = {}  # (provider, kind) -> (version, reader)
+_readers: dict[tuple[str, str], tuple[str, Any]] = {}
 _last_error: str | None = None
 
 
@@ -285,10 +284,8 @@ def _download_ip2location(kind: str, release: str) -> str:
                             raise RuntimeError("download larger than expected")
                         out.write(chunk)
         except requests.RequestException as exc:
-            # The exception text carries the request URL, and with it the token.
             raise RuntimeError(f"IP2Location download failed ({type(exc).__name__})") from None
         if not zipfile.is_zipfile(tmp_zip):
-            # A wrong token or a used-up download quota answers with a short text, not a file.
             answer = tmp_zip.read_bytes()[:80].decode("utf-8", "replace").strip()
             raise RuntimeError(f"IP2Location refused the download: {_scrub(answer) or 'empty answer'}")
         with zipfile.ZipFile(tmp_zip) as archive:
@@ -311,7 +308,7 @@ def _download_ip2location(kind: str, release: str) -> str:
         finally:
             reader.close()
         final = folder / f"{stem}-{release}.mmdb"
-        if not final.exists():  # same window downloaded again (for example after the other file was removed)
+        if not final.exists():
             os.replace(tmp_db, final)
             logger.info("geoip: stored %s (%.0f MB)", final.name, final.stat().st_size / 1e6)
         return release

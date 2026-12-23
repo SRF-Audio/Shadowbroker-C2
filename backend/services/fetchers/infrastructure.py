@@ -9,6 +9,7 @@ from cachetools import TTLCache
 from services.network_utils import fetch_with_curl, outbound_user_agent
 from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.retry import with_retry
+from services.fetchers.marker_details import ioda_outage_details, ripe_outage_details, ripe_severity
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def fetch_internet_outages():
                         "level": level,
                         "datasource": datasource,
                         "severity": severity,
+                        **ioda_outage_details(datasource, severity),
                     }
             geocoded = []
             for rcode, r in region_outages.items():
@@ -188,8 +190,7 @@ def fetch_ripe_atlas_probes():
                 continue
 
             disc_count = len(probes)
-            # Severity: scale 10-80 based on disconnected probe count
-            severity = min(80, 10 + disc_count * 2)
+            severity = ripe_severity(disc_count)
 
             ripe_alerts.append({
                 "region_code": f"RIPE-{cc}",
@@ -202,6 +203,7 @@ def fetch_ripe_atlas_probes():
                 "lat": sum(lats) / len(lats),
                 "lng": sum(lngs) / len(lngs),
                 "probe_count": disc_count,
+                **ripe_outage_details(disc_count, severity),
             })
 
         # 6. Merge into internet_outages — keep IODA entries, replace old RIPE entries
@@ -287,6 +289,36 @@ def fetch_datacenters():
 # ---------------------------------------------------------------------------
 _MILITARY_BASES_PATH = Path(__file__).parent.parent.parent / "data" / "military_bases.json"
 
+_MILITARY_BRANCH_LABELS = {
+    "air_force": "AIR FORCE",
+    "navy": "NAVY",
+    "marines": "MARINES",
+    "army": "ARMY",
+    "gsdf": "GSDF",
+    "msdf": "MSDF",
+    "asdf": "ASDF",
+    "missile": "MISSILE FORCES",
+    "nuclear": "NUCLEAR FACILITY",
+}
+
+_MILITARY_COUNTRY_COLORS = {
+    "United States": "#3b82f6",
+    "Guam": "#3b82f6",
+    "Hawaii": "#3b82f6",
+    "BIOT": "#3b82f6",
+    "China": "#ef4444",
+    "Japan": "#e5e7eb",
+    "North Korea": "#92400e",
+    "Russia": "#9ca3af",
+    "Iran": "#f97316",
+    "Taiwan": "#22c55e",
+    "Philippines": "#eab308",
+    "Australia": "#14b8a6",
+    "South Korea": "#a855f7",
+    "United Kingdom": "#6366f1",
+}
+_MILITARY_DEFAULT_COLOR = "#ec4899"
+
 
 def fetch_military_bases():
     """Load static military base locations (Western Pacific focus)."""
@@ -303,11 +335,15 @@ def fetch_military_bases():
                 continue
             if not (-90 <= lat <= 90 and -180 <= lng <= 180):
                 continue
+            branch = entry.get("branch", "")
+            country = entry.get("country", "")
             bases.append({
                 "name": entry.get("name", "Unknown"),
-                "country": entry.get("country", ""),
+                "country": country,
                 "operator": entry.get("operator", ""),
-                "branch": entry.get("branch", ""),
+                "branch": branch,
+                "branch_label": _MILITARY_BRANCH_LABELS.get(branch, branch.upper()),
+                "color": _MILITARY_COUNTRY_COLORS.get(country, _MILITARY_DEFAULT_COLOR),
                 "lat": lat, "lng": lng,
             })
         logger.info(f"Military bases: {len(bases)} locations loaded")

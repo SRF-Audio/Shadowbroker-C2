@@ -7,9 +7,11 @@
   },
   "scripts": {
     "dev": "node scripts/dev-all.cjs",
+    "predev:frontend": "node scripts/check-privacy-core-wasm.cjs",
     "dev:frontend": "next dev --webpack",
     "dev:backend": "node ../start-backend.js",
     "build:privacy-core-wasm": "node scripts/build-privacy-core-wasm.cjs",
+    "prebuild": "node scripts/check-privacy-core-wasm.cjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
@@ -20,6 +22,7 @@
     "test:runtime-assurance": "set NODE_OPTIONS=--require ./scripts/vite-no-net-use.cjs && vitest run --pool=threads src/__tests__/mesh/gateCompatDecryptUx.test.tsx src/__tests__/mesh/wormholeIdentityClientProfiles.test.ts src/__tests__/mesh/gateMessageSnapshot.test.ts src/__tests__/desktop/desktopBridgeBootstrapPreference.test.ts src/__tests__/desktop/backendEndpoint.test.ts src/__tests__/desktop/desktopControlRouting.test.ts",
     "test:watch": "vitest",
     "test:coverage": "set NODE_OPTIONS=--require ./scripts/vite-no-net-use.cjs && vitest run --coverage --pool=threads",
+    "pretest:ci": "node scripts/check-privacy-core-wasm.cjs",
     "test:ci": "set NODE_OPTIONS=--require ./scripts/vite-no-net-use.cjs && vitest run --pool=threads"
   },
   "dependencies": {

@@ -4,30 +4,30 @@ Shadowbroker is **self-hosted**: each install uses its own backend egress IP. Th
 
 ## Architecture
 
-| Path | Who calls third parties |
-|------|-------------------------|
-| Map UI → `/api/*` → fetchers | **This install’s backend** |
-| Basemap tiles / fonts | **Operator’s browser** (CARTO, demotiles.maplibre.org) |
-| CCTV still/video proxy | **Backend** (Referer/Origin set per agency — see #349) |
+| Path                         | Who calls third parties                                |
+| ---------------------------- | ------------------------------------------------------ |
+| Map UI → `/api/*` → fetchers | **This install’s backend**                             |
+| Basemap tiles / fonts        | **Operator’s browser** (CARTO, demotiles.maplibre.org) |
+| CCTV still/video proxy       | **Backend** (Referer/Origin set per agency — see #349) |
 
 ---
 
 ## Issue disposition summary
 
-| Issue | Status | Approach |
-|-------|--------|----------|
-| **#351** | Fixed | Region dossier via backend proxy |
-| **#352** | Fixed | Geocode via `/api/geocode` only |
-| **#360** | Fixed | Wikipedia/Wikidata via backend |
-| **#362** | Fixed | `DEEPSTATE_MIRROR_COMMIT` optional pin |
-| **#363** | Fixed | Madrid KML HTTPS-first |
-| **#364** | Fixed | KiwiSDR HTTPS-first + validation |
-| **#348** | Accepted + gated | Windows UI opt-in; env override; stealth documented |
-| **#349** | Accepted + documented | Agency-required Referer on backend proxy only |
-| **#350** | Mitigated | Callsign in UA **off by default**; opt-in `MESHTASTIC_SEND_CALLSIGN_HEADER=true` |
-| **#354** | Accepted + documented | Default basemap CDN; optional self-hosted tiles |
-| **#361** | Mitigated | UA is **install handle only** (`operator-…`), not shared `Shadowbroker/` token |
-| **#366** | Accepted + documented | Honest per-install scrape; feature degrades if blocked |
+| Issue    | Status                | Approach                                                                         |
+| -------- | --------------------- | -------------------------------------------------------------------------------- |
+| **#351** | Fixed                 | Region dossier via backend proxy                                                 |
+| **#352** | Fixed                 | Geocode via `/api/geocode` only                                                  |
+| **#360** | Fixed                 | Wikipedia/Wikidata via backend                                                   |
+| **#362** | Fixed                 | `DEEPSTATE_MIRROR_COMMIT` optional pin                                           |
+| **#363** | Fixed                 | Madrid KML HTTPS-first                                                           |
+| **#364** | Fixed                 | KiwiSDR HTTPS-first + validation                                                 |
+| **#348** | Accepted + gated      | Windows UI opt-in; env override; stealth documented                              |
+| **#349** | Accepted + documented | Agency-required Referer on backend proxy only                                    |
+| **#350** | Mitigated             | Callsign in UA **off by default**; opt-in `MESHTASTIC_SEND_CALLSIGN_HEADER=true` |
+| **#354** | Accepted + documented | Default basemap CDN; optional self-hosted tiles                                  |
+| **#361** | Mitigated             | UA is **install handle only** (`operator-…`), not shared `Shadowbroker/` token   |
+| **#366** | Accepted + documented | Honest per-install scrape; feature degrades if blocked                           |
 
 ---
 

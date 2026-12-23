@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ExternalLink, Globe2, Pause, Play, Radio, Search, Tv, Volume2, VolumeX } from 'lucide-react';
+import { useLatest } from '@/components/map/hooks/useChangeToken';
 import { FloatingWindow, useFloatingWindowWidth, type WindowRect } from '@/components/FloatingWindow';
 import { CctvFullscreenModal } from '@/components/MaplibreViewer/CctvFullscreenModal';
+import ExternalImage from '@/components/ExternalImage';
 import { useMediaSource } from '@/hooks/useMediaSource';
 import {
   closeMediaWindow,
@@ -28,7 +30,6 @@ import {
 } from '@/lib/broadcastGuide';
 import type { LiveTvChannel, LiveTvCountry, RadioStation } from '@/types/dashboard';
 
-// Lime, not amber: amber/orange already means "alert" on this dashboard.
 const TV_ACCENT = '#a3e635';
 const RADIO_ACCENT = '#a78bfa';
 
@@ -40,7 +41,6 @@ function cascadeRect(slot: number, w: number, h: number, corner: 'center' | 'bot
   const hh = Math.min(h, vh - 24);
   const step = 28 * slot;
   if (corner === 'map-left') {
-    // Lower left of the open map, clear of the layer panel and the bottom bar.
     const left = vw >= 1100 ? 384 : 12;
     return { x: left + step, y: Math.max(12, vh - hh - 200 - step), w: ww, h: hh };
   }
@@ -50,7 +50,6 @@ function cascadeRect(slot: number, w: number, h: number, corner: 'center' | 'bot
   return { x: Math.max(12, (vw - ww) / 2 + step), y: Math.max(12, (vh - hh) / 2 + step), w: ww, h: hh };
 }
 
-// ─── Searchable dropdown ────────────────────────────────────────────────────
 
 interface PickerOption {
   id: string;
@@ -58,7 +57,6 @@ interface PickerOption {
   hint?: string;
 }
 
-/** Above every window (maximized ones sit at 99000). */
 const PICKER_Z = 99500;
 let pickerSeq = 0;
 
@@ -70,10 +68,6 @@ function useFilteredOptions(options: PickerOption[], query: string) {
   }, [options, query]);
 }
 
-/**
- * A searchable dropdown. The list is drawn in a portal so a small window
- * never cuts it off, and it opens upward when there is more room above.
- */
 function Picker({
   options,
   value,
@@ -96,13 +90,9 @@ function Picker({
   icon: React.ReactNode;
   className?: string;
   loading?: boolean;
-  /** accessible name, e.g. "Country" */
   label: string;
-  /** show the chosen option's hint on the closed button too */
   buttonHint?: boolean;
-  /** short text for the closed button (e.g. a country code in a narrow window) */
   buttonText?: string;
-  /** what the closed button says when nothing is chosen */
   emptyLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -116,6 +106,7 @@ function Picker({
   const listRef = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.id === value) ?? null;
   const filtered = useFilteredOptions(options, query);
+  const latest = useLatest({ options, value });
 
   const measure = useCallback(() => {
     const r = buttonRef.current?.getBoundingClientRect();
@@ -133,8 +124,9 @@ function Picker({
       setPlace(null);
       return;
     }
+    const { options: latestOptions, value: latestValue } = latest.current;
     setQuery('');
-    setActive(Math.max(0, options.findIndex((o) => o.id === value)));
+    setActive(Math.max(0, latestOptions.findIndex((o) => o.id === latestValue)));
     measure();
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -148,10 +140,8 @@ function Picker({
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, measure, latest]);
 
-  // Focus the search box once the list is actually on screen (it mounts after measuring).
   const placed = Boolean(place);
   useEffect(() => {
     if (open && placed) inputRef.current?.focus({ preventScroll: true });
@@ -280,10 +270,6 @@ function Picker({
   );
 }
 
-/**
- * The list shown in the window body while nothing is playing yet, so the
- * first pick needs no dropdown at all.
- */
 function ChoiceList({
   heading,
   subheading,
@@ -295,7 +281,6 @@ function ChoiceList({
 }: {
   heading: string;
   subheading?: string;
-  /** highlight the item that is playing */
   currentId?: string;
   options: PickerOption[];
   accent: string;
@@ -371,7 +356,6 @@ function ChoiceList({
           </div>
         )}
       </div>
-      {/* fade shows there is more below */}
       <div
         aria-hidden
         className="pointer-events-none absolute left-0 right-0 bottom-0 h-10 transition-opacity"
@@ -382,13 +366,11 @@ function ChoiceList({
   );
 }
 
-// ─── Live TV window ─────────────────────────────────────────────────────────
 
 function WithWindowWidth({ children }: { children: (width: number) => React.ReactNode }) {
   return <>{children(useFloatingWindowWidth())}</>;
 }
 
-/** A feed that has not started after this long counts as failed. */
 const STALL_MS = 10000;
 
 function PressPlay({ accent, onPlay, what }: { accent: string; onPlay: () => void; what: string }) {
@@ -415,7 +397,6 @@ function TvScreen({
   channel: LiveTvChannel;
   accent: string;
   muted: boolean;
-  /** move on to the next channel in the list */
   onNext?: () => void;
   onStatus?: (s: 'loading' | 'playing' | 'failed') => void;
 }) {
@@ -439,7 +420,6 @@ function TvScreen({
     }
   }, [streamIndex, channel.streams.length]);
 
-  // A feed that hangs without an error moves on instead of spinning forever.
   useEffect(() => {
     if (status !== 'loading' || blocked) return;
     const t = window.setTimeout(nextFeed, STALL_MS);
@@ -455,7 +435,6 @@ function TvScreen({
   }, [onStatus, status]);
   const [buffering, setBuffering] = useState(false);
 
-  // The LIVE badge fades after a few seconds so it doesn't sit on the broadcaster's own graphics.
   const [badgeVisible, setBadgeVisible] = useState(true);
   useEffect(() => {
     if (status !== 'playing') {
@@ -588,7 +567,10 @@ function LiveDotTitle({ icon, text, live }: { icon: React.ReactNode; text: strin
 function useLoaded<T>(load: (() => Promise<T>) | null, deps: unknown[]): { value: T | null; error: boolean; retry: () => void } {
   const [state, setState] = useState<{ value: T | null; error: boolean }>({ value: null, error: false });
   const [attempt, setAttempt] = useState(0);
+  const loadRef = useLatest(load);
+  const depsKey = JSON.stringify(deps);
   useEffect(() => {
+    const load = loadRef.current;
     if (!load) {
       setState({ value: null, error: false });
       return;
@@ -602,8 +584,7 @@ function useLoaded<T>(load: (() => Promise<T>) | null, deps: unknown[]): { value
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, attempt]);
+  }, [depsKey, attempt, loadRef]);
   return { ...state, retry: () => setAttempt((a) => a + 1) };
 }
 
@@ -618,7 +599,6 @@ function EmptyState({ icon, title, hint, accent, action }: { icon: React.ReactNo
   );
 }
 
-/** How many channels in a row the window passes over by itself when they do not play. */
 const MAX_AUTO_SKIPS = 8;
 
 function TvWindow({ win, target }: { win: MediaWindow; target: TvWindowData }) {
@@ -640,20 +620,17 @@ function TvWindow({ win, target }: { win: MediaWindow; target: TvWindowData }) {
     return s.ch ? { cc: s.cc, id: s.ch } : null;
   });
   const [autoFirst, setAutoFirst] = useState<boolean>(() => pickStart().auto);
-  // A channel the window chose by itself (a country was picked, not a channel) and that does
-  // not play is passed over for the next one. One the user chose is not: it says why instead.
   const skipsLeft = useRef(autoFirst ? MAX_AUTO_SKIPS : 0);
+  const tvLatest = useLatest({ pickStart });
   useEffect(() => {
-    const s = pickStart();
+    const s = tvLatest.current.pickStart();
     setCountryCode(s.cc);
     if (s.ch || s.auto) setPlaying(s.ch ? { cc: s.cc, id: s.ch } : null);
     setAutoFirst(s.auto);
     skipsLeft.current = s.auto ? MAX_AUTO_SKIPS : 0;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target.nonce]);
+  }, [target.nonce, tvLatest]);
 
   const country = countries.find((c) => c.country === countryCode) ?? null;
-  // Clicked a country on the map: start its first channel. Opened from the panel: wait for a pick.
   useEffect(() => {
     if (country && autoFirst && !playing && country.channels[0]) setPlaying({ cc: country.country, id: country.channels[0].id });
   }, [country, autoFirst, playing]);
@@ -687,7 +664,6 @@ function TvWindow({ win, target }: { win: MediaWindow; target: TvWindowData }) {
       nextRef.current();
     }
   }, []);
-  /** Choosing a country while something is on tunes to that country; from the list, it shows its channels. */
   const pickCountry = (cc: string) => {
     setCountryCode(cc);
     if (playing && playing.cc !== cc) {
@@ -853,9 +829,7 @@ function TvWindow({ win, target }: { win: MediaWindow; target: TvWindowData }) {
   );
 }
 
-// ─── Radio window ───────────────────────────────────────────────────────────
 
-/** Shared style for the small text buttons in empty and error states. */
 const ACTION_BTN =
   'inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-mono transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-1';
 
@@ -868,7 +842,6 @@ function formatElapsed(s: number): string {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-/** Play/pause, volume and time on air, styled for the dashboard (the audio element stays hidden). */
 function RadioControls({
   audioRef,
   stationKey,
@@ -958,17 +931,16 @@ function RadioWindow({ win, target }: { win: MediaWindow; target: RadioWindowDat
     return { cc: last.countryCode || localeCountry(), id: last.stationId ?? null };
   };
   const [countryCode, setCountryCode] = useState<string>(() => pickStart().cc);
-  // stationId is the requested pick; current is what is on air. Browsing another
-  // country's list leaves the station that is playing alone.
   const [stationId, setStationId] = useState<string | null>(() => pickStart().id);
   const [current, setCurrent] = useState<RadioStation | null>(() => target.station ?? null);
+  const radioLatest = useLatest({ pickStart, station: target.station });
   useEffect(() => {
-    const s = pickStart();
+    const { pickStart: latestPickStart, station } = radioLatest.current;
+    const s = latestPickStart();
     setCountryCode(s.cc);
     setStationId(s.id);
-    if (target.station) setCurrent(target.station);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target.nonce]);
+    if (station) setCurrent(station);
+  }, [target.nonce, radioLatest]);
 
   const stationsQ = useLoaded(countryCode ? () => loadRadioStations(countryCode) : null, [countryCode]);
   const stations = useMemo<RadioStation[]>(() => {
@@ -997,7 +969,6 @@ function RadioWindow({ win, target }: { win: MediaWindow; target: RadioWindowDat
     setBlocked(false);
     setBuffering(false);
   }, [current?.id]);
-  // A station that never starts counts as not answering.
   useEffect(() => {
     if (!current || status !== 'loading' || blocked) return;
     const t = window.setTimeout(() => setStatus('failed'), STALL_MS);
@@ -1126,11 +1097,12 @@ function RadioWindow({ win, target }: { win: MediaWindow; target: RadioWindowDat
             <div className="relative w-12 h-12 shrink-0 rounded-md border border-violet-500/40 bg-violet-950/40 flex items-center justify-center overflow-hidden">
               <Volume2 size={20} className="text-violet-300 absolute" />
               {current.favicon && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <ExternalImage
                   key={current.favicon}
                   src={current.favicon}
                   alt=""
+                  width={48}
+                  height={48}
                   className="relative w-full h-full object-contain bg-violet-950"
                   referrerPolicy="no-referrer"
                   onError={(e) => (e.currentTarget.style.display = 'none')}
@@ -1224,9 +1196,7 @@ function RadioWindow({ win, target }: { win: MediaWindow; target: RadioWindowDat
   );
 }
 
-// ─── Host ───────────────────────────────────────────────────────────────────
 
-/** Renders every open TV / radio / CCTV window. Mount once. */
 export function MediaWindows() {
   const windows = useMediaWindows();
   return (

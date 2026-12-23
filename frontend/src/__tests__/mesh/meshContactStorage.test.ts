@@ -65,7 +65,7 @@ describe('meshIdentity contact storage hardening', () => {
     });
   });
 
-  async function provisionLocalIdentity(mod: typeof import('@/mesh/meshIdentity')) {
+  async function provisionLocalIdentity() {
     localStorage.setItem('sb_mesh_pubkey', 'test-pub');
     localStorage.setItem('sb_mesh_node_id', '!sb_contacts123456');
     localStorage.setItem('sb_mesh_sovereignty_accepted', 'true');
@@ -110,7 +110,7 @@ describe('meshIdentity contact storage hardening', () => {
 
   it('stores local contacts as encrypted ciphertext and hydrates them back', async () => {
     const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await provisionLocalIdentity();
 
     mod.addContact('alice', 'dh_a', 'Alice', 'X25519');
     mod.updateContact('alice', {
@@ -151,7 +151,7 @@ describe('meshIdentity contact storage hardening', () => {
 
   it('migrates legacy plaintext contacts to encrypted storage on first hydrate', async () => {
     const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await provisionLocalIdentity();
 
     localStorage.setItem(
       'sb_mesh_contacts',
@@ -169,7 +169,7 @@ describe('meshIdentity contact storage hardening', () => {
 
   it('encrypts identity-bound browser payloads under distinct info domains', async () => {
     const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await provisionLocalIdentity();
 
     const accessCipher = await mod.encryptIdentityBoundStoragePayload(
       [{ sender_id: 'alice', timestamp: 1 }],
@@ -196,7 +196,7 @@ describe('meshIdentity contact storage hardening', () => {
 
   it('treats unreadable encrypted contacts as empty and warns instead of crashing', async () => {
     const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await provisionLocalIdentity();
 
     localStorage.setItem('sb_mesh_contacts', 'enc:not-valid-ciphertext');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -227,7 +227,7 @@ describe('meshIdentity contact storage hardening', () => {
   it('rotates the mailbox-claim secret when identity state is cleared', async () => {
     const { mailboxClaimToken } = await import('@/mesh/meshMailbox');
     const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await provisionLocalIdentity();
 
     const first = await mailboxClaimToken('requests', '!sb_contacts123456');
     const second = await mailboxClaimToken('requests', '!sb_contacts123456');
@@ -254,8 +254,8 @@ describe('meshIdentity contact storage hardening', () => {
 
   it('rotates mailbox claim tokens across mailbox epochs', async () => {
     const { mailboxClaimToken } = await import('@/mesh/meshMailbox');
-    const mod = await import('@/mesh/meshIdentity');
-    await provisionLocalIdentity(mod);
+    await import('@/mesh/meshIdentity');
+    await provisionLocalIdentity();
 
     const first = await mailboxClaimToken('requests', '!sb_contacts123456', 100);
     const second = await mailboxClaimToken('requests', '!sb_contacts123456', 100);

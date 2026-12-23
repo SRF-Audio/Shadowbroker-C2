@@ -64,8 +64,6 @@ const KEY_SHAPES = [
   ['private key block', new RegExp(`-----BEGIN [A-Z ]*${'PRIVATE'} ${'KEY'}-----`, 'g')],
   ['bearer token literal', /\bBearer\s+[A-Za-z0-9._-]{24,}\b/g],
   ['key in URL', /[?&](?:api[_-]?key|apikey|access[_-]?token|token|secret)=[A-Za-z0-9._-]{12,}/gi],
-  // A folder on the build machine (drive letter or home folder) names the
-  // person who built it; the build scrubs these, so any left is a mistake.
   ['build-machine folder path', /(?:file:\/\/\/|\b)(?:[A-Za-z]:[\\/]{1,2}(?:Users|AI|sb-|Shadowbroker)|\/(?:home|Users)\/[A-Za-z0-9._-]+\/)/g],
 ];
 
@@ -87,7 +85,6 @@ const names = secretNames();
 const files = walk(distDir);
 let scanned = 0;
 let guardPresent = false;
-/** Every value given to a frame's sandbox attribute. */
 const sandboxValues = [];
 let cspContent = null;
 
@@ -96,9 +93,6 @@ for (const file of files) {
   scanned += 1;
   const rel = path.relative(distDir, file).replace(/\\/g, '/');
   const text = fs.readFileSync(file, 'utf8');
-  // The TV and radio lists are data: broadcasters' own addresses, which may well contain
-  // "/api/" or "/home/". Names of secrets and key shapes are still looked for in them; app
-  // routes and build paths only outside those addresses.
   const isList = /^broadcast\/(?:tv|radio\/(?:countries|map|[A-Z]{2}))\.json$/.test(rel);
   const own = isList ? text.replace(/https:\/\/[^"\\\s]+/gi, 'https://broadcaster') : text;
   if (isList && /[?&;][a-z0-9_.-]*(?:key|token|secret|password)[a-z0-9_.-]*=/i.test(text)) {
@@ -147,14 +141,10 @@ if (!cspContent) {
   if (/frame-src ([^;]+)/.exec(cspContent)?.[1].trim() !== "'self'") problems.push("Content-Security-Policy frame-src must be 'self' only");
 }
 
-// The TV player may fetch from any broadcaster, so it must be sealed off from the page: its
-// own policy runs only the two scripts it was built with, and the page opens it in a sandbox
-// without allow-same-origin.
 const playerFile = path.join(distDir, 'tv-player.html');
 if (!fs.existsSync(playerFile)) {
   problems.push('tv-player.html is missing');
 } else {
-  // As a browser reads it: line endings normalised before the scripts are hashed.
   const html = fs.readFileSync(playerFile, 'utf8').replace(/\r\n?/g, '\n');
   const policy = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] || '';
   if (!/^default-src 'none'; script-src ('sha256-[A-Za-z0-9+/=]+' ?){2};/.test(policy)) {

@@ -38,13 +38,21 @@ def test_base64_encoded_text_is_decoded():
         base64.b64encode(bytes(range(0, 60))).decode(),
     ],
 )
-def test_binary_base64_payload_is_never_a_chat_message(blob):
-    assert _extract(_message(blob)) is None
+def test_binary_base64_payload_becomes_a_labelled_packet_row(blob):
+    result = _extract(_message(blob))
+    assert result["kind"] == "binary"
+    assert result["text"] == "[non-text packet]"
 
 
 @pytest.mark.parametrize("kind", ["telemetry", "position", "nodeinfo", "neighborinfo"])
-def test_non_text_packet_types_are_dropped(kind):
-    assert _extract(_message("looks like text", type=kind)) is None
+def test_non_text_packet_types_are_labelled_by_type(kind):
+    result = _extract(_message("looks like text", type=kind))
+    assert result["kind"] == kind
+    assert result["text"] == f"[{kind} packet]"
+
+
+def test_text_messages_are_kind_text():
+    assert _extract(_message("hello mesh", type="text"))["kind"] == "text"
 
 
 HEX_HASH = "e654f0e1234567890abcdef1234567890abcdef0"
@@ -72,5 +80,33 @@ def test_plain_text_field_is_not_base64_decoded():
     "portnum",
     ["POSITION_APP", "TELEMETRY_APP", "NODEINFO_APP", "NEIGHBORINFO_APP", "MAP_REPORT_APP", 3, 67, "4", 71],
 )
-def test_app_suffixed_and_numeric_portnums_are_dropped(portnum):
-    assert _extract(_message("looks like text", portnum=portnum)) is None
+def test_app_suffixed_and_numeric_portnums_are_labelled_not_shown_as_text(portnum):
+    result = _extract(_message("looks like text", portnum=portnum))
+    assert result["kind"] != "text"
+    assert result["text"] == f"[{result['kind']} packet]"
+
+
+def _bridge_with_packets():
+    bridge = MeshtasticBridge()
+    bridge.messages.clear()
+    bridge.messages.appendleft({"from": "!a", "text": "hi", "kind": "text", "channel": "LongFast"})
+    bridge.messages.appendleft(
+        {"from": "!b", "text": "[telemetry packet]", "kind": "telemetry", "channel": "LongFast"}
+    )
+    bridge.messages.appendleft({"from": "!c", "text": "legacy", "channel": "LongFast"})
+    return bridge
+
+
+def test_messages_endpoint_can_hide_packets(monkeypatch):
+    import asyncio
+
+    from routers import mesh_public
+    from services import sigint_bridge
+
+    bridge = _bridge_with_packets()
+    monkeypatch.setattr(sigint_bridge.sigint_grid, "mesh", bridge)
+    call = mesh_public.mesh_messages.__wrapped__ if hasattr(mesh_public.mesh_messages, "__wrapped__") else mesh_public.mesh_messages
+    with_packets = asyncio.run(call(None, include_packets=True))
+    without = asyncio.run(call(None, include_packets=False))
+    assert {m["from"] for m in with_packets} == {"!a", "!b", "!c"}
+    assert {m["from"] for m in without} == {"!a", "!c"}
