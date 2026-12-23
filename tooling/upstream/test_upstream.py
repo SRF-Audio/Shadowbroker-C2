@@ -204,6 +204,108 @@ class Cleanliness(GitFixture):
         self.assertIn("does not exist", found[0])
 
 
+class MergedPullRequests(GitFixture):
+    def rev(self, ref):
+        return subprocess.run(
+            ["git", "rev-parse", ref], cwd=self.root, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def merge_into_main(self, branch):
+        self.run_git("checkout", "-q", "main")
+        self.run_git("merge", "-q", "--no-ff", "-m", "merge " + branch, branch)
+        return self.rev("HEAD")
+
+    def pr(self, head_ref, head_sha, merge_sha):
+        return {
+            "merged": True,
+            "merge_commit_sha": merge_sha,
+            "head": {"ref": head_ref, "sha": head_sha},
+            "base": {"ref": "main"},
+        }
+
+    def check(self, pr):
+        clean_name, ref = clean.resolve_clean_branch(pr["head"]["ref"], pr["head"]["sha"], "")
+        self.assertIsNotNone(clean_name)
+        return clean.problems_for(
+            clean_name,
+            ref,
+            pr["head"]["sha"],
+            pr["head"]["ref"],
+            "upstream-main",
+            clean.merge_base_main(pr),
+            clean.load_fork_paths(),
+        )
+
+    def test_clean_branch_passes_after_its_own_merge(self):
+        self.run_git("checkout", "-q", "-b", "fix/m-upstream", "upstream-main")
+        self.commit("frontend/m.ts", "m")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/m-upstream")
+        self.assertEqual(self.check(self.pr("fix/m-upstream", head, merge)), [])
+
+    def test_clean_branch_with_fork_code_fails_after_merge(self):
+        self.run_git("checkout", "-q", "main")
+        self.commit("fork.txt", "fork only")
+        self.run_git("checkout", "-q", "-b", "fix/n-upstream")
+        self.commit("frontend/n.ts", "n")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/n-upstream")
+        found = self.check(self.pr("fix/n-upstream", head, merge))
+        self.assertEqual(len(found), 1)
+        self.assertIn("fork-only commits", found[0])
+
+    def test_fork_path_still_fails_after_merge(self):
+        self.run_git("checkout", "-q", "-b", "fix/p-upstream", "upstream-main")
+        self.commit("tooling/x.py", "x")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/p-upstream")
+        found = self.check(self.pr("fix/p-upstream", head, merge))
+        self.assertTrue(any("fork-owned paths" in line for line in found))
+
+    def test_later_main_commits_do_not_matter(self):
+        self.run_git("checkout", "-q", "-b", "fix/q-upstream", "upstream-main")
+        self.commit("frontend/q.ts", "q")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/q-upstream")
+        self.commit("fork-later.txt", "later")
+        self.assertEqual(self.check(self.pr("fix/q-upstream", head, merge)), [])
+
+    def test_clean_branch_numbered_suffix_is_its_own_clean_branch(self):
+        self.run_git("checkout", "-q", "-b", "fix/r-upstream-2", "upstream-main")
+        self.commit("frontend/r.ts", "r")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/r-upstream-2")
+        name, ref = clean.resolve_clean_branch("fix/r-upstream-2", head, "")
+        self.assertEqual((name, ref), ("fix/r-upstream-2", head))
+        self.assertEqual(self.check(self.pr("fix/r-upstream-2", head, merge)), [])
+
+    def test_numbered_integration_branch_finds_its_clean_sibling(self):
+        self.run_git("checkout", "-q", "-b", "fix/s-2-upstream", "upstream-main")
+        self.commit("frontend/s.ts", "s")
+        self.run_git("checkout", "-q", "-b", "fix/s-2", "main")
+        self.run_git("merge", "-q", "--no-ff", "-m", "merge clean", "fix/s-2-upstream")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/s-2")
+        name, _ = clean.resolve_clean_branch("fix/s-2", head, "")
+        self.assertEqual(name, "fix/s-2-upstream")
+        self.assertEqual(self.check(self.pr("fix/s-2", head, merge)), [])
+
+    def test_numbered_head_with_its_own_clean_sibling_uses_the_sibling(self):
+        self.run_git("checkout", "-q", "-b", "fix/u-upstream-2-upstream", "upstream-main")
+        self.commit("frontend/u.ts", "u")
+        self.run_git("checkout", "-q", "-b", "fix/u-upstream-2", "main")
+        self.run_git("merge", "-q", "--no-ff", "-m", "merge clean", "fix/u-upstream-2-upstream")
+        head = self.rev("HEAD")
+        merge = self.merge_into_main("fix/u-upstream-2")
+        name, _ = clean.resolve_clean_branch("fix/u-upstream-2", head, "")
+        self.assertEqual(name, "fix/u-upstream-2-upstream")
+        self.assertEqual(self.check(self.pr("fix/u-upstream-2", head, merge)), [])
+
+    def test_missing_clean_branch_resolves_to_none(self):
+        self.run_git("checkout", "-q", "-b", "fix/t", "main")
+        self.assertEqual(clean.resolve_clean_branch("fix/t", self.rev("HEAD"), ""), (None, None))
+
+
 class Body(unittest.TestCase):
     def test_builds_full_description_with_disclosure_and_issue_link(self):
         title, text = body.build(ISSUE, "Let Tools tabs shrink", PR)
