@@ -51,21 +51,14 @@ jobs:
           set -euo pipefail
           gh api "repos/${GITHUB_REPOSITORY}/pulls/${FORK_PR}" > pr.json
           merged="$(jq -r .merged pr.json)"
-          head_ref="$(jq -r .head.ref pr.json)"
           if [ "$merged" != "true" ]; then
             echo "Fork PR ${FORK_PR} is not merged" >&2
             exit 1
           fi
-          case "$head_ref" in
-            fix/*) ;;
-            *) echo "Fork PR ${FORK_PR} head ${head_ref} is not a fix/* branch" >&2; exit 1 ;;
-          esac
-          case "$head_ref" in
-            *-upstream) echo "BRANCH=${head_ref}" >> "$GITHUB_ENV" ;;
-            *) echo "BRANCH=${head_ref}-upstream" >> "$GITHUB_ENV" ;;
-          esac
+          branch="$(python3 -I tooling/upstream/clean_check.py --pr-json pr.json --print-branch)"
+          echo "BRANCH=${branch}" >> "$GITHUB_ENV"
       - name: Refuse a clean branch that has fork-only code now
-        run: python3 -I tooling/upstream/clean_check.py --branch "$BRANCH" --head "origin/${BRANCH}"
+        run: python3 -I tooling/upstream/clean_check.py --pr-json pr.json
       - name: Build the upstream PR from the fork issue and fork PR
         env:
           GH_TOKEN: ${{ github.token }}
