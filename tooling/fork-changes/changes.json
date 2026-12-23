@@ -142,10 +142,16 @@
     {"title": "Dim non-selected tracks on selection instead of hiding them", "kind": "fix", "pr": 350, "fork_issues": [349]},
     {"title": "Show the hover quick-view without re-rendering the map", "kind": "feature", "pr": 356, "fork_issues": [42]},
     {"title": "Store flight trails in compact arrays (re-cut from upstream main)", "kind": "fix", "pr": 353, "fork_issues": [355]},
-    {"title": "Measure ruler distance with the shared kinematics module", "kind": "unclassified", "pr": 354, "fork_issues": []},
+    {"title": "Measure ruler distance with the shared kinematics module", "kind": "feature", "pr": 354, "fork_issues": []},
     {"title": "Take popup text and fire intensity from the backend", "kind": "fix", "pr": 358, "fork_issues": [141]},
     {"title": "Push arm64 images with skopeo instead of buildx", "kind": "unclassified", "pr": 361, "fork_issues": []},
     {"title": "Fix satellite stepping on the flat map", "kind": "feature", "pr": 369, "fork_issues": [54]},
-    {"title": "Stop concurrency from cancelling required CI checks", "kind": "unclassified", "pr": 363, "fork_issues": []}
+    {"title": "Stop concurrency from cancelling required CI checks", "kind": "unclassified", "pr": 363, "fork_issues": []},
+    {"title": "Freeze the clock in altitude objects layer tests", "kind": "unclassified", "pr": 377, "fork_issues": [366]},
+    {"title": "Open the map pin popup when an AI Intel pin row is clicked", "kind": "fix", "pr": 381, "fork_issues": [21]},
+    {"title": "Stop wheel events in pin popups from zooming the map", "kind": "unclassified", "pr": 380, "fork_issues": [7]},
+    {"title": "Show earthquake depth, time and USGS link", "kind": "fix", "pr": 375, "fork_issues": [364]},
+    {"title": "Move flights and ships from their own position time", "kind": "unclassified", "pr": 382, "fork_issues": [370]},
+    {"title": "Make the upstream PR clean check pass for merged fixes", "kind": "unclassified", "pr": 379, "fork_issues": []}
   ]
 }
