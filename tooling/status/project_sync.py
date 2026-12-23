@@ -8,6 +8,7 @@ import snapshot as snap
 
 BATCH = 20
 PAUSE = 1.0
+GENERATED_BRANCHES = ("docs/register-generated", "bot/register-upstream-pr-")
 
 META_QUERY = """
 query($login:String!,$number:Int!){
@@ -51,22 +52,37 @@ def read_project(client, login, number):
     return {"id": meta["id"], "items": items}
 
 
+def left_out(pr, meta):
+    if pr.get("author_type") == "Bot":
+        return "bot"
+    if pr["head_ref"].startswith(GENERATED_BRANCHES):
+        return "register"
+    if meta.get("only_fork_paths"):
+        return "fork paths"
+    return None
+
+
 def wanted_items(snapshot, config):
     fork, upstream = config["fork"], config["upstream"]
     wanted = {}
+    excluded = {"bot": 0, "register": 0, "fork paths": 0}
     for number, issue in snapshot["issues"].items():
         if issue.get("node_id"):
             wanted[key(fork, "issue", number)] = issue["node_id"]
     for number, pr in snapshot["fork_prs"].items():
         standalone = not any(n in snapshot["issues"] for n in pr["issues"])
         if standalone and (pr["merged"] or pr["state"] == "open") and pr.get("node_id"):
-            wanted[key(fork, "pr", number)] = pr["node_id"]
+            reason = left_out(pr, snapshot["pr_meta"].get(number, {}))
+            if reason:
+                excluded[reason] += 1
+            else:
+                wanted[key(fork, "pr", number)] = pr["node_id"]
     for number, pr in snapshot["upstream_prs"].items():
         if pr.get("node_id"):
             wanted[key(upstream, "pr", number)] = pr["node_id"]
     for number, issue in snapshot.get("upstream_open_issues", {}).items():
         wanted[key(upstream, "issue", number)] = issue["node_id"]
-    return wanted
+    return wanted, excluded
 
 
 def stamp_text(moment):
@@ -75,9 +91,9 @@ def stamp_text(moment):
 
 def plan(snapshot, project, config, now):
     present = {key(item["repo"], item["kind"], item["number"]) for item in project["items"].values()}
-    wanted = wanted_items(snapshot, config)
+    wanted, excluded = wanted_items(snapshot, config)
     adds = [{"key": k, "node_id": node} for k, node in sorted(wanted.items()) if k not in present]
-    return {"add_items": adds, "at": stamp_text(now), "items_in_project": len(project["items"]), "wanted_items": len(wanted)}
+    return {"add_items": adds, "at": stamp_text(now), "items_in_project": len(project["items"]), "wanted_items": len(wanted), "left_out": excluded}
 
 
 def mutate(client, name, input_type, selection, inputs, pause=PAUSE, sleep=time.sleep):
@@ -109,6 +125,11 @@ def announce(client, project, text, sleep=time.sleep):
     mutate(client, "updateProjectV2", "UpdateProjectV2Input", "projectV2{id}", [{"projectId": project["id"], "shortDescription": text[:140]}], sleep=sleep)
 
 
+def summary(change, done):
+    out = change["left_out"]
+    return f"Synced {change['at']}: {change['items_in_project'] + done['added']}/{change['wanted_items']} items. Left out {sum(out.values())}: bot {out['bot']}, register {out['register']}, fork-only files {out['fork paths']}"
+
+
 def announce_failure(client, project, change, error, sleep):
     try:
         announce(client, project, f"SYNC FAILED {change['at']}: {error}", sleep=sleep)
@@ -126,7 +147,7 @@ def run(client, snapshot, config, now, write, sleep=time.sleep):
     except Exception as error:
         announce_failure(client, project, change, error, sleep)
         raise
-    announce(client, project, f"Synced {change['at']}: {change['items_in_project'] + done['added']} of {change['wanted_items']} wanted items, {done['added']} added", sleep=sleep)
+    announce(client, project, summary(change, done), sleep=sleep)
     return change, done
 
 

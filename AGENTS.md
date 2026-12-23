@@ -104,8 +104,8 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Project board sync
 
-- The GitHub Project "ShadowBroker-C2 pipeline" (Project 7) is the status board. The status service keeps it complete: every 5 minutes `tooling/status/project_sync.py` adds every fork issue, every fork PR that closes no issue and is open or merged, every upstream PR the owner opened (merged ones too) and every open upstream issue the owner opened. Adding is idempotent. The sync never removes items and never edits any field.
-- The Project description shows `Synced <time>: n of m wanted items` or `SYNC FAILED <time>: <reason>`, and a failed sync is also a banner on the status page. A failed batch stops the run.
+- The GitHub Project "ShadowBroker-C2 pipeline" (Project 7) is the status board. The status service keeps it complete: every 5 minutes `tooling/status/project_sync.py` adds every fork issue, every fork PR that closes no issue and is open or merged except PRs opened by a bot, generated register PRs (head branches `docs/register-generated` and `bot/register-upstream-pr-*`) and PRs whose files are all on `tooling/upstream/fork_paths.txt` paths, every upstream PR the owner opened (merged ones too) and every open upstream issue the owner opened. Adding is idempotent. The sync never removes items and never edits any field.
+- The Project description shows `Synced <time>: n/m items. Left out k: bot, register, fork-only files` with each count, or `SYNC FAILED <time>: <reason>`, and a failed sync is also a banner on the status page. A failed batch stops the run.
 - `STATUS_CONFIG` key `sync` is `write` or `dry`; absent means off. Dry mode reads the Project and logs the plan. `python3 tooling/status/project_sync.py --dry-run` prints the plan as JSON.
 - Writing needs a classic token with the `project` scope on the status service's GitHub token; sessions cannot write Projects.
 

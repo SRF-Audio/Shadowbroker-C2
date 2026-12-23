@@ -84,7 +84,7 @@ class Sync(unittest.TestCase):
             calls.append(write)
             if isinstance(result, Exception):
                 raise result
-            return {"add_items": [], "items_in_project": 0, "wanted_items": 0}, None
+            return {"add_items": [], "items_in_project": 0, "wanted_items": 0, "left_out": {}}, None
 
         original = server.project_sync.run
         server.project_sync.run = run

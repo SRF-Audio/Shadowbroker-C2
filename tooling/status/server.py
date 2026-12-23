@@ -139,7 +139,7 @@ class Service:
             return
         with self.lock:
             self.sync_error = None
-        log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), in_project=change["items_in_project"], wanted=change["wanted_items"])
+        log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), in_project=change["items_in_project"], wanted=change["wanted_items"], left_out=change["left_out"])
 
     def run(self):
         while True:

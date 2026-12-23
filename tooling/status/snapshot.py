@@ -149,5 +149,11 @@ def build(client, kube, config, clock=None):
 
 
 def light_meta(client, config, number, pr):
-    classify = collect.load_classify()
-    return {"images_touched": collect.images_touched(client, config["fork"], number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": False}
+    files = collect.pr_files(client, config["fork"], number)
+    groups = collect.load_classify()(files)
+    return {
+        "images_touched": [name for name in ("frontend", "backend") if groups.get(name)],
+        "upstream_head_sha": pr["head_sha"],
+        "upstream_clean": False,
+        "only_fork_paths": collect.load_fork_only()(files),
+    }

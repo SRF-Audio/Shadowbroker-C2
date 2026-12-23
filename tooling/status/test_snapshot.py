@@ -25,7 +25,7 @@ def fork_pr(issues=(), merged=True):
 class Build(unittest.TestCase):
     def setUp(self):
         collect = snapshot.collect
-        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues")}
+        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues", "pr_files", "load_fork_only", "load_classify")}
         collect.repo_issues = lambda client, repo: {1: issue(), 2: issue("closed")}
         collect.project_issues = lambda client, login, number: {1: {"state": "open", "priority": 3, "blocked_by": []}}
         collect.add_blockers = lambda client, repo, issues: None
@@ -33,12 +33,13 @@ class Build(unittest.TestCase):
         collect.upstream_prs = lambda client, upstream, owner: {}
         collect.github_totals = lambda client, fork, upstream, owner: {"fork_issues": 2}
         collect.upstream_open_issues = lambda client, upstream, owner: {900: {"node_id": "I_900", "title": "u"}}
-        collect.images_touched = lambda client, repo, number, classify: ["frontend"]
+        collect.pr_files = lambda client, repo, number: ["frontend/a.tsx"]
+        collect.load_classify = lambda: (lambda files: {"frontend": True})
+        collect.load_fork_only = lambda: (lambda files: False)
         self.light = snapshot.light_meta
         self.meta = snapshot.pr_meta
         snapshot.pr_meta = lambda client, config, number, pr, upstream: {"images_touched": [], "upstream_head_sha": "h", "upstream_clean": True}
         snapshot.label_events = lambda client, repo, number: []
-        snapshot.collect.load_classify = lambda: None
 
     def tearDown(self):
         for name, value in self.saved.items():
@@ -55,6 +56,7 @@ class Build(unittest.TestCase):
         data = snapshot.build(None, lambda: None, CONFIG, CLOCK)
         self.assertEqual(data["pr_meta"][11]["images_touched"], ["frontend"])
         self.assertFalse(data["pr_meta"][11]["upstream_clean"])
+        self.assertFalse(data["pr_meta"][11]["only_fork_paths"])
 
     def test_every_source_records_when_it_was_read(self):
         data = snapshot.build(None, lambda: None, CONFIG, CLOCK)

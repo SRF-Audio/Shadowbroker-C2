@@ -109,6 +109,7 @@ query($owner:String!,$name:String!,$after:String){
     pageInfo{hasNextPage endCursor}
     nodes{
       id number title state isDraft merged mergedAt headRefName headRefOid
+      author{__typename login}
       mergeCommit{oid}
       closingIssuesReferences(first:10){nodes{number}}
       commits(last:1){nodes{commit{statusCheckRollup{state}}}}
@@ -224,6 +225,7 @@ def fork_prs(client, owner, name):
         result[node["number"]] = {
             "node_id": node["id"],
             "title": node["title"],
+            "author_type": (node.get("author") or {}).get("__typename"),
             "merged_at": node["mergedAt"],
             "state": node["state"].lower(),
             "draft": node["isDraft"],
@@ -341,10 +343,21 @@ def upstream_prs(client, upstream, fork_owner):
     return result
 
 
+def pr_files(client, repo, number):
+    return [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files", keep=pick("filename"))]
+
+
 def images_touched(client, repo, number, classify):
-    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files", keep=pick("filename"))]
-    groups = classify(names)
+    groups = classify(pr_files(client, repo, number))
     return [name for name in ("frontend", "backend") if groups.get(name)]
+
+
+def load_fork_only():
+    spec = importlib.util.spec_from_file_location("clean_check", ROOT / "tooling" / "upstream" / "clean_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    patterns = module.load_fork_paths()
+    return lambda files: bool(files) and all(module.is_fork_path(name, patterns) for name in files)
 
 
 def ancestry(client, repo):

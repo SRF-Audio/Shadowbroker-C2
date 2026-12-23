@@ -152,6 +152,14 @@ class Completeness(unittest.TestCase):
         self.assertTrue(all(path.startswith("search/issues?q=") for path in asked))
 
 
+class ForkOnly(unittest.TestCase):
+    def test_a_change_is_fork_only_when_every_file_is_on_a_fork_path(self):
+        only = collect.load_fork_only()
+        self.assertTrue(only(["tooling/status/table.py", "AGENTS.md"]))
+        self.assertFalse(only(["tooling/status/table.py", "frontend/src/app/page.tsx"]))
+        self.assertFalse(only([]))
+
+
 class Parsing(unittest.TestCase):
     def test_project_issues_reads_priority_and_state(self):
         class Fake:
