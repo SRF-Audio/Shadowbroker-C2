@@ -135,5 +135,5 @@ The workflow authenticates with a classic personal access token with only the `p
 
 ## Map rendering cost
 
-- The map canvas is created without multisampling on the flat map (`frontend/src/components/map/canvasAttributes.ts`). Multisampling on a canvas that redraws thousands of icons roughly halves the frame rate; the globe keeps it for its 3D shapes. The setting is fixed when the map is created, so a switch from flat to globe within one session keeps the flat canvas until reload.
+- The map canvas is created without multisampling on the flat map (`frontend/src/components/map/canvasAttributes.ts`). Multisampling on a canvas that redraws thousands of icons roughly halves the frame rate; the globe keeps it for its 3D shapes. Canvas attributes cannot change after creation, so `Map` is keyed by projection and is rebuilt on a switch between flat and globe, keeping the camera, and the globe layer instances are recreated with it.
 - Measure rendering changes before and after with the same mock data (thousands of flights, ships and satellites) and compare frame rate and main-thread time.
