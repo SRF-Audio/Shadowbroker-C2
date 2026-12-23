@@ -33,7 +33,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 ### Open pull requests
 
 - [#363](https://github.com/SRF-Audio/ShadowBroker-C2/pull/363) Stop concurrency from cancelling required CI checks (ready for review)
-- [#365](https://github.com/SRF-Audio/ShadowBroker-C2/pull/365) Probe: same commit as PR 363 (closing) (draft)
 - [#367](https://github.com/SRF-Audio/ShadowBroker-C2/pull/367) Freeze the clock in altitude objects layer tests (ready for review)
 - [#368](https://github.com/SRF-Audio/ShadowBroker-C2/pull/368) Show earthquake depth, time and USGS link (ready for review)
 - [#369](https://github.com/SRF-Audio/ShadowBroker-C2/pull/369) Fix satellite stepping on the flat map (ready for review)
