@@ -21,7 +21,7 @@ export interface FlightBase {
   aircraft_category?: string;
   nac_p?: number;
   _seen_at?: number;
-  /** When the position was taken, epoch seconds (OpenSky time_position). */
+  /** When the position was observed at the source, epoch seconds. */
   pos_ts?: number | null;
   /** Ground elevation (m) under a low aircraft near a high airport; heights are above sea level. */
   gnd?: number;
@@ -115,6 +115,7 @@ export interface Ship {
   imo?: number;
   country: string;
   ais_type_code?: number;
+  pos_ts?: number | null;
   _updated?: number;
   estimated?: boolean;
   source?: string;

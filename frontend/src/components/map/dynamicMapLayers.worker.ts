@@ -214,6 +214,13 @@ function flightDisplayLabel(f: Flight): string {
   return '';
 }
 
+type FilterableFlight = Flight & {
+  airline_code?: string;
+  military_type?: string;
+  alert_category?: string;
+  alert_operator?: string;
+};
+
 function buildFlightLayerGeoJSONWorker(
   flights: Flight[] | undefined,
   config: FlightLayerConfig,
@@ -397,6 +404,7 @@ function buildShipsGeoJSONWorker(
         baseLat: s.lat,
         baseLng: s.lng,
         spd: typeof s.sog === 'number' ? s.sog : null,
+        ts: typeof s.pos_ts === 'number' ? s.pos_ts : null,
         hdg: rotation,
       },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
@@ -472,7 +480,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   }
 
   const has = (key: string) => f[key] && f[key].length > 0;
-  const set = (key: string) => new Set(f[key]);
+  const set = (key: string): Set<string | undefined> => new Set(f[key]);
 
   // ── Commercial flights ──
   let commercial = dynamicData.commercialFlights;
@@ -480,7 +488,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
     const depSet = has('commercial_departure') ? set('commercial_departure') : null;
     const arrSet = has('commercial_arrival') ? set('commercial_arrival') : null;
     const airSet = has('commercial_airline') ? set('commercial_airline') : null;
-    commercial = commercial.filter((fl: any) => {
+    commercial = commercial.filter((fl: FilterableFlight) => {
       if (depSet && !depSet.has(fl.origin_name)) return false;
       if (arrSet && !arrSet.has(fl.dest_name)) return false;
       if (airSet && !airSet.has(fl.airline_code)) return false;
@@ -493,7 +501,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (private_ && (has('private_callsign') || has('private_aircraft_type'))) {
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
-    private_ = private_.filter((fl: any) => {
+    private_ = private_.filter((fl: FilterableFlight) => {
       if (csSet && !csSet.has(fl.callsign) && !csSet.has(fl.registration)) return false;
       if (typeSet && !typeSet.has(fl.model)) return false;
       return true;
@@ -505,7 +513,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (jets && (has('private_callsign') || has('private_aircraft_type'))) {
     const csSet = has('private_callsign') ? set('private_callsign') : null;
     const typeSet = has('private_aircraft_type') ? set('private_aircraft_type') : null;
-    jets = jets.filter((fl: any) => {
+    jets = jets.filter((fl: FilterableFlight) => {
       if (csSet && !csSet.has(fl.callsign) && !csSet.has(fl.registration)) return false;
       if (typeSet && !typeSet.has(fl.model)) return false;
       return true;
@@ -517,7 +525,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (military && (has('military_country') || has('military_aircraft_type'))) {
     const countrySet = has('military_country') ? set('military_country') : null;
     const typeSet = has('military_aircraft_type') ? set('military_aircraft_type') : null;
-    military = military.filter((fl: any) => {
+    military = military.filter((fl: FilterableFlight) => {
       if (countrySet && !countrySet.has(fl.country)) return false;
       if (typeSet && !typeSet.has(fl.military_type)) return false;
       return true;
@@ -529,7 +537,7 @@ function applyFilters(activeFilters: Record<string, string[]> | undefined) {
   if (tracked && (has('tracked_category') || has('tracked_owner'))) {
     const catSet = has('tracked_category') ? set('tracked_category') : null;
     const ownSet = has('tracked_owner') ? set('tracked_owner') : null;
-    tracked = tracked.filter((fl: any) => {
+    tracked = tracked.filter((fl: FilterableFlight) => {
       if (catSet && !catSet.has(fl.alert_category)) return false;
       if (ownSet && !ownSet.has(fl.alert_operator)) return false;
       return true;
