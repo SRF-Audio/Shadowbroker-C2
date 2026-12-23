@@ -7,9 +7,11 @@ import traceback
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import project_sync
 import snapshot as snap
 
 CACHE_SECONDS = 45
+SYNC_SECONDS = 300
 
 
 FAVICON = (
@@ -53,6 +55,10 @@ class Service:
         self.error = None
         self.client_log_minute = 0
         self.client_log_count = 0
+        self.snapshot = None
+        self.sync_mode = config.get("sync")
+        self.sync_error = None
+        self.sync_at = 0.0
 
     def deploy(self):
         namespace = self.config["namespace"]
@@ -66,6 +72,7 @@ class Service:
         now = datetime.now(UTC)
         snapshot = snap.build(self.client, self.deploy, self.config)
         snapshot["heartbeat_at"] = now.isoformat()
+        self.snapshot = snapshot
         ancestor = snap.collect.ancestry(self.client, self.config["fork"])
         rows = snap.table.build_rows(snapshot, ancestor, self.config["owner"], now)
         committed = self.committed()
@@ -74,6 +81,8 @@ class Service:
             "warnings": [],
             "fork": self.config["fork"],
             "upstream": self.config["upstream"],
+            "sources": snapshot["sources"],
+            "coverage": snap.table.coverage(rows, snapshot),
         }
         return rows, committed, meta
 
@@ -117,9 +126,25 @@ class Service:
             limits=dict(getattr(self.client, "limits", {})),
         )
 
+    def sync(self):
+        if self.sync_mode not in ("write", "dry") or self.snapshot is None or time.time() - self.sync_at < SYNC_SECONDS:
+            return
+        self.sync_at = time.time()
+        try:
+            change, done = project_sync.run(self.client, self.snapshot, self.config, datetime.now(UTC), self.sync_mode == "write")
+        except REFRESH_ERRORS as error:
+            with self.lock:
+                self.sync_error = {"message": str(error), "at": datetime.now(UTC).isoformat()}
+            log("sync_failed", level="error", error_type=type(error).__name__, message=str(error))
+            return
+        with self.lock:
+            self.sync_error = None
+        log("sync_ok", mode=self.sync_mode, added=len(change["add_items"]), in_project=change["items_in_project"], wanted=change["wanted_items"], left_out=change["left_out"])
+
     def run(self):
         while True:
             self.refresh()
+            self.sync()
             time.sleep(self.refresh_seconds)
 
     def start(self):
@@ -133,6 +158,8 @@ class Service:
             meta = dict(meta, limits=dict(self.client.limits))
             if self.error:
                 meta["warnings"] = [f"Refresh failed at {self.error['at']}: {self.error['message']}. Showing data from {meta['generated_at']}."]
+            if self.sync_error:
+                meta["warnings"] = meta["warnings"] + [f"Project sync failed at {self.sync_error['at']}: {self.sync_error['message']}."]
             return rows, committed, meta
 
 

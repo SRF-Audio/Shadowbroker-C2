@@ -68,6 +68,53 @@ class Refresh(unittest.TestCase):
         self.assertEqual(service.error["message"], "boom")
 
 
+class Sync(unittest.TestCase):
+    def service(self, mode):
+        service = Fake([snapshot("t1")])
+        service.config = {"sync": mode}
+        service.sync_mode = mode
+        service.snapshot = {}
+        service.refresh()
+        return service
+
+    def run_sync(self, service, result):
+        calls = []
+
+        def run(client, snap, config, now, write):
+            calls.append(write)
+            if isinstance(result, Exception):
+                raise result
+            return {"add_items": [], "items_in_project": 0, "wanted_items": 0, "left_out": {}}, None
+
+        original = server.project_sync.run
+        server.project_sync.run = run
+        try:
+            service.sync()
+        finally:
+            server.project_sync.run = original
+        return calls
+
+    def test_sync_is_off_unless_configured(self):
+        self.assertEqual(self.run_sync(self.service(None), None), [])
+
+    def test_write_mode_writes_and_dry_mode_does_not(self):
+        self.assertEqual(self.run_sync(self.service("write"), None), [True])
+        self.assertEqual(self.run_sync(self.service("dry"), None), [False])
+
+    def test_sync_runs_at_most_once_per_interval(self):
+        service = self.service("write")
+        self.run_sync(service, None)
+        self.assertEqual(self.run_sync(service, None), [])
+
+    def test_a_failed_sync_shows_as_a_warning_and_clears_on_success(self):
+        service = self.service("write")
+        self.run_sync(service, RuntimeError("no scope"))
+        self.assertIn("no scope", service.current()[2]["warnings"][0])
+        service.sync_at = 0.0
+        self.run_sync(service, None)
+        self.assertEqual(service.current()[2]["warnings"], [])
+
+
 class Logging(unittest.TestCase):
     def capture(self, action):
         import contextlib

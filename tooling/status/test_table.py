@@ -62,6 +62,14 @@ def snapshot(**over):
     return base
 
 
+def pr(number_issues=(), merged=True, state=None, head="fix/x", merged_at="2026-12-20T00:00:00Z", sha="m1"):
+    base = fork_pr(merged=merged, head=head, sha=sha, issues=number_issues)
+    base["merged_at"] = merged_at if merged else None
+    if state:
+        base["state"] = state
+    return base
+
+
 def only(rows):
     assert len(rows) == 1
     return rows[0]
@@ -237,10 +245,12 @@ class KubernetesClient(unittest.TestCase):
         self.assertIsNone(row["issue"])
         self.assertEqual(row["next_owner"], "Agent")
 
-    def test_merged_upstream_pr_gets_no_extra_row(self):
+    def test_merged_upstream_pr_without_a_fork_pr_still_has_a_row(self):
         up = {"state": "closed", "draft": False, "merged": True, "head_ref": "fix/zz", "head_sha": "m1", "review": "", "issues": []}
         snap = snapshot(upstream_prs={816: up})
-        self.assertEqual(len(table.build_rows(snap, is_ancestor, "owner", NOW)), 1)
+        rows = table.build_rows(snap, is_ancestor, "owner", NOW)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([r for r in rows if r["upstream_pr"] == 816][0]["upstream_pr_status"], "merged")
 
     def upstream_row(self, **over):
         up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/a-upstream", "head_sha": "m1", "review": "", "issues": [], "review_stale": False}
@@ -276,6 +286,53 @@ class KubernetesClient(unittest.TestCase):
         snap = snapshot(issues={}, fork_prs={}, upstream_prs={798: up})
         row = only(table.build_rows(snap, is_ancestor, "owner", NOW))
         self.assertEqual((row["next_owner"], row["next"]), ("Agent", "address the requested changes"))
+
+
+class Completeness(unittest.TestCase):
+    def build(self, **over):
+        snap = snapshot(**over)
+        snap.setdefault("totals", {})
+        return snap, table.build_rows(snap, is_ancestor, "owner", NOW)
+
+    def test_issue_outside_the_project_still_has_a_row(self):
+        snap, rows = self.build(issues={1: issue(), 2: {**issue(priority=None), "in_project": False}}, fork_prs={})
+        self.assertEqual(sorted(r["issue"] for r in rows), [1, 2])
+
+    def test_closed_issue_without_a_pr_has_a_row(self):
+        snap, rows = self.build(issues={1: issue(state="closed")}, fork_prs={})
+        self.assertEqual((rows[0]["issue"], rows[0]["next"]), (1, "done"))
+
+    def test_merged_pr_beats_a_later_closed_pr_of_the_same_issue(self):
+        prs = {152: pr((7,), merged=True, head="fix/a", merged_at="2026-12-11T00:00:00Z"), 212: pr((7,), merged=False, state="closed", head="fix/a")}
+        snap, rows = self.build(issues={7: issue(state="closed")}, fork_prs=prs)
+        row = only(rows)
+        self.assertEqual((row["fork_pr"], row["fork_prs"]), (152, [152, 212]))
+
+    def test_replaced_prs_fold_into_the_issue_row(self):
+        prs = {367: pr((366,), merged=False, state="closed", head="claude/x"), 377: pr((366,), head="fix/y-upstream")}
+        snap, rows = self.build(issues={366: issue(state="closed")}, fork_prs=prs)
+        row = only(rows)
+        self.assertEqual((row["fork_pr"], row["fork_prs"]), (377, [367, 377]))
+
+    def test_merged_pr_without_an_issue_has_its_own_row(self):
+        snap, rows = self.build(issues={}, fork_prs={50: pr((), head="feature/z")}, pr_meta={50: {"images_touched": [], "upstream_head_sha": "m1", "upstream_clean": False}})
+        row = only(rows)
+        self.assertEqual((row["kind"], row["issue"], row["fork_pr"]), ("change", None, 50))
+        self.assertEqual(row["next_owner"], "None")
+
+    def test_closed_unmerged_pr_without_an_issue_gets_no_row(self):
+        snap, rows = self.build(issues={}, fork_prs={50: pr((), merged=False, state="closed")})
+        self.assertEqual(rows, [])
+
+    def test_coverage_counts_issues_and_prs_against_github_totals(self):
+        snap = snapshot(issues={1: {**issue(), "created_at": "x"}, 2: {**issue(), "created_at": "x"}}, fork_prs={10: pr((1,)), 11: pr((), head="fix/q")}, pr_meta={11: {"images_touched": [], "upstream_head_sha": "m1", "upstream_clean": False}})
+        snap["totals"] = {"fork_issues": 3, "fork_prs_merged": 2, "fork_prs_open": 0, "upstream_prs": 0}
+        rows = table.build_rows(snap, is_ancestor, "owner", NOW)
+        found = table.coverage(rows, snap)
+        self.assertFalse(found["fork issues"]["ok"])
+        self.assertEqual((found["fork issues"]["github"], found["fork issues"]["rows"]), (3, 2))
+        self.assertTrue(found["merged fork PRs"]["ok"])
+        self.assertTrue(found["upstream PRs from the fork"]["ok"])
 
 
 if __name__ == "__main__":

@@ -120,6 +120,46 @@ class Client(unittest.TestCase):
         self.assertEqual(seen["Authorization"], "Bearer secret")
 
 
+class Completeness(unittest.TestCase):
+    def test_repo_issues_drop_pull_requests_and_keep_closed_ones(self):
+        class Fake:
+            def pages(self, path, keep=None):
+                self.path = path
+                items = [
+                    {"number": 1, "node_id": "I_1", "state": "open", "title": "a", "pull_request": None, "created_at": "c", "closed_at": None},
+                    {"number": 2, "node_id": "I_2", "state": "closed", "title": "b", "pull_request": None, "created_at": "c", "closed_at": "d"},
+                    {"number": 3, "node_id": "I_3", "state": "open", "title": "p", "pull_request": {"url": "u"}, "created_at": "c", "closed_at": None},
+                ]
+                return [keep(i) for i in items]
+
+        fake = Fake()
+        found = collect.repo_issues(fake, "o/r")
+        self.assertEqual(sorted(found), [1, 2])
+        self.assertIn("state=all", fake.path)
+        self.assertFalse(found[1]["in_project"])
+
+    def test_github_totals_ask_the_search_endpoint_for_each_count(self):
+        asked = []
+
+        class Fake:
+            def get(self, path, keep=None):
+                asked.append(path)
+                return {"total_count": 7}
+
+        totals = collect.github_totals(Fake(), "o/f", "u/r", "me")
+        self.assertEqual(totals["fork_issues"], 7)
+        self.assertEqual(len(asked), 6)
+        self.assertTrue(all(path.startswith("search/issues?q=") for path in asked))
+
+
+class ForkOnly(unittest.TestCase):
+    def test_a_change_is_fork_only_when_every_file_is_on_a_fork_path(self):
+        only = collect.load_fork_only()
+        self.assertTrue(only(["tooling/status/table.py", "AGENTS.md"]))
+        self.assertFalse(only(["tooling/status/table.py", "frontend/src/app/page.tsx"]))
+        self.assertFalse(only([]))
+
+
 class Parsing(unittest.TestCase):
     def test_project_issues_reads_priority_and_state(self):
         class Fake:
@@ -165,7 +205,7 @@ class Parsing(unittest.TestCase):
 
     def test_upstream_prs_read_reviews_from_the_reviews_endpoint(self):
         node = {
-            "number": 795, "state": "OPEN", "isDraft": False, "merged": False, "headRefName": "b",
+            "id": "PR_x", "number": 795, "title": "t", "mergedAt": None, "state": "OPEN", "isDraft": False, "merged": False, "headRefName": "b",
             "headRefOid": "new", "reviewDecision": "CHANGES_REQUESTED",
             "headRepositoryOwner": {"login": "Fork"}, "closingIssuesReferences": {"nodes": []},
         }

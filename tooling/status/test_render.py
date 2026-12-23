@@ -30,6 +30,9 @@ def row(**over):
         "next_owner": "Owner",
         "next": "merge",
         "problem": None,
+        "title": "A fix",
+        "in_project": True,
+        "fork_prs": [10],
     }
     base.update(over)
     return base
@@ -49,7 +52,8 @@ class Render(unittest.TestCase):
         committed = [render.published(row())]
         self.assertEqual(render.readme_status(row(), committed), "current")
         self.assertEqual(render.readme_status(row(upstream_pr=816), committed), "missing")
-        self.assertEqual(render.readme_status(row(issue_state="closed"), committed), "stale")
+        self.assertEqual(render.readme_status(row(upstream_pr_state="open", issue_state="closed"), committed), "stale")
+        self.assertEqual(render.readme_status(row(issue_state="closed"), committed), "not listed")
         self.assertEqual(render.readme_status(row(issue=6), committed), "missing")
         self.assertEqual(render.readme_status(row(), None), "not generated")
 
@@ -59,7 +63,7 @@ class Render(unittest.TestCase):
 
     def test_page_has_every_element_the_poll_swaps_and_a_version(self):
         page = render.page([row()], None, META)
-        for needle in ("id='top'", "id='banner'", "class='wrap'", "name='page-version' content='" + render.page_version() + "'"):
+        for needle in ("id='top'", "id='banner'", "id='sources'", "class='wrap'", "name='page-version' content='" + render.page_version() + "'"):
             self.assertIn(needle, page)
 
     def test_poll_reloads_once_when_the_server_page_lacks_an_element(self):

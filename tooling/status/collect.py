@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -107,7 +108,8 @@ query($owner:String!,$name:String!,$after:String){
   repository(owner:$owner,name:$name){pullRequests(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){
     pageInfo{hasNextPage endCursor}
     nodes{
-      number state isDraft merged headRefName headRefOid
+      id number title state isDraft merged mergedAt headRefName headRefOid
+      author{__typename login}
       mergeCommit{oid}
       closingIssuesReferences(first:10){nodes{number}}
       commits(last:1){nodes{commit{statusCheckRollup{state}}}}
@@ -119,7 +121,7 @@ query($owner:String!,$name:String!,$after:String){
   repository(owner:$owner,name:$name){pullRequests(first:100,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){
     pageInfo{hasNextPage endCursor}
     nodes{
-      number state isDraft merged headRefName headRefOid reviewDecision
+      id number title state isDraft merged mergedAt headRefName headRefOid reviewDecision
       headRepositoryOwner{login}
       closingIssuesReferences(first:10){nodes{number}}
     }}}}
@@ -175,13 +177,56 @@ def add_blockers(client, repo, issues):
             issues.setdefault(item["number"], {"state": item["state"], "priority": None, "blocked_by": []})
 
 
+def repo_issues(client, repo):
+    items = client.pages(f"repos/{repo}/issues?state=all", keep=pick("number", "node_id", "state", "title", "pull_request", "created_at", "closed_at"))
+    return {
+        item["number"]: {
+            "node_id": item["node_id"],
+            "state": item["state"],
+            "title": item["title"],
+            "priority": None,
+            "blocked_by": [],
+            "in_project": False,
+            "created_at": item["created_at"],
+            "closed_at": item["closed_at"],
+        }
+        for item in items
+        if not item["pull_request"]
+    }
+
+
+def upstream_open_issues(client, upstream, owner):
+    items = client.pages(f"repos/{upstream}/issues?state=open&creator={owner}", keep=pick("number", "node_id", "title", "pull_request"))
+    return {item["number"]: {"node_id": item["node_id"], "title": item["title"]} for item in items if not item["pull_request"]}
+
+
+def search_total(client, query):
+    return client.get("search/issues?" + urllib.parse.urlencode({"q": query, "per_page": 1}), keep=pick("total_count"))["total_count"]
+
+
+def github_totals(client, fork, upstream, owner):
+    queries = {
+        "fork_issues": f"repo:{fork} is:issue",
+        "fork_issues_open": f"repo:{fork} is:issue is:open",
+        "fork_prs": f"repo:{fork} is:pr",
+        "fork_prs_merged": f"repo:{fork} is:pr is:merged",
+        "fork_prs_open": f"repo:{fork} is:pr is:open",
+        "upstream_prs": f"repo:{upstream} is:pr author:{owner}",
+    }
+    return {name: search_total(client, query) for name, query in queries.items()}
+
+
 def fork_prs(client, owner, name):
-    nodes = pages(client, FORK_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    nodes = pages(client, FORK_PR_QUERY, ["repository", "pullRequests"], limit=10000, owner=owner, name=name)
     result = {}
     for node in nodes:
         commit = node["commits"]["nodes"]
         rollup = commit[0]["commit"]["statusCheckRollup"] if commit else None
         result[node["number"]] = {
+            "node_id": node["id"],
+            "title": node["title"],
+            "author_type": (node.get("author") or {}).get("__typename"),
+            "merged_at": node["mergedAt"],
             "state": node["state"].lower(),
             "draft": node["isDraft"],
             "merged": node["merged"],
@@ -266,7 +311,7 @@ def open_pr_facts(client, upstream, node, fork_owner):
 
 def upstream_prs(client, upstream, fork_owner):
     owner, name = upstream.split("/")
-    nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], owner=owner, name=name)
+    nodes = pages(client, UPSTREAM_PR_QUERY, ["repository", "pullRequests"], limit=10000, owner=owner, name=name)
     nodes = [
         n for n in nodes
         if n["headRepositoryOwner"] and n["headRepositoryOwner"]["login"].lower() == fork_owner.lower()
@@ -280,6 +325,9 @@ def upstream_prs(client, upstream, fork_owner):
     for node in nodes:
         asking = [r for r in node["latestReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
         result[node["number"]] = {
+            "node_id": node["id"],
+            "title": node["title"],
+            "merged_at": node["mergedAt"],
             "state": node["state"].lower(),
             "draft": node["isDraft"],
             "merged": node["merged"],
@@ -295,10 +343,21 @@ def upstream_prs(client, upstream, fork_owner):
     return result
 
 
+def pr_files(client, repo, number):
+    return [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files", keep=pick("filename"))]
+
+
 def images_touched(client, repo, number, classify):
-    names = [f["filename"] for f in client.pages(f"repos/{repo}/pulls/{number}/files", keep=pick("filename"))]
-    groups = classify(names)
+    groups = classify(pr_files(client, repo, number))
     return [name for name in ("frontend", "backend") if groups.get(name)]
+
+
+def load_fork_only():
+    spec = importlib.util.spec_from_file_location("clean_check", ROOT / "tooling" / "upstream" / "clean_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    patterns = module.load_fork_paths()
+    return lambda files: bool(files) and all(module.is_fork_path(name, patterns) for name in files)
 
 
 def ancestry(client, repo):
