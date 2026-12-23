@@ -672,6 +672,8 @@ export interface CorrelationAlert {
   title?: string;
   body?: string;
   category?: string;
+  type_label?: string;
+  category_label?: string;
   source?: string;
 }
 

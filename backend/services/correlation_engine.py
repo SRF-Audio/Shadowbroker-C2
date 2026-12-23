@@ -736,6 +736,36 @@ def _auto_pin_correlations(alerts: list[dict]) -> int:
 # ---------------------------------------------------------------------------
 
 
+ALERT_TYPE_LABELS = {
+    "contradiction": "POSSIBLE CONTRADICTION",
+    "rf_anomaly": "RF ANOMALY",
+    "military_buildup": "MILITARY BUILDUP",
+    "infra_cascade": "INFRASTRUCTURE CASCADE",
+    "analysis_zone": "AGENT ANALYSIS",
+}
+
+ALERT_CATEGORY_LABELS = {
+    "contradiction": "CONTRADICTION",
+    "analysis": "ANALYSIS",
+    "warning": "WARNING",
+    "observation": "OBSERVATION",
+    "hypothesis": "HYPOTHESIS",
+}
+
+
+def _with_labels(alert: dict) -> dict:
+    labelled = dict(alert)
+    labelled["type_label"] = ALERT_TYPE_LABELS.get(
+        str(alert.get("type") or ""), str(alert.get("type") or "").upper()
+    )
+    category = alert.get("category")
+    if category:
+        labelled["category_label"] = ALERT_CATEGORY_LABELS.get(
+            str(category), str(category).upper()
+        )
+    return labelled
+
+
 def compute_correlations(data: dict) -> list[dict]:
     """Run all correlation detectors and return merged alert list."""
     alerts: list[dict] = []
@@ -764,6 +794,8 @@ def compute_correlations(data: dict) -> list[dict]:
         alerts.extend(get_live_zones())
     except Exception as e:
         logger.error("Analysis zone merge error: %s", e)
+
+    alerts = [_with_labels(a) for a in alerts]
 
     rf = sum(1 for a in alerts if a["type"] == "rf_anomaly")
     mil = sum(1 for a in alerts if a["type"] == "military_buildup")

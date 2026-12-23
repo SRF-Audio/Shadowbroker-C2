@@ -11,20 +11,20 @@ export interface CorrelationPopupProps {
   onClose: () => void;
 }
 
-const TYPE_LABELS: Record<string, { label: string; color: string; border: string }> = {
-  contradiction: { label: 'POSSIBLE CONTRADICTION', color: 'text-amber-400', border: 'border-amber-500/50' },
-  rf_anomaly: { label: 'RF ANOMALY', color: 'text-gray-400', border: 'border-gray-500/50' },
-  military_buildup: { label: 'MILITARY BUILDUP', color: 'text-red-400', border: 'border-red-500/50' },
-  infra_cascade: { label: 'INFRASTRUCTURE CASCADE', color: 'text-blue-400', border: 'border-blue-500/50' },
-  analysis_zone: { label: 'AGENT ANALYSIS', color: 'text-cyan-400', border: 'border-cyan-500/50' },
+const TYPE_STYLES: Record<string, { color: string; border: string }> = {
+  contradiction: { color: 'text-amber-400', border: 'border-amber-500/50' },
+  rf_anomaly: { color: 'text-gray-400', border: 'border-gray-500/50' },
+  military_buildup: { color: 'text-red-400', border: 'border-red-500/50' },
+  infra_cascade: { color: 'text-blue-400', border: 'border-blue-500/50' },
+  analysis_zone: { color: 'text-cyan-400', border: 'border-cyan-500/50' },
 };
 
-const CATEGORY_LABELS: Record<string, { label: string; color: string }> = {
-  contradiction: { label: 'CONTRADICTION', color: 'text-amber-400' },
-  analysis: { label: 'ANALYSIS', color: 'text-cyan-400' },
-  warning: { label: 'WARNING', color: 'text-red-400' },
-  observation: { label: 'OBSERVATION', color: 'text-blue-400' },
-  hypothesis: { label: 'HYPOTHESIS', color: 'text-purple-400' },
+const CATEGORY_COLORS: Record<string, string> = {
+  contradiction: 'text-amber-400',
+  analysis: 'text-cyan-400',
+  warning: 'text-red-400',
+  observation: 'text-blue-400',
+  hypothesis: 'text-purple-400',
 };
 
 const CONTEXT_COLORS: Record<string, string> = {
@@ -41,7 +41,7 @@ const SEVERITY_BADGES: Record<string, { bg: string; text: string }> = {
 };
 
 export function CorrelationPopup({ alert, onClose }: CorrelationPopupProps) {
-  const meta = TYPE_LABELS[alert.type] || TYPE_LABELS.contradiction;
+  const meta = TYPE_STYLES[alert.type] || TYPE_STYLES.contradiction;
   const sevBadge = SEVERITY_BADGES[alert.severity] || SEVERITY_BADGES.low;
   const isContradiction = alert.type === 'contradiction';
   const isAnalysisZone = alert.type === 'analysis_zone';
@@ -83,15 +83,15 @@ export function CorrelationPopup({ alert, onClose }: CorrelationPopupProps) {
                 </div>
                 {alert.category && (
                   <div className="text-[11px] font-mono tracking-widest mt-0.5">
-                    <span className={CATEGORY_LABELS[alert.category]?.color || 'text-cyan-400'}>
-                      {CATEGORY_LABELS[alert.category]?.label || alert.category.toUpperCase()}
+                    <span className={CATEGORY_COLORS[alert.category] || 'text-cyan-400'}>
+                      {alert.category_label || alert.category.toUpperCase()}
                     </span>
                   </div>
                 )}
               </>
             ) : (
               <div className={`map-popup-title ${meta.color}`}>
-                !! {meta.label} !!
+                !! {alert.type_label || alert.type.toUpperCase()} !!
               </div>
             )}
           </div>
