@@ -170,6 +170,8 @@ export interface Satellite {
   id: number;
   name: string;
   mission: SatelliteMission;
+  mission_label: string;
+  color: string;
   sat_type: string;
   country: string;
   wiki?: string;
