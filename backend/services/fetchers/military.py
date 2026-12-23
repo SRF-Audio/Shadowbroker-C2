@@ -10,8 +10,7 @@ from services.fetchers._store import latest_data, _data_lock, _mark_fresh
 from services.fetchers.emissions import get_emissions_info
 from services.fetchers.flight_observations import record_observation as _record_flight_observation
 from services.fetchers.plane_alert import enrich_with_plane_alert
-from services.fetchers.flights import _HELI_TYPES_BACKEND
-from services.fetchers.aircraft_types import describe_aircraft
+from services.fetchers.aircraft_types import describe_aircraft, is_helicopter_type
 from services.fetchers.ground_elevation import ground_for
 
 logger = logging.getLogger("services.data_fetcher")
@@ -108,13 +107,12 @@ _RECON_TYPES = _type_pattern(
 
 
 _ROTORCRAFT_EMITTER_CATEGORY = "A7"
-_MILITARY_HELI_DESIGNATOR = re.compile(r"^H(?!25)\d")
 
 
 def _is_helicopter(model: str, emitter_category: str) -> bool:
     if str(emitter_category or "").upper() == _ROTORCRAFT_EMITTER_CATEGORY:
         return True
-    return bool(_MILITARY_HELI_DESIGNATOR.match(model)) or model in _HELI_TYPES_BACKEND
+    return is_helicopter_type(model)
 
 
 def _classify_military_type(raw_model: str, emitter_category: str = "") -> str:
@@ -265,7 +263,7 @@ def fetch_military_flights():
 
                     mil_country, mil_force = _enrich_country(icao_hex, f.get("flag", ""))
                     mil_cat = _classify_military_type(f.get("t", "UNKNOWN"), f.get("category", ""))
-                    identity = describe_aircraft(icao_hex, f.get("t", ""), f.get("dbFlags"), f.get("r", ""))
+                    identity = describe_aircraft(icao_hex, f.get("t", ""), f.get("dbFlags"), f.get("r", ""), f.get("category", ""))
                     identity["is_military"] = True
 
                     military_flights.append({

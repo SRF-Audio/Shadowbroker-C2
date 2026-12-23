@@ -55,6 +55,27 @@ class TestEnrichCountry:
         assert _enrich_country("720000", "Unknown") == ("North Korea", "KPAF")
 
 
+@pytest.fixture(autouse=True)
+def type_table(monkeypatch):
+    from services.fetchers import aircraft_types
+
+    monkeypatch.setattr(
+        aircraft_types,
+        "_types_by_code",
+        aircraft_types.parse_types(
+            {
+                "H60": ["SIKORSKY UH-60 Black Hawk", "H2T", "M"],
+                "H64": ["BOEING AH-64 Apache", "H2T", "M"],
+                "EC35": ["EUROCOPTER EC-135", "H2T", "L"],
+                "A109": ["AGUSTA A-109", "H2T", "L"],
+                "H25A": ["BAE HS-125", "L2J", "M"],
+                "DH8D": ["DE HAVILLAND DHC-8-400", "L2T", "M"],
+                "V22": ["BELL-BOEING V-22 Osprey", "R2T", "M"],
+            }
+        ),
+    )
+
+
 class TestClassifyMilitaryType:
     @pytest.mark.parametrize("model,expected", [
         ("J-20", "fighter"),
@@ -116,6 +137,9 @@ class TestClassifyMilitaryType:
 class TestEmitterCategory:
     def test_rotorcraft_category_marks_heli_for_any_type(self):
         assert _classify_military_type("XYZ1", "A7") == "heli"
+
+    def test_tiltrotor_keeps_its_cargo_role(self):
+        assert _classify_military_type("V22") == "cargo"
 
     def test_other_category_does_not(self):
         assert _classify_military_type("DH8D", "A3") == "default"

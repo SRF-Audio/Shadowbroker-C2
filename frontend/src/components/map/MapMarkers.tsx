@@ -94,7 +94,7 @@ function trackedFlightLabel(f: TrackedFlight, zoom: number): { name: string; col
     'UNKNOWN';
   if (name === 'Private' || name === 'private') return null;
 
-  const grounded = isGrounded(f.alt, f.speed_knots, classifyAircraft(f.model, f.aircraft_category) === 'heli');
+  const grounded = isGrounded(f.alt, f.speed_knots, classifyAircraft(f.model, f.aircraft_class) === 'heli');
   return { name: String(name), color: grounded ? '#8ea3bf' : TRACKED_LABEL_COLOR_MAP[alertColor] || alertColor };
 }
 

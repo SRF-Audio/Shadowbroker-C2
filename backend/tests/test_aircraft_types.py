@@ -8,6 +8,11 @@ _TABLE = {
     "E3CF": ["BOEING E-3 Sentry (CFM56)", "L4J", "H"],
     "H60": ["SIKORSKY UH-60 Black Hawk", "H2T", "M"],
     "BE35": ["BEECH 35 Bonanza", "L1P", "L"],
+    "AT72": ["ATR 72", "L2T", "M"],
+    "MD90": ["MCDONNELL-DOUGLAS MD-90", "L2J", "M"],
+    "C172": ["CESSNA 172 Skyhawk", "L1P", "L"],
+    "V22": ["BELL-BOEING V-22 Osprey", "R2T", "M"],
+    "GLID": ["SCHLEICHER ASK-21", "L0-", "-"],
 }
 
 
@@ -37,9 +42,32 @@ def test_similar_codes_never_match_by_pattern():
     assert att.lookup_type("") is None
 
 
-def test_helicopter_comes_from_engine_class():
-    assert att.lookup_type("H60")["is_helicopter"] is True
-    assert att.lookup_type("E3CF")["is_helicopter"] is False
+@pytest.mark.parametrize(
+    "code,expected",
+    [
+        ("H60", "helicopter"),
+        ("V22", "tiltrotor"),
+        ("AT72", "turboprop"),
+        ("E3CF", "jet"),
+        ("MD90", "jet"),
+        ("C172", "piston"),
+        ("GLID", "other"),
+    ],
+)
+def test_aircraft_class_comes_from_the_icao_description(code, expected):
+    assert att.lookup_type(code)["aircraft_class"] == expected
+
+
+def test_md90_is_a_jet_and_not_a_helicopter():
+    assert att.is_helicopter_type("MD90") is False
+    assert att.is_helicopter_type("H60") is True
+    assert att.is_helicopter_type("V22") is False
+    assert att.is_helicopter_type("NOPE") is False
+
+
+def test_rotorcraft_emitter_category_makes_any_type_a_helicopter():
+    assert att.describe_aircraft("zzzzzz", "ZZZZ", None, "", "A7")["aircraft_class"] == "helicopter"
+    assert att.describe_aircraft("zzzzzz", "AT72", None, "", "A3")["aircraft_class"] == "turboprop"
 
 
 def test_civil_e35l_is_not_military_and_not_an_e3():
@@ -70,6 +98,7 @@ def test_missing_hex_gives_unknown_fields():
     assert identity == {
         "type_code": "",
         "type_name": "",
+        "aircraft_class": "",
         "is_military": False,
         "photo_key": "zzzzzz",
     }
@@ -121,6 +150,8 @@ def test_published_flight_carries_backend_resolved_identity(monkeypatch):
     assert flight["type_name"] == "EMBRAER EMB-135 Legacy"
     assert flight["is_military"] is False
     assert flight["photo_key"] == "N135XX"
+    assert flight["aircraft_class"] == "jet"
+    assert flight["aircraft_category"] == "plane"
 
 
 def test_published_flight_fills_type_from_airframe_table_when_feed_has_none(monkeypatch):
@@ -131,3 +162,17 @@ def test_published_flight_fills_type_from_airframe_table_when_feed_has_none(monk
     flight = published[0]
     assert flight["type_code"] == "E3CF"
     assert flight["is_military"] is True
+
+
+def test_published_helicopter_and_md90_categories_follow_the_type_table(monkeypatch):
+    heli = _published(
+        monkeypatch,
+        {"hex": "aaaaaa", "flight": "H1", "t": "H60", "lat": 40.0, "lon": -100.0, "alt_baro": 3000, "gs": 100.0},
+    )[0]
+    assert heli["aircraft_class"] == "helicopter"
+    assert heli["aircraft_category"] == "heli"
+    airliner = _published(
+        monkeypatch,
+        {"hex": "aaaaab", "flight": "M1", "t": "MD90", "lat": 40.0, "lon": -100.0, "alt_baro": 30000, "gs": 400.0},
+    )[0]
+    assert airliner["aircraft_category"] == "plane"
