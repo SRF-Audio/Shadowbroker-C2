@@ -14,7 +14,6 @@ case "$engine" in
   *) echo "unknown TOOLCHAIN_ENGINE: $engine" >&2; exit 2 ;;
 esac
 "${build[@]}" \
-  --build-arg "PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}" \
   -f "$root/tooling/toolchain/Dockerfile" \
   -t "$tag" \
   "$root"
