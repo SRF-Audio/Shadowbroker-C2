@@ -2059,7 +2059,7 @@ const MaplibreViewer = ({
     trackedFlightsGeoJSON && 'tracked-flights-layer',
     uavGeoJSON && 'uav-layer',
     newsGroundGeoJSON && 'news-ground-layer',
-    isGlobe && telegramOsintGeoJSON && 'telegram-osint-layer',
+    (isGlobe ? telegramOsintGeoJSON : telegramOsintGeoJSONPlaced) && 'telegram-osint-layer',
     gdeltGeoJSON && 'gdelt-layer',
     liveuaGeoJSON && 'liveuamap-layer',
     frontlineGeoJSON && 'ukraine-frontline-layer',
