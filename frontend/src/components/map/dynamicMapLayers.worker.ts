@@ -399,6 +399,7 @@ function buildShipsGeoJSONWorker(
         baseLat: s.lat,
         baseLng: s.lng,
         spd: typeof s.sog === 'number' ? s.sog : null,
+        ts: typeof s.pos_ts === 'number' ? s.pos_ts : null,
         hdg: rotation,
       },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },

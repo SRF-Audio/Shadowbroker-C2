@@ -3,19 +3,16 @@
 import { useCallback, useRef, useEffect, useState } from 'react';
 import { interpolatePosition } from '@/utils/positioning';
 import { INTERP_TICK_MS, MAX_INTERP_SECONDS } from '@/lib/constants';
+import { trackAgeSeconds } from '@/lib/trackAge';
 
-const MAX_POS_TS_AGE_MS = 600_000;
-const MAX_POS_TS_FUTURE_MS = 5_000;
+const MAX_SATELLITE_POS_AGE_MS = 600_000;
 
 export function satelliteAgeSeconds(
   posTs: number | null | undefined,
   nowMs: number,
   fallbackSeconds: number,
 ): number {
-  const posMs = typeof posTs === 'number' ? posTs * 1000 : NaN;
-  if (!Number.isFinite(posMs) || posMs > nowMs + MAX_POS_TS_FUTURE_MS) return fallbackSeconds;
-  if (nowMs - posMs > MAX_POS_TS_AGE_MS) return fallbackSeconds;
-  return Math.max(0, (nowMs - posMs) / 1000);
+  return trackAgeSeconds(posTs, nowMs, fallbackSeconds, MAX_SATELLITE_POS_AGE_MS);
 }
 
 export function wrapLongitude(lng: number): number {
@@ -62,8 +59,9 @@ export function useInterpolation() {
       alt?: number | null;
       true_track?: number;
       heading?: number;
+      pos_ts?: number | null;
     }): [number, number] => {
-      const dt = dtRef.current;
+      const dt = trackAgeSeconds(f.pos_ts, Date.now(), dtRef.current);
       if (!f.speed_knots || f.speed_knots <= 0 || dt <= 0) return [f.lng, f.lat];
       if (f.alt != null && f.alt <= 100) return [f.lng, f.lat];
       if (dt < 1) return [f.lng, f.lat];
@@ -90,8 +88,9 @@ export function useInterpolation() {
       sog?: number;
       cog?: number;
       heading?: number;
+      pos_ts?: number | null;
     }): [number, number] => {
-      const dt = dtRef.current;
+      const dt = trackAgeSeconds(s.pos_ts, Date.now(), dtRef.current);
       if (typeof s.sog !== 'number' || !s.sog || s.sog <= 0 || dt <= 0)
         return [s.lng, s.lat];
       const heading = (typeof s.cog === 'number' ? s.cog : 0) || s.heading || 0;

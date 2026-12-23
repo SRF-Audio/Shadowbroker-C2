@@ -556,6 +556,7 @@ def get_ais_vessels() -> list[dict]:
                     "destination": v.get("destination", "") or "UNKNOWN",
                     "imo": v.get("imo", 0),
                     "country": get_country_from_mmsi(mmsi),
+                    "pos_ts": v.get("pos_ts"),
                 }
             )
         return result
@@ -589,6 +590,7 @@ def ingest_ais_catcher(msgs: list[dict]) -> int:
                     heading = msg.get("heading", 511)
                     vessel["heading"] = heading if heading != 511 else vessel.get("cog", 0)
                     vessel["_updated"] = now
+                    vessel["pos_ts"] = now
                     vessel.pop("_stale_after_s", None)
                     _record_vessel_trail_locked(mmsi, lat, lon, vessel["sog"], now)
                     if msg.get("shipname"):
@@ -749,6 +751,7 @@ def _ais_stream_loop():
                         vessel["heading"] = heading if heading != 511 else report.get("Cog", 0)
                         now_ts = time.time()
                         vessel["_updated"] = now_ts
+                        vessel["pos_ts"] = now_ts
                         vessel.pop("_stale_after_s", None)
                         _record_vessel_trail_locked(mmsi, lat, lng, vessel["sog"], now_ts)
                         # Use metadata name if we don't have one yet

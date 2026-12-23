@@ -126,6 +126,7 @@ export interface Ship {
   imo?: number;
   country: string;
   ais_type_code?: number;
+  pos_ts?: number | null;
   _updated?: number;
   estimated?: boolean;
   source?: string;
