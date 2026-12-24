@@ -3,7 +3,7 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import { hoverRowText, type HoverSummary } from './hoverSummary';
 
-export type HoverTip = { x: number; y: number; summary: HoverSummary };
+export type HoverTip = { x: number; y: number; summary: HoverSummary; bullseye?: string | null };
 
 export type HoverQuickViewHandle = { update: (tip: HoverTip | null) => void };
 
@@ -22,6 +22,7 @@ const HoverQuickView = forwardRef<HoverQuickViewHandle>(function HoverQuickView(
           {hoverRowText(row)}
         </div>
       ))}
+      {tip.bullseye && <div className="truncate text-amber-300">{tip.bullseye}</div>}
       {tip.summary.more > 0 && <div className="text-cyan-300/70">+{tip.summary.more} more</div>}
     </div>
   );

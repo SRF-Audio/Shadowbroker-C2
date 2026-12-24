@@ -204,6 +204,9 @@ import VelocityVectors from '@/components/map/VelocityVectors';
 import { buildVelocityVector } from '@/lib/velocityVector';
 import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
+import BullseyeLayer, { useBullseyeFormatter } from '@/components/map/BullseyeLayer';
+import MapContextMenu from '@/components/map/MapContextMenu';
+import { resolveBullseyeAnchor, useBullseye } from '@/lib/bullseye';
 import { entityFromAltitudePick } from '@/lib/entityFromAltitudePick';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
@@ -2926,6 +2929,18 @@ const MaplibreViewer = ({
     return pickFeaturesWithin(features, point, (lngLat) => map.project(lngLat));
   }, []);
   const hoverQuickViewRef = useRef<HoverQuickViewHandle | null>(null);
+  const [bullseye, setBullseye] = useBullseye();
+  const formatBullseye = useBullseyeFormatter(bullseye);
+  const formatBullseyeRef = useRef(formatBullseye);
+  formatBullseyeRef.current = formatBullseye;
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    lat: number;
+    lng: number;
+    candidate: Parameters<typeof resolveBullseyeAnchor>[1];
+  } | null>(null);
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
   const hoverSuppressed =
     isMapInteracting ||
     Boolean(measureMode) ||
@@ -2976,7 +2991,13 @@ const MaplibreViewer = ({
         setHoverRing(picked);
         setHoverCursor(picked || globeModelHit ? 'pointer' : undefined);
         const summary = summarizeHover(withModelHit(pickAllAt(point), globeModelHit?.props));
-        hoverQuickViewRef.current?.update(summary ? { x: point.x, y: point.y, summary } : null);
+        const hoverCoords = picked?.geometry.type === 'Point' ? picked.geometry.coordinates : null;
+        const bullseyeLine = hoverCoords
+          ? formatBullseyeRef.current([hoverCoords[0], hoverCoords[1]])
+          : null;
+        hoverQuickViewRef.current?.update(
+          summary ? { x: point.x, y: point.y, summary, bullseye: bullseyeLine } : null,
+        );
       });
     },
     [onMouseCoords, pickTrackAt, pickAllAt, setHoverRing, isGlobe],
@@ -3033,7 +3054,28 @@ const MaplibreViewer = ({
         cursor={hoverCursor}
         onContextMenu={(evt) => {
           evt.preventDefault();
-          onRightClick?.({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
+          const feature = pickTrackAt(evt.point);
+          const coords = feature?.geometry.type === 'Point' ? feature.geometry.coordinates : null;
+          const entity = entityFromFeature(feature);
+          const track = entity ? findSelectedEntity(entity, data) : null;
+          setContextMenu({
+            x: evt.point.x,
+            y: evt.point.y,
+            lat: evt.lngLat.lat,
+            lng: evt.lngLat.lng,
+            candidate: feature
+              ? {
+                  layerId: feature.layer?.id,
+                  properties: feature.properties,
+                  coordinates: coords ? [coords[0], coords[1]] : null,
+                  speedKnots: buildTrackReadout(
+                    track,
+                    coords ? [coords[0], coords[1]] : null,
+                    false,
+                  )?.speedKnots,
+                }
+              : null,
+          });
         }}
         mapStyle={mapThemeStyle}
         mapLib={maplibregl}
@@ -5760,6 +5802,13 @@ const MaplibreViewer = ({
           primaryMotion={braaPrimaryMotion}
           secondaryMotion={braaSecondaryMotion}
         />
+        <BullseyeLayer
+          anchor={bullseye}
+          format={formatBullseye}
+          primary={primaryPosition}
+          secondary={secondaryPosition}
+          onClear={() => setBullseye(null)}
+        />
         <SecondaryTrackMarker
           position={secondaryPosition}
           label={secondaryLabel}
@@ -8164,6 +8213,28 @@ const MaplibreViewer = ({
       </Map>
       )}
       <HoverQuickView ref={hoverQuickViewRef} />
+      {contextMenu && (
+        <MapContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={closeContextMenu}
+          items={[
+            {
+              key: 'bullseye',
+              label: 'Set primary bullseye',
+              onSelect: () => setBullseye(resolveBullseyeAnchor(contextMenu, contextMenu.candidate)),
+            },
+            ...(bullseye
+              ? [{ key: 'clear', label: 'Clear bullseye', onSelect: () => setBullseye(null) }]
+              : []),
+            {
+              key: 'dossier',
+              label: 'Region dossier',
+              onSelect: () => onRightClick?.({ lat: contextMenu.lat, lng: contextMenu.lng }),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 };
