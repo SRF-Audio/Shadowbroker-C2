@@ -52,8 +52,6 @@ function insiderCodeLabel(code: string) {
 
 // ── Tab: Tickers ────────────────────────────────────────────────────────────
 
-const CRYPTO_LABELS = new Set(['BTC', 'ETH']);
-
 function TickerRow({ ticker, info }: { ticker: string; info: StockTicker }) {
   return (
     <div className="flex items-center justify-between border border-cyan-500/10 bg-cyan-950/10 p-1.5 rounded-sm">
@@ -72,8 +70,8 @@ function TickerRow({ ticker, info }: { ticker: string; info: StockTicker }) {
 }
 
 function TickersTab({ stocks, oil }: { stocks: Record<string, StockTicker>; oil: Record<string, StockTicker> }) {
-  const defenseEntries = Object.entries(stocks).filter(([k]) => !CRYPTO_LABELS.has(k));
-  const cryptoEntries = Object.entries(stocks).filter(([k]) => CRYPTO_LABELS.has(k));
+  const defenseEntries = Object.entries(stocks).filter(([, info]) => info.asset_class !== 'crypto');
+  const cryptoEntries = Object.entries(stocks).filter(([, info]) => info.asset_class === 'crypto');
   const hasDefense = defenseEntries.length > 0;
   const hasCrypto = cryptoEntries.length > 0;
   const hasOil = Object.keys(oil).length > 0;
