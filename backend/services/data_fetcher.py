@@ -1076,6 +1076,17 @@ def start_scheduler():
         misfire_grace_time=300,
     )
 
+    from services.memory_profile import log_memory_summary
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(log_memory_summary, "log_memory_summary"),
+        "interval",
+        minutes=5,
+        id="memory_profile_log",
+        max_instances=1,
+        misfire_grace_time=300,
+    )
+
     # GDELT — every 30 minutes (downloads 32 ZIP files per call, avoid rate limits)
     def _fetch_gdelt_with_gt():
         fetch_gdelt()
