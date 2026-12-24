@@ -23,6 +23,7 @@ export interface FlightBase {
   icao24: string;
   squawk?: string;
   aircraft_category?: string;
+  aircraft_class?: string;
   nac_p?: number;
   _seen_at?: number;
   pos_ts?: number | null;

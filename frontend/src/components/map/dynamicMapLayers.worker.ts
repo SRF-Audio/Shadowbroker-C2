@@ -243,7 +243,7 @@ function buildFlightLayerGeoJSONWorker(
     if (!passesViewFilter(f.lat, f.lng, bounds, serverBboxScoped)) continue;
     if (f.icao24 && trackedIcaos.has(f.icao24.toLowerCase())) continue;
 
-    const acType = classifyAircraft(f.model, f.aircraft_category);
+    const acType = classifyAircraft(f.model, f.aircraft_class);
     const grounded = isGrounded(f.alt, f.speed_knots, acType === 'heli');
 
     let iconId: string;
@@ -301,7 +301,7 @@ function buildTrackedFlightsGeoJSONWorker(
     if (!passesViewFilter(f.lat, f.lng, bounds, serverBboxScoped)) continue;
 
     const alertColor = ('alert_color' in f ? f.alert_color : '') || 'white';
-    const acType = classifyAircraft(f.model, f.aircraft_category);
+    const acType = classifyAircraft(f.model, f.aircraft_class);
     const grounded = isGrounded(f.alt, f.speed_knots, acType === 'heli');
     const isPotus = 'potus_fleet' in f && Boolean(f.potus_fleet);
     const potusIcon = acType === 'heli' ? 'svgPotusHeli' : 'svgPotusPlane';

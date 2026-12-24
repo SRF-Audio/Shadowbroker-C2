@@ -23,7 +23,11 @@ AIRCRAFT_TYPES_URL = (
 )
 _REFRESH_INTERVAL_S = 24 * 3600
 _DOWNLOAD_TIMEOUT_S = 60
-_ENGINE_CLASS_HELICOPTER_PREFIX = "H"
+_HELICOPTER_PREFIX = "H"
+_TILTROTOR_PREFIX = "R"
+_PROPULSION_CLASSES = {"P": "piston", "T": "turboprop", "J": "jet", "E": "electric"}
+_PROPULSION_INDEX = 2
+_ROTORCRAFT_EMITTER_CATEGORY = "A7"
 _lock = threading.RLock()
 _types_by_code: dict[str, tuple[str, str, str]] = {}
 _last_refresh = 0.0
@@ -82,6 +86,25 @@ def refresh_aircraft_types(force: bool = False) -> bool:
     return True
 
 
+def classify_engine_class(engine_class: str) -> str:
+    """Aircraft class from an ICAO Doc 8643 description such as ``L2J``.
+
+    The first character is the aircraft type (H helicopter, R tiltrotor) and
+    the third is the engine type (P piston, T turboprop or turboshaft, J jet).
+    """
+    code = (engine_class or "").strip().upper()
+    if code.startswith(_HELICOPTER_PREFIX):
+        return "helicopter"
+    if code.startswith(_TILTROTOR_PREFIX):
+        return "tiltrotor"
+    return _PROPULSION_CLASSES.get(code[_PROPULSION_INDEX : _PROPULSION_INDEX + 1], "other")
+
+
+def is_helicopter_type(type_code: str) -> bool:
+    record = lookup_type(type_code)
+    return bool(record) and record["aircraft_class"] == "helicopter"
+
+
 def lookup_type(type_code: str) -> dict[str, str] | None:
     key = (type_code or "").strip().upper()
     if not key:
@@ -96,7 +119,7 @@ def lookup_type(type_code: str) -> dict[str, str] | None:
         "type_name": name,
         "engine_class": engine_class,
         "wake_category": wake,
-        "is_helicopter": engine_class.startswith(_ENGINE_CLASS_HELICOPTER_PREFIX),
+        "aircraft_class": classify_engine_class(engine_class),
     }
 
 
@@ -109,6 +132,7 @@ def describe_aircraft(
     feed_type: str = "",
     feed_db_flags: Any = None,
     feed_registration: str = "",
+    feed_category: str = "",
 ) -> dict[str, Any]:
     """Resolved identity fields for one aircraft.
 
@@ -131,12 +155,16 @@ def describe_aircraft(
         is_military = bool(feed_db_flags & _FEED_MILITARY_BIT)
     else:
         is_military = bool(airframe.get("military", False))
+    aircraft_class = record["aircraft_class"] if record else ""
+    if str(feed_category or "").strip().upper() == _ROTORCRAFT_EMITTER_CATEGORY:
+        aircraft_class = "helicopter"
     registration = str(feed_registration or "").strip().upper()
     if registration in _UNKNOWN_TYPES:
         registration = airframe.get("registration", "")
     return {
         "type_code": type_code,
         "type_name": type_name,
+        "aircraft_class": aircraft_class,
         "is_military": is_military,
         "photo_key": registration or str(icao24 or "").strip().lower(),
     }

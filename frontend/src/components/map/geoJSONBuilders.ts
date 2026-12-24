@@ -780,7 +780,7 @@ export function buildFlightLayerGeoJSON(
         const [iLng, iLat] = interpFlight(f);
         if (!inView(iLat, iLng)) return null;
         if (f.icao24 && trackedIcaoSet.has(f.icao24.toLowerCase())) return null;
-        const acType = classifyAircraft(f.model, f.aircraft_category);
+        const acType = classifyAircraft(f.model, f.aircraft_class);
         const grounded = isGrounded(f.alt, f.speed_knots, acType === 'heli');
 
         let iconId: string;
