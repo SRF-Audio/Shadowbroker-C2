@@ -140,3 +140,9 @@ The workflow authenticates with a classic personal access token with only the `p
 
 - The map canvas is created without multisampling on the flat map (`frontend/src/components/map/canvasAttributes.ts`). Multisampling on a canvas that redraws thousands of icons roughly halves the frame rate; the globe keeps it for its 3D shapes. Canvas attributes cannot change after creation, so `Map` is keyed by projection and is rebuilt on a switch between flat and globe, keeping the camera, and the globe layer instances are recreated with it.
 - Measure rendering changes before and after with the same mock data (thousands of flights, ships and satellites) and compare frame rate and main-thread time.
+
+## Helm chart defaults
+
+- Anything in `helm/chart` that is not proven on a running cluster ships off by default behind a value, so an upgrade cannot break a working install. Liveness probes and the frontend read-only root filesystem follow this rule.
+- The backend memory limit is 6Gi because the backend has been seen above the 4Gi compose default with every feed enabled. Lower it only with measurements.
+- Examples under `helm/examples` are linted by `tooling/lint/helm-lint` against the Argo CD schemas in `tooling/schemas`.

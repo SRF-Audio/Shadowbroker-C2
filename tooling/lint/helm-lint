@@ -16,3 +16,6 @@ for values in "$tmp"/chart/values*.yaml; do
     | kubeconform -strict -summary -kubernetes-version "${KUBERNETES_VERSION}" \
         -schema-location default
 done
+
+echo "== examples"
+bash "$root/tooling/lint/argo-lint" "$root/helm/examples"
