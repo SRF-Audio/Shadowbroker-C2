@@ -21,4 +21,10 @@ describe('liveTrackCoords on the globe', () => {
   it('returns null without coordinates', () => {
     expect(liveTrackCoords({ lat: null, lng: 2 }, 'flight', sources(true))).toBeNull();
   });
+
+  it('uses the ship interpolation for ships and the raw position for other types', () => {
+    const ship = { ...sources(false), interpShip: () => [7, 8] as [number, number] };
+    expect(liveTrackCoords({ lat: 1, lng: 2 }, 'ship', ship)).toEqual([7, 8]);
+    expect(liveTrackCoords({ lat: 1, lng: 2 }, 'earthquake', ship)).toEqual([2, 1]);
+  });
 });
