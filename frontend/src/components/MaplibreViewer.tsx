@@ -204,6 +204,7 @@ import VelocityVectors from '@/components/map/VelocityVectors';
 import { buildVelocityVector } from '@/lib/velocityVector';
 import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
+import { entityFromAltitudePick } from '@/lib/entityFromAltitudePick';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
   hitRadiusFor,
@@ -2896,6 +2897,11 @@ const MaplibreViewer = ({
     originalEvent: MouseEvent;
   }) => {
     if (measureMode || sarAoiDropMode || pinPlacementMode) return;
+    const altitudePick = isGlobe ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : null;
+    if (altitudePick) {
+      onSecondaryEntityClick?.(entityFromAltitudePick(altitudePick.props));
+      return;
+    }
     const picked = pickTrackAt(e.point);
     const candidates = picked ? [picked, ...(e.features ?? [])] : (e.features ?? []);
     const feature = candidates.find((f) => f.layer?.id !== 'sar-aois-fill');
@@ -3100,14 +3106,7 @@ const MaplibreViewer = ({
           const altitudePick =
             isGlobe && !groundStory ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : directPick;
           if (altitudePick) {
-            const pickProps = altitudePick.props as Record<string, string | number | undefined>;
-            const clickedModel = {
-              id: pickProps.id as string | number,
-              type: String(pickProps.type ?? ''),
-              name: pickProps.name as string | undefined,
-              media_url: pickProps.media_url as string | undefined,
-              extra: pickProps,
-            };
+            const clickedModel = entityFromAltitudePick(altitudePick.props);
             onEntityClick?.(sameTrack(selectedEntity, clickedModel) ? null : clickedModel);
           } else if (!isBlankMapClick(hitFeatures) && hitFeatures) {
             // SAR AOI fill spans large polygons (often hundreds of km wide)
