@@ -441,6 +441,7 @@ export interface SigintSignal {
   lat?: number;
   lng?: number;
   source?: 'aprs' | 'meshtastic' | 'js8call' | string;
+  source_label?: string;
   region?: string;
   root?: string;
   channel?: string;

@@ -13,6 +13,17 @@ from services.meshtastic_mqtt_settings import mqtt_bridge_enabled
 
 logger = logging.getLogger("services.data_fetcher")
 
+SIGINT_SOURCE_LABELS = {
+    "aprs": "APRS-IS",
+    "meshtastic": "MESHTASTIC",
+    "js8call": "JS8CALL",
+}
+
+
+def sigint_source_label(source: object) -> str:
+    key = str(source or "").lower()
+    return SIGINT_SOURCE_LABELS.get(key, key.upper())
+
 
 def _merge_sigint_snapshot(
     live_signals: list[dict],
@@ -39,6 +50,8 @@ def _merge_sigint_snapshot(
         if node.get("callsign") in live_callsigns:
             continue
         merged.append(dict(node))
+    for item in merged:
+        item["source_label"] = sigint_source_label(item.get("source"))
     merged.sort(key=lambda item: str(item.get("timestamp", "") or ""), reverse=True)
     return merged
 
