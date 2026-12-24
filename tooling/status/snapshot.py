@@ -130,7 +130,8 @@ def build(client, kube, config, clock=None):
     standalone = [n for n, pr in forks.items() if pr["merged"] and n not in wanted and not any(i in issues for i in pr["issues"])]
     numbers = list(wanted)
     meta = dict(zip(numbers, collect.parallel(lambda n: pr_meta(client, config, n, wanted[n], upstream), numbers)))
-    meta.update(zip(standalone, collect.parallel(lambda n: light_meta(client, config, n, forks[n]), standalone)))
+    trees = (collect.tree_blobs(client, config["fork"], "main"), collect.tree_blobs(client, config["upstream"], "main")) if standalone else (None, None)
+    meta.update(zip(standalone, collect.parallel(lambda n: light_meta(client, config, n, forks[n], trees), standalone)))
     labelled = sorted({n for pr in wanted.values() for n in pr["issues"][:1]} | {n for n in issues if table.fork_pr_for_issue(n, forks) in wanted})
     events = dict(zip(labelled, collect.parallel(lambda n: label_events(client, config["fork"], n), labelled)))
     if deploy is None:
@@ -149,7 +150,7 @@ def build(client, kube, config, clock=None):
     }
 
 
-def light_meta(client, config, number, pr):
+def light_meta(client, config, number, pr, trees=(None, None)):
     files = collect.pr_files(client, config["fork"], number)
     groups = collect.load_classify()(files)
     return {
@@ -157,4 +158,5 @@ def light_meta(client, config, number, pr):
         "upstream_head_sha": pr["head_sha"],
         "upstream_clean": False,
         "only_fork_paths": collect.load_fork_only()(files),
+        "in_upstream": collect.files_in_upstream(files, *trees),
     }

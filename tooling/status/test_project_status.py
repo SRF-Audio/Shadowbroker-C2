@@ -29,6 +29,7 @@ def row(**over):
         "cluster_known": True,
         "verified": False,
         "only_fork_paths": None,
+        "in_upstream": None,
         "upstream_pr": None,
         "upstream_state": None,
         "next_owner": "Agent",
@@ -64,6 +65,13 @@ class Mapping(unittest.TestCase):
     def test_merged_change_without_issue_is_fork_done_only_on_fork_only_files(self):
         self.assertEqual(status(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=True), "Done- Fork Only")
         self.assertEqual(sync.status_for(row(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=False))[0], None)
+
+    def test_merged_change_follows_the_file_comparison_with_upstream_main(self):
+        change = dict(kind="change", issue=None, issue_state="none", fork_merged=True, only_fork_paths=False)
+        self.assertEqual(status(**change, in_upstream=True), "Done- Upstream Merged")
+        self.assertEqual(status(**change, in_upstream=False, deployed=True), "Fork Check Live")
+        self.assertEqual(status(**change, in_upstream=False, deployed=False), "Fork In Progress")
+        self.assertEqual(sync.status_for(row(**change, in_upstream=False, cluster_known=False)), (None, "cluster facts unavailable"))
 
     def test_upstream_pr_states(self):
         self.assertEqual(status(upstream_pr=5, upstream_state="merged", fork_merged=True), "Done- Upstream Merged")
