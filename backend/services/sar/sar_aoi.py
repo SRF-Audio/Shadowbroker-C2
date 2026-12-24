@@ -24,6 +24,20 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 AOI_FILE = DATA_DIR / "sar_aois.json"
 
 
+AOI_CATEGORIES: tuple[tuple[str, str], ...] = (
+    ("watchlist", "Watchlist"),
+    ("conflict", "Conflict Zone"),
+    ("infrastructure", "Infrastructure"),
+    ("natural_hazard", "Natural Hazard"),
+    ("border", "Border Area"),
+    ("maritime", "Maritime"),
+)
+
+
+def aoi_category_options() -> list[dict[str, str]]:
+    return [{"value": value, "label": label} for value, label in AOI_CATEGORIES]
+
+
 @dataclass(frozen=True)
 class SarAoi:
     """A region the SAR layer watches.

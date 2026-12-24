@@ -25,6 +25,7 @@ from services.fetchers._store import get_latest_data_subset_refs
 from services.sar.sar_aoi import (
     SarAoi,
     add_aoi,
+    aoi_category_options,
     haversine_km,
     load_aois,
     remove_aoi,
@@ -179,6 +180,7 @@ async def sar_aoi_list(request: Request) -> dict:
     return {
         "ok": True,
         "aois": [a.to_dict() for a in load_aois(force=True)],
+        "categories": aoi_category_options(),
     }
 
 
