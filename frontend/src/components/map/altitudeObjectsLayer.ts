@@ -546,6 +546,7 @@ uniform vec3 u_eye;
 uniform float u_occlude;
 uniform float u_w_ref;
 uniform float u_sel_mode;
+uniform float u_unselected_alpha;
 uniform float u_sel_index;
 uniform float u_now;
 
@@ -723,7 +724,6 @@ float screenLen(vec4 c, vec4 a) {
 
 void main() {
   bool sel = isSelected();
-  if (u_sel_mode > 0.5 && !sel) { gl_Position = OFFSCREEN; return; }
   if (i_misc.x <= 0.0) { gl_Position = OFFSCREEN; return; } // an empty slot
   bool ghost = u_ghost > 0.5;
   if (leaving() && (ghost || u_now > i_catch.z + i_motion.w)) { gl_Position = OFFSCREEN; return; }
@@ -852,6 +852,7 @@ void main() {
     float f = smoothstep(i_catch.z, i_catch.z - i_motion.w, u_now);
     a *= ghost ? 1.0 - f : f;
   }
+  if (u_sel_mode > 0.5 && !sel) a *= u_unselected_alpha;
   a *= leaveAlpha();
   v_color = vec4(min(rgb, vec3(1.0)), a);
 }`;
@@ -975,6 +976,8 @@ function modelPixels(mesh: AltitudeMesh, zoom: number): number {
   ]);
 }
 
+const UNSELECTED_ALPHA = 0.25;
+
 export function orbitStyle(altM: number): { size: number; alpha: number } {
   if (altM < 2_000_000) return { size: 1, alpha: 1 };
   if (altM < 30_000_000) return { size: 0.78, alpha: 1 };
@@ -1005,6 +1008,7 @@ const UNIFORMS = [
   'u_occlude',
   'u_w_ref',
   'u_sel_mode',
+  'u_unselected_alpha',
   'u_sel_index',
   'u_base_px',
   'u_panel',
@@ -2617,6 +2621,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
       g.uniform1f(u.u_occlude ?? null, eye ? 1 : 0);
       g.uniform1f(u.u_w_ref ?? null, wRef);
       g.uniform1f(u.u_sel_mode ?? null, this.selShown ? 1 : 0);
+      g.uniform1f(u.u_unselected_alpha ?? null, UNSELECTED_ALPHA);
     };
     const selSlot = this.selSlot;
     const setSel = (u: typeof this.modelU, kind: AltitudeMesh) =>

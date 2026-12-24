@@ -59,3 +59,12 @@ def test_first_edit_keeps_the_defaults_and_writes_the_file(aoi_file) -> None:
     remaining = [a.id for a in sar_aoi.load_aois(force=True)]
     assert "suez-canal" not in remaining
     assert len(remaining) == 5
+
+
+def test_aoi_category_options_cover_default_category():
+    options = sar_aoi.aoi_category_options()
+    values = [o["value"] for o in options]
+
+    assert "watchlist" in values
+    assert all(o["label"] for o in options)
+    assert len(values) == len(set(values))

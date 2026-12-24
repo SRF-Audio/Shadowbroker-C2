@@ -40,12 +40,6 @@ const SOURCE_COLORS: Record<string, string> = {
   js8call: '#ff69b4',
 };
 
-const SOURCE_LABELS: Record<string, string> = {
-  aprs: 'APRS-IS',
-  meshtastic: 'MESHTASTIC',
-  js8call: 'JS8CALL',
-};
-
 function computePosAge(d: SigintData): string | null {
   const ts = d.position_updated_at || d.timestamp;
   if (!ts) return null;
@@ -139,7 +133,7 @@ export function SigintPopup({ data: d, lat, lng, kiwisdrs, setTrackedSdr, onClos
             className="font-mono text-[12px] px-1.5 py-0.5 rounded"
             style={{ backgroundColor: `${color}20`, color }}
           >
-            {SOURCE_LABELS[src] || src.toUpperCase()}
+            {d.source_label || src.toUpperCase()}
           </span>
           <span className="text-[var(--text-muted)]">{stationType}</span>
           {isEmergency && (

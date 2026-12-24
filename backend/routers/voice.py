@@ -324,6 +324,7 @@ else:
         "compat": ("VOICE_COMPAT_BASE_URL", "VOICE_COMPAT_API_KEY"),
         "ollama": ("VOICE_COMPAT_BASE_URL", "VOICE_COMPAT_API_KEY"),
         "lmstudio": ("VOICE_COMPAT_BASE_URL", "VOICE_COMPAT_API_KEY"),
+        "unsloth": ("VOICE_UNSLOTH_BASE_URL", "VOICE_UNSLOTH_API_KEY"),
         "xai": ("VOICE_XAI_API_KEY",),
         "openrouter": ("VOICE_OPENROUTER_API_KEY",),
         "meta": ("VOICE_OPENROUTER_API_KEY",),
@@ -447,7 +448,7 @@ else:
             return payload
 
         updates: dict[str, str] = {}
-        if body.mode is not None or provider not in {"openai", "gemini", "anthropic", "compat"}:
+        if (body.mode is not None and provider != "unsloth") or provider not in {"openai", "gemini", "anthropic", "compat", "unsloth"}:
             profile = PROVIDERS[provider]
             mode = body.mode or "text"
             saved = _merged_operator_env()
@@ -537,6 +538,42 @@ else:
             model = str(body.model or "").strip()
             if model:
                 updates["VOICE_CHAT_MODEL"] = model
+        elif provider == "unsloth":
+            if body.mode == "realtime":
+                return JSONResponse(status_code=400, content={"ok": False, "error": "realtime_unsupported"})
+            saved = _merged_operator_env()
+            if not base_url:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "missing_field", "field": "baseUrl"},
+                )
+            try:
+                candidate = normalize_base(base_url)
+            except ValueError as exc:
+                return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_base_url", "detail": str(exc)})
+            updates["VOICE_UNSLOTH_BASE_URL"] = candidate
+            old_key = str(saved.get("VOICE_UNSLOTH_API_KEY") or "").strip()
+            old_base = str(saved.get("VOICE_UNSLOTH_BASE_URL") or "").rstrip("/")
+            if old_key and candidate != old_base and not api_key:
+                return JSONResponse(status_code=400, content={"ok": False, "error": "key_rebind_required", "detail": "Clear the previous Unsloth credential or explicitly provide a key for this new destination."})
+            if old_key and api_key and old_key != api_key:
+                from services.api_settings import OPERATOR_KEYS_ENV_PATH, _parse_env_file
+
+                rows = _parse_env_file(OPERATOR_KEYS_ENV_PATH)
+                env_key = str(os.environ.get("VOICE_UNSLOTH_API_KEY") or "")
+                file_key = str(rows.get("VOICE_UNSLOTH_API_KEY") or "")
+                if env_key.strip() and env_key != file_key:
+                    return JSONResponse(status_code=400, content={"ok": False, "error": "environment_key_locked", "detail": "Remove the environment-managed Unsloth key before changing its destination and credential."})
+            if not api_key and not old_key:
+                return JSONResponse(status_code=400, content={"ok": False, "error": "missing_field", "field": "apiKey"})
+            if api_key:
+                updates["VOICE_UNSLOTH_API_KEY"] = api_key
+            model = str(body.model or "").strip()
+            if model:
+                updates["VOICE_CHAT_MODEL"] = model
+            updates["VOICE_API_PROVIDER"] = "unsloth"
+            updates["VOICE_PROVIDER"] = "local_text"
+            updates["VOICE_API_STYLE"] = "chat"
         else:
             return JSONResponse(
                 status_code=400,

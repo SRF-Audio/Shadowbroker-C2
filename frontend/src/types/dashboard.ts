@@ -23,6 +23,7 @@ export interface FlightBase {
   icao24: string;
   squawk?: string;
   aircraft_category?: string;
+  aircraft_class?: string;
   nac_p?: number;
   _seen_at?: number;
   pos_ts?: number | null;
@@ -441,6 +442,7 @@ export interface SigintSignal {
   lat?: number;
   lng?: number;
   source?: 'aprs' | 'meshtastic' | 'js8call' | string;
+  source_label?: string;
   region?: string;
   root?: string;
   channel?: string;
@@ -690,6 +692,8 @@ export interface CorrelationAlert {
   title?: string;
   body?: string;
   category?: string;
+  type_label?: string;
+  category_label?: string;
   source?: string;
 }
 
@@ -801,6 +805,7 @@ export interface StockTicker {
   price: number;
   change_percent: number;
   up: boolean;
+  asset_class?: 'crypto' | 'equity';
 }
 
 export type StocksData = Record<string, StockTicker>;

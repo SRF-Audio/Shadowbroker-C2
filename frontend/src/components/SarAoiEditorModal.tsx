@@ -21,15 +21,6 @@ interface SarAoiEditorModalProps {
   dropModeActive?: boolean;
 }
 
-const AOI_CATEGORIES = [
-  { value: 'watchlist', label: 'Watchlist' },
-  { value: 'conflict', label: 'Conflict Zone' },
-  { value: 'infrastructure', label: 'Infrastructure' },
-  { value: 'natural_hazard', label: 'Natural Hazard' },
-  { value: 'border', label: 'Border Area' },
-  { value: 'maritime', label: 'Maritime' },
-];
-
 function slugify(s: string): string {
   return s
     .toLowerCase()
@@ -51,6 +42,7 @@ const SarAoiEditorModal = React.memo(function SarAoiEditorModal({
 
   // ----- AOI list -----
   const [aois, setAois] = useState<SarAoi[]>([]);
+  const [categories, setCategories] = useState<{ value: string; label: string }[]>([]);
   const [listLoading, setListLoading] = useState(true);
 
   const fetchAois = useCallback(async () => {
@@ -59,6 +51,7 @@ const SarAoiEditorModal = React.memo(function SarAoiEditorModal({
       if (!res.ok) return;
       const body = await res.json();
       if (Array.isArray(body?.aois)) setAois(body.aois);
+      if (Array.isArray(body?.categories)) setCategories(body.categories);
     } catch { /* silent */ }
     setListLoading(false);
   }, []);
@@ -393,7 +386,7 @@ const SarAoiEditorModal = React.memo(function SarAoiEditorModal({
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full bg-zinc-900 border border-cyan-500/30 rounded px-3 py-1.5 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400/60"
                     >
-                      {AOI_CATEGORIES.map((c) => (
+                      {categories.map((c) => (
                         <option key={c.value} value={c.value}>{c.label}</option>
                       ))}
                     </select>

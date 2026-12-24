@@ -1,4 +1,5 @@
 'use client';
+import { liveTrackCoords } from '@/lib/liveTrackCoords';
 import { greatCircleLine } from '@/utils/greatCircleLine';
 import type * as GeoJSON from 'geojson';
 
@@ -206,6 +207,7 @@ import BraaLine from '@/components/map/BraaLine';
 import BullseyeLayer, { useBullseyeFormatter } from '@/components/map/BullseyeLayer';
 import MapContextMenu from '@/components/map/MapContextMenu';
 import { resolveBullseyeAnchor, useBullseye } from '@/lib/bullseye';
+import { entityFromAltitudePick } from '@/lib/entityFromAltitudePick';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
   hitRadiusFor,
@@ -249,6 +251,7 @@ import { MediaWindows, openLiveTvWindow, openRadioWindow } from '@/components/Me
 import { openMediaWindow } from '@/lib/mediaWindows';
 import { getLiveDataBounds } from '@/lib/liveDataViewport';
 import { MeasurementLayers } from '@/components/map/layers/MeasurementLayers';
+import { SantaSeason } from '@/components/map/santa/SantaSeason';
 import { sameEntityId } from '@/components/map/featureIds';
 import { buildCctvProxyUrl } from '@/lib/cctvProxy';
 import { sanitizeSubmarineCables } from '@/lib/submarineCables';
@@ -1835,27 +1838,14 @@ const MaplibreViewer = ({
   const altitudeLayerRef = useRef<AltitudeObjectsLayer | null>(null);
   const drawnModelPoint = useCallback((id: string) => altitudeLayerRef.current?.aircraftScreenPoint(id) ?? null, []);
   const getSelectedEntityLiveCoords = useCallback(
-    (
-      entity: ReturnType<typeof findSelectedEntity>,
-      type: string | undefined = selectedEntity?.type,
-    ): [number, number] | null => {
-      if (!entity || entity.lat == null || entity.lng == null) return null;
-      const drawn = isGlobe && type === selectedEntity?.type ? altitudeLayerRef.current?.selectedLngLat() : null;
-      if (drawn) return drawn;
-      switch (type) {
-        case 'ship':
-          return interpShip(entity);
-        case 'flight':
-        case 'private_flight':
-        case 'military_flight':
-        case 'private_jet':
-        case 'tracked_flight':
-        case 'uav':
-          return interpFlight(entity);
-        default:
-          return [entity.lng, entity.lat];
-      }
-    },
+    (entity: ReturnType<typeof findSelectedEntity>, type?: string): [number, number] | null =>
+      liveTrackCoords(entity, type ?? selectedEntity?.type, {
+        isGlobe,
+        isPrimary: type === undefined,
+        drawn: () => altitudeLayerRef.current?.selectedLngLat(),
+        interpFlight,
+        interpShip,
+      }),
     [interpFlight, interpShip, selectedEntity?.type, isGlobe],
   );
 
@@ -2062,7 +2052,7 @@ const MaplibreViewer = ({
     trackedFlightsGeoJSON && 'tracked-flights-layer',
     uavGeoJSON && 'uav-layer',
     newsGroundGeoJSON && 'news-ground-layer',
-    isGlobe && telegramOsintGeoJSON && 'telegram-osint-layer',
+    (isGlobe ? telegramOsintGeoJSON : telegramOsintGeoJSONPlaced) && 'telegram-osint-layer',
     gdeltGeoJSON && 'gdelt-layer',
     liveuaGeoJSON && 'liveuamap-layer',
     frontlineGeoJSON && 'ukraine-frontline-layer',
@@ -2910,6 +2900,11 @@ const MaplibreViewer = ({
     originalEvent: MouseEvent;
   }) => {
     if (measureMode || sarAoiDropMode || pinPlacementMode) return;
+    const altitudePick = isGlobe ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : null;
+    if (altitudePick) {
+      onSecondaryEntityClick?.(entityFromAltitudePick(altitudePick.props));
+      return;
+    }
     const picked = pickTrackAt(e.point);
     const candidates = picked ? [picked, ...(e.features ?? [])] : (e.features ?? []);
     const feature = candidates.find((f) => f.layer?.id !== 'sar-aois-fill');
@@ -3153,14 +3148,7 @@ const MaplibreViewer = ({
           const altitudePick =
             isGlobe && !groundStory ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : directPick;
           if (altitudePick) {
-            const pickProps = altitudePick.props as Record<string, string | number | undefined>;
-            const clickedModel = {
-              id: pickProps.id as string | number,
-              type: String(pickProps.type ?? ''),
-              name: pickProps.name as string | undefined,
-              media_url: pickProps.media_url as string | undefined,
-              extra: pickProps,
-            };
+            const clickedModel = entityFromAltitudePick(altitudePick.props);
             onEntityClick?.(sameTrack(selectedEntity, clickedModel) ? null : clickedModel);
           } else if (!isBlankMapClick(hitFeatures) && hitFeatures) {
             // SAR AOI fill spans large polygons (often hundreds of km wide)
@@ -8221,6 +8209,7 @@ const MaplibreViewer = ({
         )}
 
         <MeasurementLayers measurePoints={measurePoints} />
+        <SantaSeason map={mapForHook?.getMap() ?? null} clicksPassThrough={Boolean(measureMode || sarAoiDropMode || pinPlacementMode)} />
       </Map>
       )}
       <HoverQuickView ref={hoverQuickViewRef} />

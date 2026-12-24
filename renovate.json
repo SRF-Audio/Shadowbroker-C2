@@ -2,7 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "enabledManagers": ["custom.regex", "dockerfile", "github-actions", "npm", "helmv3", "helm-values"],
-  "includePaths": ["tooling/**", "helm/**", ".github/workflows/tooling.yml", ".github/workflows/fork-release.yml"],
+  "includePaths": ["tooling/**", "frontend/Dockerfile", "backend/Dockerfile", "helm/**", ".github/workflows/tooling.yml", ".github/workflows/fork-release.yml"],
   "schedule": ["before 6am on monday"],
   "timezone": "Europe/Amsterdam",
   "prConcurrentLimit": 5,

@@ -56,3 +56,16 @@ def test_merge_preserves_data_and_dedup():
     # The surviving DUP is the live one (no from_api flag).
     dup = next(m for m in merged if m["callsign"] == "DUP")
     assert not dup.get("from_api")
+
+
+def test_merged_entries_carry_source_label():
+    live = [
+        {"callsign": "A", "source": "aprs", "timestamp": "3"},
+        {"callsign": "J", "source": "js8call", "timestamp": "2"},
+        {"callsign": "X", "source": "newthing", "timestamp": "1"},
+    ]
+    api = [{"callsign": "MAP1", "source": "meshtastic", "from_api": True, "timestamp": "0"}]
+
+    labels = {e["callsign"]: e["source_label"] for e in _merge_sigint_snapshot(live, api)}
+
+    assert labels == {"A": "APRS-IS", "J": "JS8CALL", "X": "NEWTHING", "MAP1": "MESHTASTIC"}

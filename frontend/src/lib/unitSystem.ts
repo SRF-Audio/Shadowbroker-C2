@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 export type UnitSystem = 'nautical' | 'metric' | 'imperial';
 
-export const UNIT_SYSTEM_STORAGE_KEY = 'sb.distanceUnit';
+export const UNIT_SYSTEM_STORAGE_KEY = 'sb_distance_unit';
 
 export const DEFAULT_UNIT_SYSTEM: UnitSystem = 'nautical';
 
@@ -88,17 +88,21 @@ export function nextUnitSystem(system: UnitSystem): UnitSystem {
   return UNIT_SYSTEM_ORDER[(UNIT_SYSTEM_ORDER.indexOf(system) + 1) % UNIT_SYSTEM_ORDER.length];
 }
 
+let memorySystem: UnitSystem = DEFAULT_UNIT_SYSTEM;
 const listeners = new Set<() => void>();
 
 export function readUnitSystem(): UnitSystem {
   try {
-    return parseUnitSystem(window.localStorage.getItem(UNIT_SYSTEM_STORAGE_KEY));
+    const raw = window.localStorage.getItem(UNIT_SYSTEM_STORAGE_KEY);
+    if (raw !== null) return parseUnitSystem(raw);
   } catch {
-    return DEFAULT_UNIT_SYSTEM;
+    return memorySystem;
   }
+  return memorySystem;
 }
 
 export function writeUnitSystem(system: UnitSystem): void {
+  memorySystem = system;
   try {
     window.localStorage.setItem(UNIT_SYSTEM_STORAGE_KEY, system);
   } catch {

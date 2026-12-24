@@ -194,72 +194,6 @@ last_supplemental_fetch = 0
 cached_supplemental_flights = []
 _supplemental_cache_lock = threading.Lock()
 
-# Helicopter type codes (backend classification)
-_HELI_TYPES_BACKEND = {
-    "R22",
-    "R44",
-    "R66",
-    "B06",
-    "B06T",
-    "B204",
-    "B205",
-    "B206",
-    "B212",
-    "B222",
-    "B230",
-    "B407",
-    "B412",
-    "B427",
-    "B429",
-    "B430",
-    "B505",
-    "B525",
-    "AS32",
-    "AS35",
-    "AS50",
-    "AS55",
-    "AS65",
-    "EC20",
-    "EC25",
-    "EC30",
-    "EC35",
-    "EC45",
-    "EC55",
-    "EC75",
-    "H125",
-    "H130",
-    "H135",
-    "H145",
-    "H155",
-    "H160",
-    "H175",
-    "H215",
-    "H225",
-    "S55",
-    "S58",
-    "S61",
-    "S64",
-    "S70",
-    "S76",
-    "S92",
-    "A109",
-    "A119",
-    "A139",
-    "A169",
-    "A189",
-    "AW09",
-    "MD52",
-    "MD60",
-    "MDHI",
-    "MD90",
-    "NOTR",
-    "B47G",
-    "HUEY",
-    "GAMA",
-    "CABR",
-    "EXE",
-}
-
 # Private jet ICAO type designator codes
 PRIVATE_JET_TYPES = {
     "G150",
@@ -558,10 +492,10 @@ def _classify_and_publish(all_adsb_flights):
             if model_upper == "TWR":
                 continue
 
-            ac_category = "heli" if model_upper in _HELI_TYPES_BACKEND else "plane"
             identity = describe_aircraft(
-                f.get("hex", ""), raw_type, f.get("dbFlags"), f.get("r", "")
+                f.get("hex", ""), raw_type, f.get("dbFlags"), f.get("r", ""), f.get("category", "")
             )
+            ac_category = "heli" if identity["aircraft_class"] == "helicopter" else "plane"
 
             # Source attribution: prefer the explicit ``source`` tag stamped
             # at fetch time (adsb.lol, OpenSky). If absent, fall back to the

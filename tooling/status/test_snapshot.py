@@ -25,7 +25,7 @@ def fork_pr(issues=(), merged=True):
 class Build(unittest.TestCase):
     def setUp(self):
         collect = snapshot.collect
-        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues", "pr_files", "load_fork_only", "load_classify")}
+        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues", "pr_files", "load_fork_only", "load_classify", "tree_blobs")}
         collect.repo_issues = lambda client, repo: {1: issue(), 2: issue("closed")}
         collect.project_issues = lambda client, login, number: {1: {"state": "open", "priority": 3, "blocked_by": []}}
         collect.add_blockers = lambda client, repo, issues: None
@@ -36,6 +36,7 @@ class Build(unittest.TestCase):
         collect.pr_files = lambda client, repo, number: ["frontend/a.tsx"]
         collect.load_classify = lambda: (lambda files: {"frontend": True})
         collect.load_fork_only = lambda: (lambda files: False)
+        collect.tree_blobs = lambda client, repo, ref: {"frontend/a.tsx": "same"}
         self.light = snapshot.light_meta
         self.meta = snapshot.pr_meta
         snapshot.pr_meta = lambda client, config, number, pr, upstream: {"images_touched": [], "upstream_head_sha": "h", "upstream_clean": True}
@@ -57,6 +58,12 @@ class Build(unittest.TestCase):
         self.assertEqual(data["pr_meta"][11]["images_touched"], ["frontend"])
         self.assertFalse(data["pr_meta"][11]["upstream_clean"])
         self.assertFalse(data["pr_meta"][11]["only_fork_paths"])
+        self.assertTrue(data["pr_meta"][11]["in_upstream"])
+
+    def test_a_file_that_differs_from_upstream_main_is_not_in_upstream(self):
+        snapshot.collect.tree_blobs = lambda client, repo, ref: {"frontend/a.tsx": repo}
+        data = snapshot.build(None, lambda: None, CONFIG, CLOCK)
+        self.assertFalse(data["pr_meta"][11]["in_upstream"])
 
     def test_every_source_records_when_it_was_read(self):
         data = snapshot.build(None, lambda: None, CONFIG, CLOCK)

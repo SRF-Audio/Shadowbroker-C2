@@ -178,6 +178,7 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "has_open_fork_pr": any(prs[n]["state"] == "open" for n in siblings),
             "cluster_known": snapshot["deploy"] is not None,
             "only_fork_paths": meta.get("only_fork_paths"),
+            "in_upstream": meta.get("in_upstream"),
             "priority": issue["priority"],
             "issue": number,
             "issue_state": issue["state"],
