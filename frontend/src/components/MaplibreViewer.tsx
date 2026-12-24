@@ -1,4 +1,5 @@
 'use client';
+import { liveTrackCoords } from '@/lib/liveTrackCoords';
 import { greatCircleLine } from '@/utils/greatCircleLine';
 import type * as GeoJSON from 'geojson';
 
@@ -1833,27 +1834,14 @@ const MaplibreViewer = ({
   const altitudeLayerRef = useRef<AltitudeObjectsLayer | null>(null);
   const drawnModelPoint = useCallback((id: string) => altitudeLayerRef.current?.aircraftScreenPoint(id) ?? null, []);
   const getSelectedEntityLiveCoords = useCallback(
-    (
-      entity: ReturnType<typeof findSelectedEntity>,
-      type: string | undefined = selectedEntity?.type,
-    ): [number, number] | null => {
-      if (!entity || entity.lat == null || entity.lng == null) return null;
-      const drawn = isGlobe && type === selectedEntity?.type ? altitudeLayerRef.current?.selectedLngLat() : null;
-      if (drawn) return drawn;
-      switch (type) {
-        case 'ship':
-          return interpShip(entity);
-        case 'flight':
-        case 'private_flight':
-        case 'military_flight':
-        case 'private_jet':
-        case 'tracked_flight':
-        case 'uav':
-          return interpFlight(entity);
-        default:
-          return [entity.lng, entity.lat];
-      }
-    },
+    (entity: ReturnType<typeof findSelectedEntity>, type?: string): [number, number] | null =>
+      liveTrackCoords(entity, type ?? selectedEntity?.type, {
+        isGlobe,
+        isPrimary: type === undefined,
+        drawn: () => altitudeLayerRef.current?.selectedLngLat(),
+        interpFlight,
+        interpShip,
+      }),
     [interpFlight, interpShip, selectedEntity?.type, isGlobe],
   );
 
