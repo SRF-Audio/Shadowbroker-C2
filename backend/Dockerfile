@@ -1,5 +1,5 @@
 # ---- Stage 1: Compile privacy-core Rust library ----
-FROM --platform=$BUILDPLATFORM rust:1.100-slim-bookworm AS rust-builder
+FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/rust:1.100-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a AS rust-builder
 
 RUN echo 'APT::Sandbox::User "root";' > /etc/apt/apt.conf.d/99-no-sandbox
 
@@ -20,7 +20,7 @@ RUN cargo build --release --lib \
     && ls -la target/release/libprivacy_core.so
 
 # ---- Stage 2: Python backend ----
-FROM python:3.11-slim-bookworm
+FROM public.ecr.aws/docker/library/python:3.11-slim-bookworm@sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254
 
 WORKDIR /app
 

@@ -33,6 +33,34 @@ record() {
   echo "${component} ${platform} ${digest}"
 }
 
+retry() {
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    "$@" && return 0
+    [ "$attempt" = 6 ] && break
+    sleep $((attempt * 15))
+  done
+  return 1
+}
+
+prefetch() {
+  local host_arch image stage
+  host_arch="$(uname -m)"
+  case "$host_arch" in x86_64) host_arch=amd64 ;; aarch64) host_arch=arm64 ;; esac
+  stage="$(sed -n 's/^FROM[[:space:]]\{1,\}\(--[^[:space:]]*[[:space:]]\{1,\}\)*\([^[:space:]]*\).*/\2/p' "$file" | grep '@sha256:' | sort -u)"
+  for image in $stage; do
+    for plat in "$platform" "linux/${host_arch}"; do
+      echo "prefetch ${image} ${plat}"
+      case "$engine" in
+        docker) retry docker pull --quiet --platform "$plat" "$image" >/dev/null ;;
+        buildah) retry buildah pull --quiet --platform "$plat" "$image" >/dev/null ;;
+      esac
+    done
+  done
+}
+
+prefetch
+
 case "$engine" in
   buildah)
     export REGISTRY_AUTH_FILE="$work/auth.json"

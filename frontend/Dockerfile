@@ -1,10 +1,10 @@
 # Node 24 LTS. Node 20 is EOL and never got the CVE-2026-111497 Brotli fix,
 # which shipped in 24.22.1 (Node.js security release of 2026-10-21).
-FROM node:24.23.0-alpine AS base
+FROM public.ecr.aws/docker/library/node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS base
 
-FROM node:24.23.0-bookworm-slim AS node-runtime
+FROM public.ecr.aws/docker/library/node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS node-runtime
 
-FROM --platform=$BUILDPLATFORM rust:1.100-bookworm AS wasm
+FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS wasm
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
