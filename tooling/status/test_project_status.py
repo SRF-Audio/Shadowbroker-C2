@@ -119,19 +119,20 @@ class Decide(unittest.TestCase):
 
 def fields(missing=()):
     options = {name: f"o{n}" for n, name in enumerate(sync.OPTIONS) if name not in missing}
-    return {"Status": {"id": "F_status", "type": "SINGLE_SELECT", "options": options}, "Last synced": {"id": "F_sync", "type": "TEXT", "options": {}}}
+    return {"Status": {"id": "F_status", "type": "SINGLE_SELECT", "options": options}, "Last synced": {"id": "F_sync", "type": "TEXT", "options": {}}, "Upstream run": {"id": "F_run", "type": "TEXT", "options": {}}, "Upstream run link": {"id": "F_link", "type": "TEXT", "options": {}}}
 
 
 def project(items=(), missing=()):
     return {"id": "PRJ", "fields": fields(missing), "items": {i["id"]: i for i in items}}
 
 
-def item(item_id, repo, kind, number, status=None):
-    return {"id": item_id, "repo": repo, "kind": kind, "number": number, "status": status}
+def item(item_id, repo, kind, number, status=None, run_state=None, run_link=None):
+    return {"id": item_id, "repo": repo, "kind": kind, "number": number, "status": status, "run_state": run_state, "run_link": run_link}
 
 
 def snapshot():
     return {
+        "submission_runs": {"by_pr": {}, "unmapped": []},
         "issues": {1: {"node_id": "I_1"}, 2: {"node_id": "I_2"}, 3: {"node_id": "I_3"}},
         "fork_prs": {},
         "upstream_prs": {5: {"node_id": "UP_5"}},
@@ -171,13 +172,61 @@ class Plan(unittest.TestCase):
     def test_last_synced_is_created_when_missing(self):
         proj = project()
         del proj["fields"]["Last synced"]
-        self.assertEqual(self.plan(proj)["create_fields"], [{"name": "Last synced", "type": "TEXT"}])
+        del proj["fields"]["Upstream run"]
+        del proj["fields"]["Upstream run link"]
+        self.assertEqual([f["name"] for f in self.plan(proj)["create_fields"]], ["Last synced", "Upstream run", "Upstream run link"])
 
     def test_wrongly_named_done_items_are_corrected_and_hand_set_ones_kept(self):
         items = [item("a", "O/Fork", "issue", 1, "Done- Upstream Merged"), item("b", "O/Fork", "issue", 2, "On Hold"), item("c", "O/Fork", "issue", 3, "Done- Upstream Merged")]
         change = self.plan(project(items))
         self.assertEqual({w["key"]: w["to"] for w in change["set_status"] if w["item_id"]}, {"o/fork#issue1": "Todo"})
         self.assertEqual(change["counts"]["On Hold"], 1)
+
+
+RUN = {"state": "Waiting for approval", "url": "https://github.com/o/fork/actions/runs/9", "run": 9}
+
+
+def with_runs(by_pr, unmapped=()):
+    snap = snapshot()
+    snap["submission_runs"] = {"by_pr": by_pr, "unmapped": list(unmapped)}
+    return snap
+
+
+class RunState(unittest.TestCase):
+    def plan(self, items, by_pr, rows=None):
+        return sync.plan(with_runs(by_pr, [4]), ROWS if rows is None else rows, project(items), CONFIG, NOW)
+
+    def test_a_waiting_run_is_set_on_the_issue_and_the_fork_pr_of_its_row(self):
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged"), item("b", "O/Fork", "pr", 7, None), item("c", "O/Fork", "issue", 1, "Todo")]
+        change = self.plan(items, {7: RUN})
+        self.assertEqual([(w["key"], w["state"], w["url"]) for w in change["run_set"]], [("o/fork#issue3", RUN["state"], RUN["url"]), ("o/fork#pr7", RUN["state"], RUN["url"])])
+        self.assertEqual(change["run_clear"], [])
+        self.assertEqual(change["unmapped_runs"], [4])
+
+    def test_a_value_with_no_active_run_is_cleared(self):
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged", RUN["state"], RUN["url"])]
+        change = self.plan(items, {})
+        self.assertEqual(change["run_clear"], [{"key": "o/fork#issue3", "item_id": "a"}])
+        self.assertEqual(change["run_set"], [])
+
+    def test_an_unchanged_value_is_not_rewritten(self):
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged", RUN["state"], RUN["url"])]
+        change = self.plan(items, {7: RUN})
+        self.assertEqual(change["run_set"] + change["run_clear"], [])
+
+    def test_a_run_state_change_is_rewritten(self):
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged", "Waiting for approval", RUN["url"])]
+        change = self.plan(items, {7: {**RUN, "state": "Running"}})
+        self.assertEqual(change["run_set"][0]["state"], "Running")
+
+
+class RunUnknown(unittest.TestCase):
+    def test_an_unreadable_run_source_neither_sets_nor_clears(self):
+        snap = snapshot()
+        snap["submission_runs"] = None
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged", RUN["state"], RUN["url"])]
+        change = sync.plan(snap, ROWS, project(items), CONFIG, NOW)
+        self.assertEqual((change["run_set"], change["run_clear"], change["unmapped_runs"]), ([], [], None))
 
 
 class Client:
@@ -220,7 +269,7 @@ class Apply(unittest.TestCase):
     def test_apply_adds_items_then_sets_status_with_a_stamp_then_announces(self):
         client = Client()
         change, done = self.run_with(client, project())
-        self.assertEqual(done, {"added": 5, "set": 5, "cleared": 0})
+        self.assertEqual(done, {"added": 5, "set": 5, "cleared": 0, "runs_set": 0, "runs_cleared": 0})
         self.assertEqual(self.kinds(client), ["addProjectV2ItemById", "updateProjectV2ItemFieldValue", "updateProjectV2"])
         values = client.calls[1][1]
         self.assertEqual(len(values), 10)
@@ -249,6 +298,21 @@ class Apply(unittest.TestCase):
         self.assertEqual(done["cleared"], 1)
         self.assertIn("clearProjectV2ItemFieldValue", self.kinds(client))
         self.assertEqual(change["unsorted"][0]["reason"], "upstream PR was closed without merging")
+
+    def test_apply_writes_and_clears_run_fields(self):
+        client = Client()
+        items = [item("a", "O/Fork", "issue", 3, "Done- Upstream Merged"), item("b", "O/Fork", "issue", 1, "Todo", "Running", "u")]
+        original = sync.read_project
+        sync.read_project = lambda c, login, number: project(items)
+        try:
+            change, done = sync.run(client, with_runs({7: RUN}), ROWS, CONFIG, NOW, True, sleep=nosleep)
+        finally:
+            sync.read_project = original
+        self.assertEqual((done["runs_set"], done["runs_cleared"]), (1, 1))
+        values = [v for _, v in client.calls if v.get("i0", {}).get("fieldId") in ("F_run", "F_link")]
+        self.assertEqual([p["value"] for p in values[0].values()], [{"text": RUN["state"]}, {"text": RUN["url"]}])
+        cleared = [v for q, v in client.calls if "clearProjectV2ItemFieldValue" in q][-1]
+        self.assertEqual(sorted(p["fieldId"] for p in cleared.values() if p["itemId"] == "b"), ["F_link", "F_run"])
 
     def test_dry_run_writes_nothing(self):
         client = Client()

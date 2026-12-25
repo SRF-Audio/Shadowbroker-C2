@@ -249,6 +249,38 @@ def fork_prs(client, owner, name):
     return result
 
 
+RUN_STATES = {"waiting": "Waiting for approval", "in_progress": "Running", "queued": "Queued", "pending": "Queued", "requested": "Queued"}
+SUBMISSION_CHECK = "upstream-submission"
+SUBMISSION_WORKFLOW = "upstream-pr.yml"
+
+
+def active_submission_runs(client, fork):
+    runs = {}
+    for state in RUN_STATES:
+        found = client.get(f"repos/{fork}/actions/workflows/{SUBMISSION_WORKFLOW}/runs?status={state}&per_page=100", keep=lambda body: [pick("id", "status", "html_url")(run) for run in body["workflow_runs"]])
+        for run in found:
+            runs[run["id"]] = {"state": RUN_STATES[state], "url": run["html_url"]}
+    return runs
+
+
+def submission_runs(client, fork, forks, upstream_heads):
+    active = active_submission_runs(client, fork)
+    if not active:
+        return {"by_pr": {}, "unmapped": []}
+    candidates = {n: pr for n, pr in forks.items() if pr["merged"] and pr["merge_sha"] and pr["head_ref"].startswith("fix/") and pr["head_ref"] not in upstream_heads}
+    numbers = sorted(candidates)
+    keep = lambda body: [pick("external_id", "app")(run) for run in body["check_runs"]]
+    found = parallel(lambda n: client.get(f"repos/{fork}/commits/{candidates[n]['merge_sha']}/check-runs?check_name={SUBMISSION_CHECK}&per_page=100", keep=keep), numbers)
+    by_pr = {}
+    for number, checks in zip(numbers, found):
+        for check in checks:
+            run = active.get(int(check["external_id"])) if (check["external_id"] or "").isdigit() else None
+            if run and (check["app"] or {}).get("slug") == "github-actions":
+                by_pr[number] = {**run, "run": int(check["external_id"])}
+    mapped = {entry["run"] for entry in by_pr.values()}
+    return {"by_pr": by_pr, "unmapped": sorted(set(active) - mapped)}
+
+
 def review_state(node):
     states = [r["state"] for r in node["latestReviews"]["nodes"]]
     if "CHANGES_REQUESTED" in states:

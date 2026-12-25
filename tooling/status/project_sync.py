@@ -11,6 +11,9 @@ PAUSE = 1.0
 GENERATED_BRANCHES = ("docs/register-generated", "bot/register-upstream-pr-")
 STATUS = "Status"
 STAMP = "Last synced"
+RUN_STATE = "Upstream run"
+RUN_LINK = "Upstream run link"
+RUN_FIELDS = (RUN_STATE, RUN_LINK)
 TODO = "Todo"
 IN_PROGRESS = "Fork In Progress"
 CHECK_LIVE = "Fork Check Live"
@@ -47,6 +50,8 @@ query($login:String!,$number:Int!,$after:String){
         ... on PullRequest{number repository{nameWithOwner}}
       }
       status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+      runState:fieldValueByName(name:"Upstream run"){... on ProjectV2ItemFieldTextValue{text}}
+      runLink:fieldValueByName(name:"Upstream run link"){... on ProjectV2ItemFieldTextValue{text}}
     }}}}}
 """
 
@@ -73,6 +78,8 @@ def read_project(client, login, number):
             "number": content["number"],
             "repo": content["repository"]["nameWithOwner"],
             "status": (node.get("status") or {}).get("name"),
+            "run_state": (node.get("runState") or {}).get("text"),
+            "run_link": (node.get("runLink") or {}).get("text"),
         }
     return {"id": meta["id"], "fields": fields, "items": items}
 
@@ -181,6 +188,32 @@ def wanted_items(snapshot, config):
     return wanted, excluded
 
 
+def run_goals(snapshot, rows, config):
+    runs = snapshot["submission_runs"]["by_pr"]
+    index = row_index(rows, config)
+    fork = config["fork"]
+    goals = {}
+    for number, run in runs.items():
+        row = index.get(key(fork, "pr", number))
+        for k, other in index.items():
+            if row is not None and other is row:
+                goals[k] = run
+        goals.setdefault(key(fork, "pr", number), run)
+    return goals
+
+
+def run_changes(present, goals):
+    sets, clears = [], []
+    for k, item in sorted(present.items()):
+        goal = goals.get(k)
+        if goal is None:
+            if item["run_state"] or item["run_link"]:
+                clears.append({"key": k, "item_id": item["id"]})
+        elif (item["run_state"], item["run_link"]) != (goal["state"], goal["url"]):
+            sets.append({"key": k, "item_id": item["id"], "state": goal["state"], "url": goal["url"]})
+    return sets, clears
+
+
 def stamp_text(moment):
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -195,10 +228,11 @@ def plan(snapshot, rows, project, config, now):
         if missing:
             problems.append(f"Status options missing in the Project: {', '.join(missing)}")
     creates = []
-    if STAMP not in project["fields"]:
-        creates.append({"name": STAMP, "type": "TEXT"})
-    elif project["fields"][STAMP]["type"] != "TEXT":
-        problems.append(f"field {STAMP} is not text")
+    for name in (STAMP, *RUN_FIELDS):
+        if name not in project["fields"]:
+            creates.append({"name": name, "type": "TEXT"})
+        elif project["fields"][name]["type"] != "TEXT":
+            problems.append(f"field {name} is not text")
     present = {key(item["repo"], item["kind"], item["number"]): item for item in project["items"].values()}
     wanted, excluded = wanted_items(snapshot, config)
     adds = [{"key": k, "node_id": node} for k, node in sorted(wanted.items()) if k not in present]
@@ -220,7 +254,12 @@ def plan(snapshot, rows, project, config, now):
         if outcome is None:
             unsorted.append({"key": k, "reason": reason or "nothing to derive"})
         final[outcome] = final.get(outcome, 0) + 1
+    known = snapshot.get("submission_runs") is not None
+    run_sets, run_clears = run_changes(present, run_goals(snapshot, rows, config)) if known else ([], [])
     return {
+        "run_set": run_sets,
+        "run_clear": run_clears,
+        "unmapped_runs": list(snapshot["submission_runs"]["unmapped"]) if known else None,
         "create_fields": creates,
         "add_items": adds,
         "set_status": writes,
@@ -275,8 +314,16 @@ def apply(client, project, change, sleep=time.sleep):
         inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[STAMP]["id"], "value": {"text": change["at"]}})
     mutate(client, "updateProjectV2ItemFieldValue", "UpdateProjectV2ItemFieldValueInput", "projectV2Item{id}", inputs, sleep=sleep)
     cleared = [{"projectId": project["id"], "itemId": clear["item_id"], "fieldId": status["id"]} for clear in change["clear_status"]]
+    run_inputs = []
+    for write in change["run_set"]:
+        item_id = write["item_id"]
+        run_inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[RUN_STATE]["id"], "value": {"text": write["state"]}})
+        run_inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[RUN_LINK]["id"], "value": {"text": write["url"]}})
+    mutate(client, "updateProjectV2ItemFieldValue", "UpdateProjectV2ItemFieldValueInput", "projectV2Item{id}", run_inputs, sleep=sleep)
+    for field in RUN_FIELDS:
+        cleared.extend({"projectId": project["id"], "itemId": clear["item_id"], "fieldId": fields[field]["id"]} for clear in change["run_clear"])
     mutate(client, "clearProjectV2ItemFieldValue", "ClearProjectV2ItemFieldValueInput", "projectV2Item{id}", cleared, sleep=sleep)
-    return {"added": len(change["add_items"]), "set": len(change["set_status"]), "cleared": len(change["clear_status"])}
+    return {"added": len(change["add_items"]), "set": len(change["set_status"]), "cleared": len(change["clear_status"]), "runs_set": len(change["run_set"]), "runs_cleared": len(change["run_clear"])}
 
 
 def announce(client, project, text, sleep=time.sleep):

@@ -254,5 +254,52 @@ class Parsing(unittest.TestCase):
         self.assertEqual(calls, ["repos/o/r/compare/a...b"])
 
 
+class SubmissionRuns(unittest.TestCase):
+    def client(self, runs, checks):
+        calls = []
+
+        def opener(request, timeout):
+            calls.append(request.full_url)
+            url = request.full_url
+            if "/actions/workflows/" in url:
+                status = url.split("status=")[1].split("&")[0]
+                return Response({"workflow_runs": [{"id": r, "status": status, "html_url": f"https://x/runs/{r}", "extra": 1} for r in runs.get(status, [])]})
+            sha = url.split("/commits/")[1].split("/")[0]
+            return Response({"check_runs": checks.get(sha, [])})
+
+        return collect.GitHub("t", opener), calls
+
+    def forks(self):
+        return {
+            7: {"merged": True, "merge_sha": "aaa", "head_ref": "fix/a"},
+            8: {"merged": True, "merge_sha": "bbb", "head_ref": "fix/b"},
+            9: {"merged": True, "merge_sha": "ccc", "head_ref": "feature/c"},
+            10: {"merged": False, "merge_sha": None, "head_ref": "fix/d"},
+        }
+
+    def test_each_active_run_maps_to_the_fork_pr_whose_merge_commit_it_was_recorded_on(self):
+        app = {"slug": "github-actions"}
+        client, calls = self.client({"waiting": [11], "in_progress": [12], "queued": [13]}, {"aaa": [{"external_id": "11", "app": app}], "bbb": [{"external_id": "12", "app": app}, {"external_id": "99", "app": app}]})
+        found = collect.submission_runs(client, "o/f", self.forks(), set())
+        self.assertEqual(found["by_pr"], {7: {"state": "Waiting for approval", "url": "https://x/runs/11", "run": 11}, 8: {"state": "Running", "url": "https://x/runs/12", "run": 12}})
+        self.assertEqual(found["unmapped"], [13])
+        self.assertFalse([u for u in calls if "/commits/ccc/" in u or "/commits/None/" in u])
+
+    def test_a_finished_run_or_a_foreign_check_is_ignored(self):
+        client, _ = self.client({"waiting": [11]}, {"aaa": [{"external_id": "11", "app": {"slug": "other"}}, {"external_id": None, "app": None}]})
+        found = collect.submission_runs(client, "o/f", self.forks(), set())
+        self.assertEqual(found, {"by_pr": {}, "unmapped": [11]})
+
+    def test_no_active_run_means_no_check_lookups(self):
+        client, calls = self.client({}, {})
+        self.assertEqual(collect.submission_runs(client, "o/f", self.forks(), set()), {"by_pr": {}, "unmapped": []})
+        self.assertFalse([u for u in calls if "/commits/" in u])
+
+    def test_a_branch_already_submitted_upstream_is_not_looked_up(self):
+        client, calls = self.client({"waiting": [11]}, {})
+        collect.submission_runs(client, "o/f", self.forks(), {"fix/a", "fix/b"})
+        self.assertFalse([u for u in calls if "/commits/" in u])
+
+
 if __name__ == "__main__":
     unittest.main()

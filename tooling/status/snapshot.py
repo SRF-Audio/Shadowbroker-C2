@@ -116,6 +116,10 @@ def build(client, kube, config, clock=None):
         ],
         workers=6,
     )
+    try:
+        runs = source("upstream submission runs", lambda: collect.submission_runs(client, config["fork"], forks, {up["head_ref"] for up in upstream.values()}))()
+    except RuntimeError:
+        runs = None
     wanted = {}
     for number in issues:
         pr_number = table.fork_pr_for_issue(number, forks)
@@ -147,6 +151,7 @@ def build(client, kube, config, clock=None):
         "sources": sources,
         "totals": totals,
         "upstream_open_issues": upstream_issues,
+        "submission_runs": runs,
     }
 
 
