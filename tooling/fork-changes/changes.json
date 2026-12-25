@@ -92,7 +92,7 @@
     {"title": "Show upstream merge conflicts and newer maintainer comments", "kind": "fix", "pr": 253, "fork_issues": [252]},
     {"title": "Guard fork brand directory from upstream-bound branches", "kind": "tooling", "pr": 267, "fork_issues": [266]},
     {"title": "Fix undercounted sizes in the memory report", "kind": "unclassified", "pr": 263, "fork_issues": []},
-    {"title": "Keep Time Machine snapshots on disk instead of in memory", "kind": "fix", "pr": 262, "fork_issues": [261]},
+    {"title": "Keep Time Machine snapshots on disk instead of in memory", "kind": "fix", "pr": 262, "fork_issues": [261], "upstream_branch": "fix/timemachine-snapshot-memory-upstream", "upstream_pr": 852},
     {"title": "Restructure the README: roadmap first, collapsible tables, new emblem", "kind": "unclassified", "pr": 271, "fork_issues": []},
     {"title": "Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header", "kind": "feature", "pr": 270, "fork_issues": [264]},
     {"title": "Use the new emblem as the fork logo", "kind": "feature", "pr": 268, "fork_issues": [265]},
