@@ -213,7 +213,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 152 changes, 23 of which are integrated upstream.
+This variant adds 153 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -288,6 +288,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Show the Meshtastic sender popup above other panels | [#403](https://github.com/SRF-Audio/ShadowBroker-C2/pull/403) | [#399](https://github.com/SRF-Audio/ShadowBroker-C2/issues/399) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...97056ca6af827c87c5167127ffc1b18b7b9ee978) | Fork only |
 | Keep the Meshtastic draft editable when the lane is blocked | [#402](https://github.com/SRF-Audio/ShadowBroker-C2/pull/402) | [#400](https://github.com/SRF-Audio/ShadowBroker-C2/issues/400) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...8c6be3759341e89f34ec8848f16917fe23ab0bfa) | Fork only |
 | Wrap unbroken Meshtastic payloads in the chat view | [#401](https://github.com/SRF-Audio/ShadowBroker-C2/pull/401) | [#398](https://github.com/SRF-Audio/ShadowBroker-C2/issues/398) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...19c6e0585feebd2c0373cc496e2c7ffd298e3bc7) | Fork only |
+| Turn off canvas multisampling on the flat map | [#409](https://github.com/SRF-Audio/ShadowBroker-C2/pull/409) | [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/8c2ebef9965f43e5f67c89a19121d07a7f1dca93...3e266e42da6bf6491e4f6012e8775b5f247a6b27) | [Upstream PR #854](https://github.com/BigBodyCobain/Shadowbroker/pull/854) open |
 
 ### Tooling and architecture
 
