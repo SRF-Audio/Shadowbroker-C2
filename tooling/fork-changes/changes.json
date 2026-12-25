@@ -155,6 +155,7 @@
     {"title": "Make the upstream PR clean check pass for merged fixes", "kind": "unclassified", "pr": 379, "fork_issues": []},
     {"title": "Show the Meshtastic sender popup above other panels", "kind": "fix", "pr": 403, "fork_issues": [399]},
     {"title": "Keep the Meshtastic draft editable when the lane is blocked", "kind": "fix", "pr": 402, "fork_issues": [400]},
-    {"title": "Wrap unbroken Meshtastic payloads in the chat view", "kind": "fix", "pr": 401, "fork_issues": [398]}
+    {"title": "Wrap unbroken Meshtastic payloads in the chat view", "kind": "fix", "pr": 401, "fork_issues": [398]},
+    {"title": "Credit RainViewer in DATA-ATTRIBUTION.md", "kind": "fix", "pr": 374, "fork_issues": [373], "upstream_branch": "fix/credit-rainviewer-attribution-upstream", "upstream_pr": 856}
   ]
 }
