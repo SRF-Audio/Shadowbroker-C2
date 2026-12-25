@@ -97,7 +97,7 @@
     {"title": "Show SHADOWBROKER C2 and AIR CONTROL OSINT FORK in the header", "kind": "feature", "pr": 270, "fork_issues": [264]},
     {"title": "Use the new emblem as the fork logo", "kind": "feature", "pr": 268, "fork_issues": [265]},
     {"title": "Report short containers that hold a lot of data", "kind": "unclassified", "pr": 275, "fork_issues": []},
-    {"title": "Shrink the route and aircraft databases and stream the route download", "kind": "fix", "pr": 274, "fork_issues": [273]},
+    {"title": "Shrink the route and aircraft databases and stream the route download", "kind": "fix", "pr": 274, "fork_issues": [273], "upstream_branch": "fix/static-database-memory-upstream", "upstream_pr": 853},
     {"title": "Return freed heap memory to the OS every five minutes", "kind": "unclassified", "pr": 277, "fork_issues": [276]},
     {"title": "Add primary and secondary track selection", "kind": "feature", "pr": 285, "fork_issues": [48]},
     {"title": "Keep vessel tracks on screen until they are genuinely stale", "kind": "unclassified", "pr": 283, "fork_issues": []},
