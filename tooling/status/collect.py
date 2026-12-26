@@ -19,8 +19,23 @@ def load_classify():
     return lambda files: module.classify(files, rules)
 
 
-class NotFound(RuntimeError):
-    pass
+class HttpError(RuntimeError):
+    def __init__(self, status, url):
+        super().__init__(f"{status} {url}")
+        self.status = status
+
+
+def missing(error):
+    return getattr(error, "status", None) == 404
+
+
+def or_default(call, default):
+    try:
+        return call()
+    except RuntimeError as error:
+        if missing(error):
+            return default
+        raise
 
 
 class GitHub:
@@ -57,9 +72,7 @@ class GitHub:
         except urllib.error.HTTPError as error:
             if error.code == 304 and url in self.cache:
                 return self.cache[url][1], self.cache[url][2]
-            if error.code == 404:
-                raise NotFound(f"404 {url}") from error
-            raise RuntimeError(f"{error.code} {url}") from error
+            raise HttpError(error.code, url) from error
 
     def sweep(self):
         used, self.used = self.used, set()
@@ -175,7 +188,7 @@ def parallel(function, items, workers=8):
 
 def add_blockers(client, repo, issues):
     numbers = list(issues)
-    fetched = parallel(lambda n: client.pages(f"repos/{repo}/issues/{n}/dependencies/blocked_by", keep=pick("number", "state")), numbers)
+    fetched = parallel(lambda n: or_default(lambda: client.pages(f"repos/{repo}/issues/{n}/dependencies/blocked_by", keep=pick("number", "state")), []), numbers)
     for number, found in zip(numbers, fetched):
         issue = issues[number]
         issue["blocked_by"] = sorted(item["number"] for item in found)
@@ -206,7 +219,7 @@ def repo_issues(client, repo):
 
 def add_children(client, repo, issues):
     parents = [n for n, issue in issues.items() if issue.get("sub_issue_count")]
-    fetched = parallel(lambda n: client.pages(f"repos/{repo}/issues/{n}/sub_issues", keep=pick("number")), parents)
+    fetched = parallel(lambda n: or_default(lambda: client.pages(f"repos/{repo}/issues/{n}/sub_issues", keep=pick("number")), []), parents)
     for number, found in zip(parents, fetched):
         issues[number]["children"] = sorted(item["number"] for item in found)
 
@@ -276,7 +289,7 @@ def submission_runs(client, fork, forks, upstream_heads):
     candidates = {n: pr for n, pr in forks.items() if pr["merged"] and pr["merge_sha"] and pr["head_ref"].startswith("fix/") and pr["head_ref"] not in upstream_heads}
     numbers = sorted(candidates)
     keep = lambda body: [pick("external_id", "app")(run) for run in body["check_runs"]]
-    found = parallel(lambda n: client.get(f"repos/{fork}/commits/{candidates[n]['merge_sha']}/check-runs?check_name={SUBMISSION_CHECK}&per_page=100", keep=keep), numbers)
+    found = parallel(lambda n: or_default(lambda: client.get(f"repos/{fork}/commits/{candidates[n]['merge_sha']}/check-runs?check_name={SUBMISSION_CHECK}&per_page=100", keep=keep), []), numbers)
     by_pr = {}
     for number, checks in zip(numbers, found):
         for check in checks:
@@ -427,11 +440,8 @@ def ancestry(client, repo):
     def is_ancestor(ancestor, descendant):
         key = (ancestor, descendant)
         if key not in cache:
-            try:
-                result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}", keep=pick("status"))
-                cache[key] = result["status"] in ("ahead", "identical")
-            except NotFound:
-                cache[key] = False
+            result = or_default(lambda: client.get(f"repos/{repo}/compare/{ancestor}...{descendant}", keep=pick("status")), {"status": "unknown"})
+            cache[key] = result["status"] in ("ahead", "identical")
         return cache[key]
 
     return is_ancestor

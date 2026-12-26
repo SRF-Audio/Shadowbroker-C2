@@ -28,7 +28,7 @@ def keep_event(event):
 
 def label_events(client, repo, number):
     result = []
-    for event in client.pages(f"repos/{repo}/issues/{number}/events", keep=keep_event):
+    for event in collect.or_default(lambda: client.pages(f"repos/{repo}/issues/{number}/events", keep=keep_event), []):
         label = event.get("label") or {}
         if event["event"] in ("labeled", "unlabeled") and label.get("name") == "verified-live":
             actor = event.get("actor") or {}
@@ -54,17 +54,19 @@ def upstream_branch(client, repo, head_ref):
     try:
         client.get(f"repos/{repo}/branches/{candidate}", keep=keep_branch)
         return candidate
-    except collect.NotFound:
+    except RuntimeError as error:
+        if not collect.missing(error):
+            raise
         return head_ref
 
 
 def pr_meta(client, config, pr_number, pr, upstream_prs):
     classify = collect.load_classify()
     branch = upstream_branch(client, config["fork"], pr["head_ref"])
-    try:
-        head = client.get(f"repos/{config['fork']}/branches/{branch}", keep=keep_branch)["commit"]["sha"]
-    except collect.NotFound:
+    found = collect.or_default(lambda: client.get(f"repos/{config['fork']}/branches/{branch}", keep=keep_branch), None)
+    if found is None:
         return {"images_touched": collect.images_touched(client, config["fork"], pr_number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": None}
+    head = found["commit"]["sha"]
     existing = [u for u in upstream_prs.values() if u["head_ref"] == branch]
     if existing:
         head = existing[0]["head_sha"]
