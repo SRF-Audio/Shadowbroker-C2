@@ -2,6 +2,8 @@ import re
 import unittest
 from pathlib import Path
 
+import mirror
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -31,22 +33,7 @@ class WasmBindgenPin(unittest.TestCase):
 
 
 DOCKERFILES = ("backend/Dockerfile", "frontend/Dockerfile", "tooling/status/Dockerfile", "tooling/toolchain/Dockerfile")
-OFFICIAL_REGISTRY = "public.ecr.aws/docker/library/"
-EXCEPTIONS = {"mcr.microsoft.com/playwright"}
-
-
-def external_images(text):
-    stages = set()
-    images = []
-    for line in text.splitlines():
-        match = re.match(r"FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line)
-        if not match:
-            continue
-        if match.group(1) not in stages:
-            images.append(match.group(1))
-        if match.group(2):
-            stages.add(match.group(2))
-    return images
+external_images = mirror.external_images
 
 
 class BaseImageDigests(unittest.TestCase):
@@ -60,11 +47,7 @@ class BaseImageDigests(unittest.TestCase):
     def test_base_images_come_from_the_official_mirror_or_a_listed_exception(self):
         for dockerfile in DOCKERFILES:
             for image in external_images((ROOT / dockerfile).read_text(encoding="utf-8")):
-                name = image.split("@", 1)[0].rsplit(":", 1)[0]
-                self.assertTrue(
-                    image.startswith(OFFICIAL_REGISTRY) or name in EXCEPTIONS,
-                    f"{dockerfile}: {image}",
-                )
+                self.assertTrue(image.startswith(mirror.ALLOWED_SOURCES), f"{dockerfile}: {image}")
 
     def test_toolchain_playwright_tag_matches_the_pinned_version(self):
         versions = (ROOT / "tooling" / "versions.env").read_text(encoding="utf-8")

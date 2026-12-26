@@ -21,6 +21,8 @@ revision="org.opencontainers.image.revision=${GITHUB_SHA}"
 source="org.opencontainers.image.source=${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+export REGISTRY_AUTH_FILE="$work/auth.json"
+file="$(bash tooling/ci/mirrored-dockerfile "$file" "$work")"
 
 record() {
   local digest="$1"
@@ -59,11 +61,21 @@ prefetch() {
   done
 }
 
+registry_login() {
+  case "$engine" in
+    docker) printf '%s' "$REGISTRY_TOKEN" | docker login -u "$REGISTRY_USER" --password-stdin ghcr.io >/dev/null ;;
+    buildah) printf '%s' "$REGISTRY_TOKEN" | buildah login -u "$REGISTRY_USER" --password-stdin ghcr.io >/dev/null ;;
+  esac
+}
+
+registry_login
+if [ "$engine" = docker ]; then
+  trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+fi
 prefetch
 
 case "$engine" in
   buildah)
-    export REGISTRY_AUTH_FILE="$work/auth.json"
     buildah build --platform "$platform" --label "$revision" --label "$source" -f "$file" -t "localhost/${component}:build" .
     if [ "$push" = true ]; then
       printf '%s' "$REGISTRY_TOKEN" | buildah login -u "$REGISTRY_USER" --password-stdin ghcr.io
@@ -73,7 +85,6 @@ case "$engine" in
     ;;
   docker)
     if [ "$push" = true ]; then
-      export REGISTRY_AUTH_FILE="$work/auth.json"
       docker buildx build --platform "$platform" --label "$revision" --label "$source" -f "$file" \
         --provenance=false --sbom=false --load -t "localhost/${component}:build" .
       printf '%s' "$REGISTRY_TOKEN" | skopeo login -u "$REGISTRY_USER" --password-stdin ghcr.io

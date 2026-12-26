@@ -3,8 +3,13 @@ set -euo pipefail
 
 tag="status-smoke:${GITHUB_SHA:-local}"
 name="status-smoke-$$"
-docker build -f tooling/status/Dockerfile -t "$tag" .
-trap 'docker logs "$name" 2>&1 | tail -40 || true; docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+work="$(mktemp -d)"
+file="$(bash tooling/ci/mirrored-dockerfile tooling/status/Dockerfile "$work")"
+if [ -n "${REGISTRY_TOKEN:-}" ]; then
+  printf '%s' "$REGISTRY_TOKEN" | docker login -u "$REGISTRY_USER" --password-stdin ghcr.io >/dev/null
+fi
+docker build -f "$file" -t "$tag" .
+trap 'docker logs "$name" 2>&1 | tail -40 || true; docker rm -f "$name" >/dev/null 2>&1 || true; docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 docker run -d --name "$name" -p 18080:8080 \
   -e GITHUB_TOKEN=unused \
   -e STATUS_CONFIG='{"owner":"o","fork":"o/r","fork_name":"r","upstream":"u/r","project":1,"namespace":"n"}' \

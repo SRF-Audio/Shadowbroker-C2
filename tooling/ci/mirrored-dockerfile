@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_file="${1:?Dockerfile to mirror}"
+target_dir="${2:?directory for the rewritten Dockerfile}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+python3 "$here/mirror.py" ensure "$source_file" >&2
+python3 "$here/mirror.py" rewrite "$source_file" "$target_dir/Dockerfile"
+if [ -f "${source_file}.dockerignore" ]; then
+  cp "${source_file}.dockerignore" "$target_dir/Dockerfile.dockerignore"
+fi
+echo "$target_dir/Dockerfile"

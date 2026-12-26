@@ -8,12 +8,20 @@ set +a
 
 tag="${1:-shadowbroker-toolchain:local}"
 engine="${TOOLCHAIN_ENGINE:-docker}"
+file="$root/tooling/toolchain/Dockerfile"
+if [ "${TOOLCHAIN_MIRROR:-}" = true ]; then
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  export REGISTRY_AUTH_FILE="$work/auth.json"
+  file="$(bash "$root/tooling/ci/mirrored-dockerfile" "$file" "$work")"
+  printf '%s' "$REGISTRY_TOKEN" | "$engine" login -u "$REGISTRY_USER" --password-stdin ghcr.io >/dev/null
+fi
 case "$engine" in
   docker) build=(docker build) ;;
   buildah) build=(buildah build) ;;
   *) echo "unknown TOOLCHAIN_ENGINE: $engine" >&2; exit 2 ;;
 esac
 "${build[@]}" \
-  -f "$root/tooling/toolchain/Dockerfile" \
+  -f "$file" \
   -t "$tag" \
   "$root"
