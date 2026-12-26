@@ -147,7 +147,7 @@
     {"title": "Push arm64 images with skopeo instead of buildx", "kind": "unclassified", "pr": 361, "fork_issues": []},
     {"title": "Fix satellite stepping on the flat map", "kind": "feature", "pr": 369, "fork_issues": [54]},
     {"title": "Stop concurrency from cancelling required CI checks", "kind": "unclassified", "pr": 363, "fork_issues": []},
-    {"title": "Freeze the clock in altitude objects layer tests", "kind": "unclassified", "pr": 377, "fork_issues": [366]},
+    {"title": "Freeze the clock in altitude objects layer tests", "kind": "unclassified", "pr": 377, "fork_issues": [366], "upstream_branch": "fix/altitude-layer-test-clock-upstream", "upstream_pr": 861},
     {"title": "Open the map pin popup when an AI Intel pin row is clicked", "kind": "fix", "pr": 381, "fork_issues": [21]},
     {"title": "Stop wheel events in pin popups from zooming the map", "kind": "unclassified", "pr": 380, "fork_issues": [7]},
     {"title": "Show earthquake depth, time and USGS link", "kind": "fix", "pr": 375, "fork_issues": [364]},

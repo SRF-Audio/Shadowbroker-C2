@@ -824,18 +824,6 @@
     "upstream_pr_state": "not opened"
   },
   {
-    "fork_blocked_by": [],
-    "fork_pr": null,
-    "fork_pr_state": "none",
-    "issue": 299,
-    "issue_state": "open",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": null,
-    "upstream_pr_state": "not opened"
-  },
-  {
     "fork_blocked_by": [
       66
     ],
@@ -871,6 +859,18 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 855,
+    "upstream_pr_state": "open"
+  },
+  {
+    "fork_blocked_by": [],
+    "fork_pr": 377,
+    "fork_pr_state": "merged",
+    "issue": 366,
+    "issue_state": "closed",
+    "priority": null,
+    "upstream_blocked_by": [],
+    "upstream_issues": [],
+    "upstream_pr": 861,
     "upstream_pr_state": "open"
   },
   {
