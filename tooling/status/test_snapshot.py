@@ -22,6 +22,46 @@ def fork_pr(issues=(), merged=True):
     return {"state": "closed", "draft": False, "merged": merged, "merge_sha": "s", "head_ref": "fix/a", "head_sha": "h", "issues": list(issues), "required_checks_passed": True, "title": "t", "merged_at": "2026-12-20T00:00:00Z"}
 
 
+class Meta(unittest.TestCase):
+    class Client:
+        def __init__(self, missing=(), broken=()):
+            self.missing, self.broken, self.calls = missing, broken, []
+
+        def get(self, path, keep=None):
+            self.calls.append(path)
+            if any(path.endswith(name) for name in self.missing):
+                raise snapshot.collect.NotFound("404 " + path)
+            if any(path.endswith(name) for name in self.broken):
+                raise RuntimeError("500 " + path)
+            if "/compare/" in path:
+                return {"behind_by": 0}
+            return {"commit": {"sha": "tip"}}
+
+    def setUp(self):
+        self.saved = (snapshot.collect.images_touched, snapshot.collect.load_classify)
+        snapshot.collect.images_touched = lambda client, repo, number, classify: ["frontend"]
+        snapshot.collect.load_classify = lambda: None
+
+    def tearDown(self):
+        snapshot.collect.images_touched, snapshot.collect.load_classify = self.saved
+
+    def test_a_deleted_head_branch_gives_the_merged_head_and_not_clean(self):
+        client = self.Client(missing=("branches/fix/a", "branches/fix/a-upstream"))
+        meta = snapshot.pr_meta(client, CONFIG, 5, {"head_ref": "fix/a", "head_sha": "merged-head"}, {})
+        self.assertEqual(meta, {"images_touched": ["frontend"], "upstream_head_sha": "merged-head", "upstream_clean": False})
+
+    def test_an_existing_clean_branch_is_still_compared(self):
+        client = self.Client(missing=("branches/fix/b",))
+        meta = snapshot.pr_meta(client, CONFIG, 5, {"head_ref": "fix/b", "head_sha": "x"}, {})
+        self.assertEqual((meta["upstream_head_sha"], meta["upstream_clean"]), ("tip", True))
+
+    def test_a_real_failure_is_never_taken_for_a_missing_branch(self):
+        with self.assertRaises(RuntimeError):
+            snapshot.pr_meta(self.Client(broken=("branches/fix/a-upstream",)), CONFIG, 5, {"head_ref": "fix/a", "head_sha": "x"}, {})
+        with self.assertRaises(RuntimeError):
+            snapshot.pr_meta(self.Client(broken=("branches/fix/c-upstream",)), CONFIG, 5, {"head_ref": "fix/c-upstream", "head_sha": "x"}, {})
+
+
 class Build(unittest.TestCase):
     def setUp(self):
         collect = snapshot.collect
