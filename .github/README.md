@@ -30,10 +30,6 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#465](https://github.com/SRF-Audio/ShadowBroker-C2/pull/465) Mirror pinned base images into ghcr and build from the mirror (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -213,7 +209,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 184 changes, 23 of which are integrated upstream.
+This variant adds 185 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -397,6 +393,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Serve the latest Project sync plan at /api/sync.json | [#408](https://github.com/SRF-Audio/ShadowBroker-C2/pull/408) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/6d15cd7c85ec8f2f866f304c15d76308175fac02...fcf177ffdb873a23ebaaa1e8a311bd045e6d47bc) | Fork only |
 | Fill the Project Status field from fork and upstream state | [#407](https://github.com/SRF-Audio/ShadowBroker-C2/pull/407) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/f0d93cc4e1b6290b4ed3517e1ba65c7a01087d59...cf598fcf4917093acf16c2b95b8df08c8106f1cd) | Fork only |
 | Keep Project 7 complete with every fork and upstream item | [#405](https://github.com/SRF-Audio/ShadowBroker-C2/pull/405) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...834fd930372923dc42de49e74ab950de4f00fc0e) | Fork only |
+| Mirror pinned base images into ghcr and build from the mirror | [#465](https://github.com/SRF-Audio/ShadowBroker-C2/pull/465) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/8652484994280bacd7d2e49c34529351e4f3d78d...98ad0b4cb5d3f0d6cc6dfa2cdd29c0fc9032384a) | Fork only |
 
 </details>
 
