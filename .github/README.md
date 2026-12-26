@@ -30,6 +30,10 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
+### Open pull requests
+
+- [#465](https://github.com/SRF-Audio/ShadowBroker-C2/pull/465) Mirror pinned base images into ghcr and build from the mirror (ready for review)
+
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
