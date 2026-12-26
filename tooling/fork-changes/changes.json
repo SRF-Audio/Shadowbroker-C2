@@ -188,6 +188,7 @@
     {"title": "Serve the latest Project sync plan at /api/sync.json", "kind": "unclassified", "pr": 408, "fork_issues": []},
     {"title": "Fill the Project Status field from fork and upstream state", "kind": "unclassified", "pr": 407, "fork_issues": []},
     {"title": "Keep Project 7 complete with every fork and upstream item", "kind": "unclassified", "pr": 405, "fork_issues": []},
-    {"title": "Mirror pinned base images into ghcr and build from the mirror", "kind": "unclassified", "pr": 465, "fork_issues": []}
+    {"title": "Mirror pinned base images into ghcr and build from the mirror", "kind": "unclassified", "pr": 465, "fork_issues": []},
+    {"title": "Fix backend crash loop: remove duplicate memory_profile_log job", "kind": "unclassified", "pr": 469, "fork_issues": []}
   ]
 }
