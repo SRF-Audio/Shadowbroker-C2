@@ -103,6 +103,8 @@ def upstream_ready_gate(pr, deploy_verdict, verified_verdict, deploy, is_ancesto
     for name in pr["images_touched"]:
         if not descends(is_ancestor, pr["upstream_head_sha"], deploy["images"][name]["revision"]):
             return fail("upstream branch head is not in the deployed build")
+    if upstream_clean is None:
+        return fail("the upstream branch no longer exists")
     if not upstream_clean:
         return fail("upstream branch does not merge cleanly into upstream main")
     if not upstream_blockers_merged:

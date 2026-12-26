@@ -178,6 +178,9 @@ class UpstreamReady(unittest.TestCase):
 
     def test_fails_on_conflict(self):
         self.assertFalse(self.ready(upstream_clean=False))
+        gone = self.ready(upstream_clean=None)
+        self.assertFalse(gone)
+        self.assertEqual(gone.reason, "the upstream branch no longer exists")
 
     def test_fails_on_unmerged_dependency(self):
         self.assertFalse(self.ready(upstream_blockers_merged=False))

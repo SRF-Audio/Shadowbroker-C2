@@ -64,7 +64,7 @@ def pr_meta(client, config, pr_number, pr, upstream_prs):
     try:
         head = client.get(f"repos/{config['fork']}/branches/{branch}", keep=keep_branch)["commit"]["sha"]
     except collect.NotFound:
-        return {"images_touched": collect.images_touched(client, config["fork"], pr_number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": False}
+        return {"images_touched": collect.images_touched(client, config["fork"], pr_number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": None}
     existing = [u for u in upstream_prs.values() if u["head_ref"] == branch]
     if existing:
         head = existing[0]["head_sha"]

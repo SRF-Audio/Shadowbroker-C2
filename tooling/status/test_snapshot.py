@@ -48,7 +48,7 @@ class Meta(unittest.TestCase):
     def test_a_deleted_head_branch_gives_the_merged_head_and_not_clean(self):
         client = self.Client(missing=("branches/fix/a", "branches/fix/a-upstream"))
         meta = snapshot.pr_meta(client, CONFIG, 5, {"head_ref": "fix/a", "head_sha": "merged-head"}, {})
-        self.assertEqual(meta, {"images_touched": ["frontend"], "upstream_head_sha": "merged-head", "upstream_clean": False})
+        self.assertEqual(meta, {"images_touched": ["frontend"], "upstream_head_sha": "merged-head", "upstream_clean": None})
 
     def test_an_existing_clean_branch_is_still_compared(self):
         client = self.Client(missing=("branches/fix/b",))
