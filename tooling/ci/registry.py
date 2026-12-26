@@ -50,9 +50,10 @@ def parse_ref(ref):
 
 
 class Registry:
-    def __init__(self, host, scheme="https"):
+    def __init__(self, host, scheme="https", authenticated=True):
         self.host = host
         self.base = f"{scheme}://{host}"
+        self.authenticated = authenticated
         self.tokens = {}
 
     def token(self, repo, push):
@@ -63,7 +64,7 @@ class Registry:
         query = urllib.parse.urlencode({"service": self.host, "scope": scope})
         request = urllib.request.Request(f"{self.base}/token?{query}")
         user, secret = os.environ.get("REGISTRY_USER"), os.environ.get("REGISTRY_TOKEN")
-        if user and secret:
+        if self.authenticated and user and secret:
             raw = base64.b64encode(f"{user}:{secret}".encode()).decode()
             request.add_header("Authorization", f"Basic {raw}")
         with OPENER.open(request, timeout=30) as response:
@@ -96,10 +97,60 @@ class Registry:
     def put_manifest(self, repo, reference, body, content_type):
         self.request("PUT", repo, f"manifests/{reference}", body=body, content_type=content_type, push=True)
 
+    def has(self, repo, kind, reference):
+        request = urllib.request.Request(f"{self.base}/v2/{repo}/{kind}/{reference}", method="HEAD")
+        request.add_header("Authorization", f"Bearer {self.token(repo, False)}")
+        request.add_header("Accept", ACCEPT)
+        try:
+            with OPENER.open(request, timeout=60):
+                return True
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return False
+            raise SystemExit(f"HEAD {request.full_url}: HTTP {error.code}")
 
-def connect(host):
+    def download_blob(self, repo, digest, target):
+        request = urllib.request.Request(f"{self.base}/v2/{repo}/blobs/{digest}")
+        request.add_header("Authorization", f"Bearer {self.token(repo, False)}")
+        hasher = hashlib.sha256()
+        size = 0
+        try:
+            with OPENER.open(request, timeout=120) as response:
+                while chunk := response.read(1 << 20):
+                    hasher.update(chunk)
+                    size += len(chunk)
+                    target.write(chunk)
+        except urllib.error.HTTPError as error:
+            raise SystemExit(f"GET {request.full_url}: HTTP {error.code}")
+        if "sha256:" + hasher.hexdigest() != digest:
+            raise SystemExit(f"blob {digest} from {self.host}/{repo} hashes to sha256:{hasher.hexdigest()}")
+        return size
+
+    def upload_blob(self, repo, digest, source, size):
+        start = urllib.request.Request(f"{self.base}/v2/{repo}/blobs/uploads/", data=b"", method="POST")
+        start.add_header("Authorization", f"Bearer {self.token(repo, True)}")
+        try:
+            with OPENER.open(start, timeout=60) as response:
+                location = urllib.parse.urljoin(self.base + "/", response.headers["Location"])
+        except urllib.error.HTTPError as error:
+            raise SystemExit(f"POST {start.full_url}: HTTP {error.code} {error.read()[:300]!r}")
+        separator = "&" if "?" in location else "?"
+        finish = urllib.request.Request(
+            f"{location}{separator}digest={urllib.parse.quote(digest)}", data=source, method="PUT"
+        )
+        finish.add_header("Authorization", f"Bearer {self.token(repo, True)}")
+        finish.add_header("Content-Type", "application/octet-stream")
+        finish.add_header("Content-Length", str(size))
+        try:
+            with OPENER.open(finish, timeout=600):
+                return
+        except urllib.error.HTTPError as error:
+            raise SystemExit(f"PUT {finish.full_url}: HTTP {error.code} {error.read()[:300]!r}")
+
+
+def connect(host, authenticated=True):
     scheme = "http" if os.environ.get("REGISTRY_INSECURE") == "1" else "https"
-    return Registry(host, scheme)
+    return Registry(host, scheme, authenticated)
 
 
 def first_image_manifest(registry, repo, body, content_type):

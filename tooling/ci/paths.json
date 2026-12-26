@@ -48,7 +48,11 @@
       "frontend/**",
       "privacy-core/**",
       "desktop-shell/tauri-skeleton/scripts/build-privacy.cjs",
-      ".github/workflows/docker-publish.yml"
+      ".github/workflows/docker-publish.yml",
+      "tooling/ci/image-build",
+      "tooling/ci/mirror.py",
+      "tooling/ci/mirrored-dockerfile",
+      "tooling/ci/registry.py"
     ],
     "image_backend": [
       "backend/**",
@@ -56,7 +60,11 @@
       "pyproject.toml",
       "uv.lock",
       ".dockerignore",
-      ".github/workflows/docker-publish.yml"
+      ".github/workflows/docker-publish.yml",
+      "tooling/ci/image-build",
+      "tooling/ci/mirror.py",
+      "tooling/ci/mirrored-dockerfile",
+      "tooling/ci/registry.py"
     ],
     "helm": [
       "helm/**",
