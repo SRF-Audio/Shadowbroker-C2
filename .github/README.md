@@ -30,11 +30,6 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#471](https://github.com/SRF-Audio/ShadowBroker-C2/pull/471) Fix image builds: drop setup-python from the build jobs (ready for review)
-- [#472](https://github.com/SRF-Audio/ShadowBroker-C2/pull/472) Fix the sync preview failing on a missing branch for real (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -213,7 +208,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 186 changes, 23 of which are integrated upstream.
+This variant adds 188 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -399,6 +394,8 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Keep Project 7 complete with every fork and upstream item | [#405](https://github.com/SRF-Audio/ShadowBroker-C2/pull/405) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1ad776ebb31db225cdd4ca5caeaaadf3a15a9d03...834fd930372923dc42de49e74ab950de4f00fc0e) | Fork only |
 | Mirror pinned base images into ghcr and build from the mirror | [#465](https://github.com/SRF-Audio/ShadowBroker-C2/pull/465) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/8652484994280bacd7d2e49c34529351e4f3d78d...98ad0b4cb5d3f0d6cc6dfa2cdd29c0fc9032384a) | Fork only |
 | Fix backend crash loop: remove duplicate memory_profile_log job | [#469](https://github.com/SRF-Audio/ShadowBroker-C2/pull/469) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/507eb9f55895b62d508ba6b20f0d24fde148e282...71b9eadddc3e240c03ea0f11bd76e2ffc3af608b) | Fork only |
+| Fix the sync preview failing on a missing branch for real | [#472](https://github.com/SRF-Audio/ShadowBroker-C2/pull/472) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/811da26cd81ff1c088fbd0cc95fc9d16e3dd7af5...13ccae667e10f90aa394350bea76fb8abd8e2291) | Fork only |
+| Fix image builds: drop setup-python from the build jobs | [#471](https://github.com/SRF-Audio/ShadowBroker-C2/pull/471) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/811da26cd81ff1c088fbd0cc95fc9d16e3dd7af5...9447731fd71c52f1b45dd5fe95c105db02424806) | Fork only |
 
 </details>
 
