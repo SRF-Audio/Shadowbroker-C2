@@ -68,6 +68,11 @@ def handler_class(state):
             return "blob", path.rsplit("/", 1)[1]
 
         def do_GET(self):
+            if state.get("throttle", 0) > 0 and "/manifests/" in self.path:
+                state["throttle"] -= 1
+                return self.send(429, b"{}", {"Retry-After": "0"})
+            if self.path.startswith("/token") and state.get("no_token"):
+                return self.send(404, b"not json")
             if self.path.startswith("/token"):
                 state["token_auth"].append(self.headers.get("Authorization"))
                 return self.send(200, json.dumps({"token": "t"}).encode())
@@ -153,6 +158,21 @@ class MirrorCopy(unittest.TestCase):
         self.assertTrue(self.source["token_auth"])
         self.assertTrue(all(value is None for value in self.source["token_auth"]))
         self.assertTrue(all(value for value in self.target["token_auth"]))
+
+    def test_a_throttled_source_is_retried(self):
+        self.source["throttle"] = 3
+        self.assertEqual(self.run_ensure(), 0)
+        self.assertEqual(self.target["blobs"], self.source["blobs"])
+
+    def test_a_registry_without_a_token_endpoint_is_read_anonymously(self):
+        self.source["no_token"] = True
+        self.assertEqual(self.run_ensure(), 0)
+        self.assertEqual(self.target["blobs"], self.source["blobs"])
+
+    def test_a_second_run_does_not_read_the_source(self):
+        self.run_ensure()
+        self.source["throttle"] = 100
+        self.assertEqual(self.run_ensure(), 0)
 
     def test_a_second_run_copies_nothing(self):
         self.run_ensure()

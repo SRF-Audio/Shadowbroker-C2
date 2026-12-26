@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -40,6 +41,23 @@ class NoAuthRedirect(urllib.request.HTTPRedirectHandler):
 
 
 OPENER = urllib.request.build_opener(NoAuthRedirect)
+RETRY_CODES = (429, 500, 502, 503, 504)
+ATTEMPTS = 6
+
+
+def open_with_retry(request, timeout, body=None):
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return OPENER.open(request, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            if error.code not in RETRY_CODES or attempt == ATTEMPTS or hasattr(body, "read"):
+                raise
+            wait = error.headers.get("Retry-After", "")
+            time.sleep(min(int(wait), 120) if wait.isdigit() else attempt * 10)
+        except urllib.error.URLError:
+            if attempt == ATTEMPTS or hasattr(body, "read"):
+                raise
+            time.sleep(attempt * 10)
 
 
 def parse_ref(ref):
@@ -67,20 +85,28 @@ class Registry:
         if self.authenticated and user and secret:
             raw = base64.b64encode(f"{user}:{secret}".encode()).decode()
             request.add_header("Authorization", f"Basic {raw}")
-        with OPENER.open(request, timeout=30) as response:
-            value = json.load(response)["token"]
+        try:
+            with open_with_retry(request, 30) as response:
+                value = json.load(response)["token"]
+        except (urllib.error.HTTPError, ValueError, KeyError):
+            value = None
         self.tokens[key] = value
         return value
 
+    def authorize(self, request, repo, push):
+        value = self.token(repo, push)
+        if value:
+            request.add_header("Authorization", f"Bearer {value}")
+
     def request(self, method, repo, path, body=None, content_type=None, accept=None, push=False):
         request = urllib.request.Request(f"{self.base}/v2/{repo}/{path}", data=body, method=method)
-        request.add_header("Authorization", f"Bearer {self.token(repo, push)}")
+        self.authorize(request, repo, push)
         if accept:
             request.add_header("Accept", accept)
         if content_type:
             request.add_header("Content-Type", content_type)
         try:
-            with OPENER.open(request, timeout=60) as response:
+            with open_with_retry(request, 60) as response:
                 return response.read(), dict(response.headers)
         except urllib.error.HTTPError as error:
             raise SystemExit(f"{method} {request.full_url}: HTTP {error.code} {error.read()[:300]!r}")
@@ -99,10 +125,10 @@ class Registry:
 
     def has(self, repo, kind, reference):
         request = urllib.request.Request(f"{self.base}/v2/{repo}/{kind}/{reference}", method="HEAD")
-        request.add_header("Authorization", f"Bearer {self.token(repo, False)}")
+        self.authorize(request, repo, False)
         request.add_header("Accept", ACCEPT)
         try:
-            with OPENER.open(request, timeout=60):
+            with open_with_retry(request, 60):
                 return True
         except urllib.error.HTTPError as error:
             if error.code == 404:
@@ -111,11 +137,11 @@ class Registry:
 
     def download_blob(self, repo, digest, target):
         request = urllib.request.Request(f"{self.base}/v2/{repo}/blobs/{digest}")
-        request.add_header("Authorization", f"Bearer {self.token(repo, False)}")
+        self.authorize(request, repo, False)
         hasher = hashlib.sha256()
         size = 0
         try:
-            with OPENER.open(request, timeout=120) as response:
+            with open_with_retry(request, 120) as response:
                 while chunk := response.read(1 << 20):
                     hasher.update(chunk)
                     size += len(chunk)
@@ -128,9 +154,9 @@ class Registry:
 
     def upload_blob(self, repo, digest, source, size):
         start = urllib.request.Request(f"{self.base}/v2/{repo}/blobs/uploads/", data=b"", method="POST")
-        start.add_header("Authorization", f"Bearer {self.token(repo, True)}")
+        self.authorize(start, repo, True)
         try:
-            with OPENER.open(start, timeout=60) as response:
+            with open_with_retry(start, 60) as response:
                 location = urllib.parse.urljoin(self.base + "/", response.headers["Location"])
         except urllib.error.HTTPError as error:
             raise SystemExit(f"POST {start.full_url}: HTTP {error.code} {error.read()[:300]!r}")
@@ -138,11 +164,11 @@ class Registry:
         finish = urllib.request.Request(
             f"{location}{separator}digest={urllib.parse.quote(digest)}", data=source, method="PUT"
         )
-        finish.add_header("Authorization", f"Bearer {self.token(repo, True)}")
+        self.authorize(finish, repo, True)
         finish.add_header("Content-Type", "application/octet-stream")
         finish.add_header("Content-Length", str(size))
         try:
-            with OPENER.open(finish, timeout=600):
+            with open_with_retry(finish, 600, source):
                 return
         except urllib.error.HTTPError as error:
             raise SystemExit(f"PUT {finish.full_url}: HTTP {error.code} {error.read()[:300]!r}")

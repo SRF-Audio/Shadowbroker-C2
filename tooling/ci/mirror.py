@@ -5,7 +5,8 @@ Dockerfiles keep the public reference with its digest, so anyone can build them 
 mirror. Fork CI builds from a rewritten copy whose registry prefix points at the mirror. The mirror holds
 byte-identical manifests: every manifest is stored under the digest it has at the source, so the digest in
 the Dockerfile resolves to the same content in both places. A copy is verified against both registries'
-own manifests and blob lists, never by comparing text.
+own manifests and blob lists, never by comparing text. A manifest is content addressed, so a mirror manifest
+whose bytes hash to the pinned digest is the source manifest; the source is read only when something is copied.
 """
 
 import argparse
@@ -109,13 +110,10 @@ def copy_image(source, source_repo, target, target_repo, digest):
     return moved
 
 
-def verify_image(source, source_repo, target, target_repo, digest):
-    body, content_type = fetch_verified(source, source_repo, digest)
-    copied, copied_type = fetch_verified(target, target_repo, digest)
-    if copied != body or copied_type != content_type:
-        raise SystemExit(f"{target.host}/{target_repo}@{digest} differs from the source manifest")
+def verify_image(target, target_repo, digest):
+    body, content_type = fetch_verified(target, target_repo, digest)
     for child in children(body, content_type):
-        verify_image(source, source_repo, target, target_repo, child)
+        verify_image(target, target_repo, child)
     if content_type not in registry.INDEX_TYPES:
         for item in blobs(body):
             if not target.has(target_repo, "blobs", item["digest"]):
@@ -135,17 +133,17 @@ def command_ensure(args):
         source = registry.connect(source_host, authenticated=False)
         target = registry.connect(target_host)
         if args.check_only:
-            verify_image(source, source_repo, target, target_repo, digest)
+            verify_image(target, target_repo, digest)
             print(f"verified {image}")
             continue
         try:
-            verify_image(source, source_repo, target, target_repo, digest)
+            verify_image(target, target_repo, digest)
             print(f"present {image}")
             continue
         except SystemExit:
             pass
         moved = copy_image(source, source_repo, target, target_repo, digest)
-        verify_image(source, source_repo, target, target_repo, digest)
+        verify_image(target, target_repo, digest)
         body, content_type = fetch_verified(target, target_repo, digest)
         target.put_manifest(target_repo, f"{tag}-{digest[7:19]}", body, content_type)
         print(f"mirrored {image} ({moved} bytes copied)")
