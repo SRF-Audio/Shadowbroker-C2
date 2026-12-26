@@ -1,0 +1,186 @@
+{
+  "generated_at": "2026-12-26T15:07:37.208184+00:00",
+  "owner": "SRF-Audio",
+  "pull_requests": [
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/helm-production-defaults-upstream",
+      "head_sha": "b9a4140798022d5fb9e7d411a348226a3ae83073",
+      "mergeable_state": "blocked",
+      "number": 858,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Harden Helm chart defaults and add Argo CD example",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/858"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/periodic-heap-trim-upstream",
+      "head_sha": "f230be8ca09bd88e7be940cacb0bb3f0fd875076",
+      "mergeable_state": "blocked",
+      "number": 857,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Return freed heap memory to the OS every five minutes",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/857"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/credit-rainviewer-attribution-upstream",
+      "head_sha": "fecf6d67e3a5d13eb8c944438f92c9f8f8d25ae8",
+      "mergeable_state": "blocked",
+      "number": 856,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Credit RainViewer in DATA-ATTRIBUTION.md",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/856"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/selection-dim-upstream-2-upstream",
+      "head_sha": "783b79e3ebed0c4c3d03c3f3c82b8eb4e9d078ad",
+      "mergeable_state": "blocked",
+      "number": 855,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Dim non-selected tracks on selection instead of hiding them",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/855"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/map-antialias-flat-upstream",
+      "head_sha": "0667879b786ab083ed9b2676677786cdcb946ab8",
+      "mergeable_state": "blocked",
+      "number": 854,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Turn off canvas multisampling on the flat map",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/854"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/static-database-memory-upstream",
+      "head_sha": "740d5d1e39acaba6bd6d21b80460f8820371efe7",
+      "mergeable_state": "blocked",
+      "number": 853,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Shrink the route and aircraft databases and stream the route download",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/853"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/timemachine-snapshot-memory-upstream",
+      "head_sha": "702fcc88c679e56882d954d3200655f8ce3dbf40",
+      "mergeable_state": "blocked",
+      "number": 852,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Keep Time Machine snapshots on disk instead of in memory",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/852"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/airframes-x-api-key-upstream",
+      "head_sha": "0646b97ecce0f0e5d104f98ce3273fb33bdf482d",
+      "mergeable_state": "blocked",
+      "number": 851,
+      "review_comments": [],
+      "reviews": [],
+      "title": "Send Airframes API key in X-API-Key header",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/851"
+    },
+    {
+      "comments": [
+        {
+          "body": "The airline file this loads returns 404, because that mirror only carries routes and airports. With the built-in table gone, every airline would show as COMMERCIAL FLIGHT. Could you load https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv instead (plain CSV, starts with a BOM), and fall back to the airline code when there is no name? Please also keep the airline's Wikipedia link and picture.\n",
+          "created_at": "2026-12-21T20:25:28Z",
+          "id": 7925496312,
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/816#issuecomment-7925496312",
+          "user": "BigBodyCobain"
+        },
+        {
+          "body": "This works well now. The new CSV loads, the common airlines resolve to the right names, and in the app a RAM flight shows Royal Air Maroc with the correct Wikipedia link.\n\nThe PR is still marked as a draft. If you're done with it, please mark it ready for review and I'll merge it.\n",
+          "created_at": "2026-12-23T22:44:41Z",
+          "id": 8011752519,
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/816#issuecomment-8011752519",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "draft": true,
+      "head_ref": "fix/airline-name-from-backend-upstream",
+      "head_sha": "cf694a7eb8b7ec31e004fc83d9dd9a871343bd27",
+      "mergeable_state": "clean",
+      "number": 816,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "Thanks, this looks good. Resolving the name from the standing data the backend already pulls is much better than a 30-entry table and guessed Wikipedia titles, and the airline refresh failing on its own keeps routes and airports working. The tests cover the index and the lookup.\n\nOne small, optional point: when the code is known but not in `airlines.csv`, the panel now shows \"COMMERCIAL FLIGHT\" where it used to show the raw code. Falling back to `airline_code` would keep that bit of information, but it's fine either way.\n\nIt touches `NewsFeed.tsx` like #814, so whichever merges second may need main merged in. Ready to merge once a maintainer approves the CI run and it comes back green.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+          "commit": "52d5260dfcafd4521ba6a2fdc8070f22a41791d2",
+          "id": 6352259604,
+          "state": "APPROVED",
+          "submitted_at": "2026-12-15T13:43:50Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/816#pullrequestreview-6352259604",
+          "user": "anoracleofra-code"
+        }
+      ],
+      "title": "Show the airline name from the backend, drop the frontend table",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/816"
+    },
+    {
+      "comments": [
+        {
+          "body": "This looks good. #821 is going in first, and it correctly treats the A109 as a helicopter, so the `A109` case in `test_icao_military.py` needs to expect `heli`. You'll also hit a small conflict in `military.py`; keep both sides.\n",
+          "created_at": "2026-12-21T20:25:25Z",
+          "id": 7925495168,
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/813#issuecomment-7925495168",
+          "user": "BigBodyCobain"
+        },
+        {
+          "body": "Thanks for the update. The A109 and E-3 cases are right now, but I found one more thing when I ran this against `plane_alert_db.json`: because a letter in front now blocks the match, 413 real aircraft lose their Wikipedia article. They are the C-130 variants (`KC-130J`, `MC-130J`, `HC-130H`, `AC-130W`...) and the Ospreys (`MV-22B`, `CV-22B`, `CMV-22B`). Sorry I missed it last time.\n\nAdding these three lines above the `C-?130J` entry in `aircraftTypeWiki.ts` brings all of them back, and the Eurocopter EC130 still stays out:\n\n```ts\n[/130J\\S* Hercules/i, 'Lockheed Martin C-130J Super Hercules'],\n[/Hercules/i, 'Lockheed C-130 Hercules'],\n[/Osprey/i, 'Bell Boeing V-22 Osprey'],\n```\n\nOn the backend, `C295`, `C27J` and `C212` used to count as cargo because they contain `C2`. They are military transports, so please add them to `_CARGO_TYPES`. With a test for each of these, it's ready to merge.\n",
+          "created_at": "2026-12-23T22:44:40Z",
+          "id": 8011752084,
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/813#issuecomment-8011752084",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "draft": false,
+      "head_ref": "fix/aircraft-type-match-upstream",
+      "head_sha": "9cf85510f7a6a213f43d787bc4781f92abf802cd",
+      "mergeable_state": "clean",
+      "number": 813,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "Thanks, anchoring the patterns is the right fix for E35L, BE35 and the other false matches, and moving the lookup into a testable module helps. The trailing `(?!\\d)` breaks a few real matches, though:\n\n1. **Frontend:** names that end in a variant digit no longer resolve. `Hawk T1` and `Hawk T2` miss `/Hawk\\s*T/`, and `Tu-22M3` misses `/Tu-?22M/`. Could you apply `(?!\\d)` only to patterns whose source ends in a digit, or otherwise keep those matching? Please add these to the test.\n2. **Backend:** `A33` now matches only a bare `A33`, so A330 MRTT tankers (`A332`, `A330MRTT`) move from `tanker` to `default`. Please add explicit tanker codes for them, with tests.\n\nEverything else looks good.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+          "commit": "2310f732a41ed46b689bd90fbdcf82e78c1b718b",
+          "id": 6329010629,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2026-12-14T10:45:20Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/813#pullrequestreview-6329010629",
+          "user": "anoracleofra-code"
+        },
+        {
+          "body": "Thanks, both points are addressed: the trailing `(?!\\d)` guard now applies only to patterns that end in a digit, so `Hawk T1`, `Hawk T2` and `Tu-22M3` resolve again (and are in the test), and `A332` / `A330MRTT` (including `A330-MRTT`) classify as tankers with pytest cases. Ready once a maintainer approves the CI run and it comes back green.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+          "commit": "ae3831d36459855741e4f228a14a30724880c8b5",
+          "id": 6372392098,
+          "state": "APPROVED",
+          "submitted_at": "2026-12-16T13:44:33Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/813#pullrequestreview-6372392098",
+          "user": "anoracleofra-code"
+        }
+      ],
+      "title": "Fix civil aircraft shown as E-3 Sentry AWACS",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/813"
+    }
+  ],
+  "upstream": "BigBodyCobain/Shadowbroker"
+}
