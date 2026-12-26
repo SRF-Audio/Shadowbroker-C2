@@ -30,7 +30,7 @@ class Meta(unittest.TestCase):
         def get(self, path, keep=None):
             self.calls.append(path)
             if any(path.endswith(name) for name in self.missing):
-                raise snapshot.collect.NotFound("404 " + path)
+                raise Meta.other_collect.HttpError(404, path)
             if any(path.endswith(name) for name in self.broken):
                 raise RuntimeError("500 " + path)
             if "/compare/" in path:
@@ -38,12 +38,20 @@ class Meta(unittest.TestCase):
             return {"commit": {"sha": "tip"}}
 
     def setUp(self):
+        other = importlib.util.spec_from_file_location("collect", HERE / "collect.py")
+        Meta.other_collect = importlib.util.module_from_spec(other)
+        other.loader.exec_module(Meta.other_collect)
         self.saved = (snapshot.collect.images_touched, snapshot.collect.load_classify)
         snapshot.collect.images_touched = lambda client, repo, number, classify: ["frontend"]
         snapshot.collect.load_classify = lambda: None
 
     def tearDown(self):
         snapshot.collect.images_touched, snapshot.collect.load_classify = self.saved
+
+    def test_a_missing_branch_is_recognised_when_the_client_comes_from_another_copy_of_the_module(self):
+        self.assertIsNot(self.other_collect.HttpError, snapshot.collect.HttpError)
+        client = self.Client(missing=("branches/fix/a-upstream",))
+        self.assertEqual(snapshot.upstream_branch(client, "o/f", "fix/a"), "fix/a")
 
     def test_a_deleted_head_branch_gives_the_merged_head_and_not_clean(self):
         client = self.Client(missing=("branches/fix/a", "branches/fix/a-upstream"))

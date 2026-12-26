@@ -261,12 +261,25 @@ class Lookups(unittest.TestCase):
 
         return collect.GitHub("t", opener)
 
-    def test_only_a_404_is_reported_as_not_found(self):
-        with self.assertRaises(collect.NotFound):
+    def test_only_a_404_counts_as_missing(self):
+        with self.assertRaises(RuntimeError) as gone:
             self.client(404).get("repos/o/r/x")
-        with self.assertRaises(RuntimeError) as caught:
+        with self.assertRaises(RuntimeError) as failed:
             self.client(502).get("repos/o/r/x")
-        self.assertNotIsInstance(caught.exception, collect.NotFound)
+        self.assertTrue(collect.missing(gone.exception))
+        self.assertFalse(collect.missing(failed.exception))
+        self.assertFalse(collect.missing(RuntimeError("404 in the text only")))
+
+    def test_a_missing_list_is_empty_and_other_failures_still_raise(self):
+        self.assertEqual(collect.or_default(lambda: self.client(404).pages("repos/o/r/x"), []), [])
+        with self.assertRaises(RuntimeError):
+            collect.or_default(lambda: self.client(500).pages("repos/o/r/x"), [])
+
+    def test_blockers_children_and_check_runs_of_a_vanished_issue_are_empty(self):
+        issues = {1: {"state": "open", "sub_issue_count": 2}}
+        collect.add_blockers(self.client(404), "o/r", issues)
+        collect.add_children(self.client(404), "o/r", issues)
+        self.assertEqual((issues[1]["blocked_by"], issues[1]["children"]), ([], []))
 
     def test_an_unknown_commit_is_not_an_ancestor_and_a_server_error_is_not_swallowed(self):
         self.assertFalse(collect.ancestry(self.client(404), "o/r")("a", "b"))
