@@ -254,6 +254,26 @@ class Parsing(unittest.TestCase):
         self.assertEqual(calls, ["repos/o/r/compare/a...b"])
 
 
+class Lookups(unittest.TestCase):
+    def client(self, code):
+        def opener(request, timeout):
+            raise collect.urllib.error.HTTPError(request.full_url, code, "x", {}, None)
+
+        return collect.GitHub("t", opener)
+
+    def test_only_a_404_is_reported_as_not_found(self):
+        with self.assertRaises(collect.NotFound):
+            self.client(404).get("repos/o/r/x")
+        with self.assertRaises(RuntimeError) as caught:
+            self.client(502).get("repos/o/r/x")
+        self.assertNotIsInstance(caught.exception, collect.NotFound)
+
+    def test_an_unknown_commit_is_not_an_ancestor_and_a_server_error_is_not_swallowed(self):
+        self.assertFalse(collect.ancestry(self.client(404), "o/r")("a", "b"))
+        with self.assertRaises(RuntimeError):
+            collect.ancestry(self.client(500), "o/r")("a", "b")
+
+
 class SubmissionRuns(unittest.TestCase):
     def client(self, runs, checks):
         calls = []

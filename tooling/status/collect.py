@@ -19,6 +19,10 @@ def load_classify():
     return lambda files: module.classify(files, rules)
 
 
+class NotFound(RuntimeError):
+    pass
+
+
 class GitHub:
     def __init__(self, token, opener=None):
         self.token = token
@@ -53,6 +57,8 @@ class GitHub:
         except urllib.error.HTTPError as error:
             if error.code == 304 and url in self.cache:
                 return self.cache[url][1], self.cache[url][2]
+            if error.code == 404:
+                raise NotFound(f"404 {url}") from error
             raise RuntimeError(f"{error.code} {url}") from error
 
     def sweep(self):
@@ -421,8 +427,11 @@ def ancestry(client, repo):
     def is_ancestor(ancestor, descendant):
         key = (ancestor, descendant)
         if key not in cache:
-            result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}", keep=pick("status"))
-            cache[key] = result["status"] in ("ahead", "identical")
+            try:
+                result = client.get(f"repos/{repo}/compare/{ancestor}...{descendant}", keep=pick("status"))
+                cache[key] = result["status"] in ("ahead", "identical")
+            except NotFound:
+                cache[key] = False
         return cache[key]
 
     return is_ancestor
