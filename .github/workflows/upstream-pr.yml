@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      checks: write
     outputs:
       proceed: ${{ steps.state.outputs.proceed }}
     env:
@@ -57,6 +58,9 @@ jobs:
             exit 1
           fi
           branch="$(python3 -I tooling/upstream/clean_check.py --pr-json pr.json --print-branch)"
+          jq -n --arg sha "$(jq -r .merge_commit_sha pr.json)" --arg run "${GITHUB_RUN_ID}" --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            '{name: "upstream-submission", head_sha: $sha, status: "completed", conclusion: "neutral", external_id: $run, details_url: $url, output: {title: "Upstream submission run", summary: "Links this merge commit to the Upstream PR workflow run that submits it."}}' \
+            | gh api -X POST "repos/${GITHUB_REPOSITORY}/check-runs" --input - > /dev/null
           submitted="$(gh api "repos/${UPSTREAM_REPO}/pulls?head=${OWNER}:${branch}&state=all" --jq '.[0].number // empty')"
           if [ -n "$submitted" ]; then
             echo "proceed=false" >> "$GITHUB_OUTPUT"

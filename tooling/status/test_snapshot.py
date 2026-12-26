@@ -25,7 +25,7 @@ def fork_pr(issues=(), merged=True):
 class Build(unittest.TestCase):
     def setUp(self):
         collect = snapshot.collect
-        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues", "pr_files", "load_fork_only", "load_classify", "tree_blobs")}
+        self.saved = {name: getattr(collect, name) for name in ("repo_issues", "project_issues", "add_blockers", "fork_prs", "upstream_prs", "github_totals", "images_touched", "upstream_open_issues", "pr_files", "load_fork_only", "load_classify", "tree_blobs", "submission_runs")}
         collect.repo_issues = lambda client, repo: {1: issue(), 2: issue("closed")}
         collect.project_issues = lambda client, login, number: {1: {"state": "open", "priority": 3, "blocked_by": []}}
         collect.add_blockers = lambda client, repo, issues: None
@@ -37,6 +37,7 @@ class Build(unittest.TestCase):
         collect.load_classify = lambda: (lambda files: {"frontend": True})
         collect.load_fork_only = lambda: (lambda files: False)
         collect.tree_blobs = lambda client, repo, ref: {"frontend/a.tsx": "same"}
+        collect.submission_runs = lambda client, fork, forks, heads: {"by_pr": {}, "unmapped": []}
         self.light = snapshot.light_meta
         self.meta = snapshot.pr_meta
         snapshot.pr_meta = lambda client, config, number, pr, upstream: {"images_touched": [], "upstream_head_sha": "h", "upstream_clean": True}
@@ -52,6 +53,18 @@ class Build(unittest.TestCase):
         self.assertEqual(sorted(data["issues"]), [1, 2])
         self.assertEqual((data["issues"][1]["priority"], data["issues"][1]["in_project"]), (3, True))
         self.assertFalse(data["issues"][2]["in_project"])
+
+    def test_submission_runs_are_kept_and_an_unreadable_source_leaves_them_unknown(self):
+        data = snapshot.build(None, lambda: None, CONFIG, CLOCK)
+        self.assertEqual(data["submission_runs"], {"by_pr": {}, "unmapped": []})
+
+        def broken(client, fork, forks, heads):
+            raise RuntimeError("403")
+
+        snapshot.collect.submission_runs = broken
+        data = snapshot.build(None, lambda: None, CONFIG, CLOCK)
+        self.assertIsNone(data["submission_runs"])
+        self.assertFalse(data["sources"]["upstream submission runs"]["ok"])
 
     def test_merged_pr_without_an_issue_gets_light_meta(self):
         data = snapshot.build(None, lambda: None, CONFIG, CLOCK)
