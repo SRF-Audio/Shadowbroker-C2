@@ -83,6 +83,13 @@ class Mapping(unittest.TestCase):
         self.assertEqual(status(upstream_pr=5, upstream_state="draft", verified=False), "Fork Check Live")
         self.assertEqual(status(upstream_pr=5, upstream_state="draft", verified=True), "Upstream Needs Update")
 
+    def test_an_issue_whose_merged_change_only_touches_fork_paths_is_fork_only(self):
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=True), "Done- Fork Only")
+        self.assertEqual(status(fork_merged=True, deployed=False, only_fork_paths=True), "Done- Fork Only")
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=False), "Fork Check Live")
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=True, upstream_pr=5, upstream_state="open"), "Upstream Needs Update")
+        self.assertEqual(status(has_open_fork_pr=True, fork_merged=True, only_fork_paths=True), "Fork In Progress")
+
     def test_epic_follows_its_sub_issues(self):
         rows = [row(issue=1, children=[2, 3]), row(issue=2), row(issue=3, has_open_fork_pr=True)]
         goals = sync.targets(rows, CONFIG)

@@ -99,9 +99,9 @@ def status_for(row):
     if row["has_open_fork_pr"]:
         return IN_PROGRESS, None
     if row["fork_merged"]:
+        if row["only_fork_paths"]:
+            return FORK_DONE, None
         if row["kind"] == "change":
-            if row["only_fork_paths"]:
-                return FORK_DONE, None
             if row["in_upstream"] is None:
                 return None, "file comparison against upstream unavailable"
             if row["in_upstream"]:

@@ -60,21 +60,29 @@ def upstream_branch(client, repo, head_ref):
         return head_ref
 
 
-def pr_meta(client, config, pr_number, pr, upstream_prs):
+def fork_only_paths(client, config, numbers):
+    files = [name for number in sorted(numbers) for name in collect.pr_files(client, config["fork"], number)]
+    return collect.load_fork_only()(files)
+
+
+def pr_meta(client, config, pr_number, pr, upstream_prs, siblings=()):
     classify = collect.load_classify()
+    only_fork = fork_only_paths(client, config, {pr_number, *siblings})
+    images = collect.images_touched(client, config["fork"], pr_number, classify)
     branch = upstream_branch(client, config["fork"], pr["head_ref"])
     found = collect.or_default(lambda: client.get(f"repos/{config['fork']}/branches/{branch}", keep=keep_branch), None)
     if found is None:
-        return {"images_touched": collect.images_touched(client, config["fork"], pr_number, classify), "upstream_head_sha": pr["head_sha"], "upstream_clean": None}
+        return {"images_touched": images, "upstream_head_sha": pr["head_sha"], "upstream_clean": None, "only_fork_paths": only_fork}
     head = found["commit"]["sha"]
     existing = [u for u in upstream_prs.values() if u["head_ref"] == branch]
     if existing:
         head = existing[0]["head_sha"]
     compare = client.get(f"repos/{config['upstream']}/compare/main...{config['owner']}:{branch}", keep=collect.pick("behind_by"))
     return {
-        "images_touched": collect.images_touched(client, config["fork"], pr_number, classify),
+        "images_touched": images,
         "upstream_head_sha": head,
         "upstream_clean": compare["behind_by"] == 0,
+        "only_fork_paths": only_fork,
     }
 
 
@@ -138,7 +146,8 @@ def build(client, kube, config, clock=None):
             wanted[pr_number] = pr
     standalone = [n for n, pr in forks.items() if pr["merged"] and n not in wanted and not any(i in issues for i in pr["issues"])]
     numbers = list(wanted)
-    meta = dict(zip(numbers, collect.parallel(lambda n: pr_meta(client, config, n, wanted[n], upstream), numbers)))
+    merged_together = {n: [m for m, other in forks.items() if other["merged"] and m != n and set(other["issues"]) & set(wanted[n]["issues"])] for n in numbers}
+    meta = dict(zip(numbers, collect.parallel(lambda n: pr_meta(client, config, n, wanted[n], upstream, merged_together[n]), numbers)))
     trees = (collect.tree_blobs(client, config["fork"], "main"), collect.tree_blobs(client, config["upstream"], "main")) if standalone else (None, None)
     meta.update(zip(standalone, collect.parallel(lambda n: light_meta(client, config, n, forks[n], trees), standalone)))
     labelled = sorted({n for pr in wanted.values() for n in pr["issues"][:1]} | {n for n in issues if table.fork_pr_for_issue(n, forks) in wanted})
