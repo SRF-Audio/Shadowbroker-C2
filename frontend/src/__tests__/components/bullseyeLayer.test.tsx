@@ -86,6 +86,8 @@ describe('BullseyeStatusCell', () => {
     );
     expect(screen.getByTestId('bullseye-line-primary').textContent).toContain('P 360T · 60.0 nm');
     expect(screen.getByTestId('bullseye-line-secondary').textContent).toContain('S ');
+    expect(screen.getByTestId('bullseye-chip-primary').textContent).toBe('BULLSEYE P 360T · 60.0 nm');
+    expect(screen.getByTestId('bullseye-chip-secondary').textContent).toContain('BULLSEYE S ');
   });
 
   it('shows only the bullseye that is set', () => {
@@ -93,7 +95,9 @@ describe('BullseyeStatusCell', () => {
       <BullseyeStatusCell bullseyes={{ primary: null, secondary: bravo }} cursor={{ lat: 1, lng: 0 }} />,
     );
     expect(screen.queryByTestId('bullseye-line-primary')).toBeNull();
+    expect(screen.queryByTestId('bullseye-chip-primary')).toBeNull();
     expect(screen.getByTestId('bullseye-line-secondary')).toBeTruthy();
+    expect(screen.getByTestId('bullseye-chip-secondary')).toBeTruthy();
   });
 
   it('shows a dash while the cursor is off the map', () => {

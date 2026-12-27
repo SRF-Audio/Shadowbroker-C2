@@ -5,35 +5,16 @@ import { useBullseyeFormatter } from '@/hooks/useBullseyeFormatter';
 import {
   BULLSEYE_COLORS,
   BULLSEYE_SLOT_LETTER,
-  type BullseyeAnchor,
   type BullseyeSlot,
   type Bullseyes,
 } from '@/lib/bullseye';
 
 type Cursor = { lat: number; lng: number } | null;
 
-function BullseyeLine({
-  slot,
-  anchor,
-  cursor,
-}: {
-  slot: BullseyeSlot;
-  anchor: BullseyeAnchor | null;
-  cursor: Cursor;
-}) {
-  const format = useBullseyeFormatter(anchor);
-  if (!anchor) return null;
-  const readout = cursor ? format([cursor.lng, cursor.lat]) : null;
-  return (
-    <div
-      data-testid={`bullseye-line-${slot}`}
-      title={`${slot === 'primary' ? 'Primary' : 'Secondary'} bullseye: ${anchor.label}`}
-      style={{ color: BULLSEYE_COLORS[slot] }}
-    >
-      <span className="hidden min-[1760px]:inline">BULLSEYE </span>
-      {BULLSEYE_SLOT_LETTER[slot]} {readout ?? '—'}
-    </div>
-  );
+const SLOTS: BullseyeSlot[] = ['primary', 'secondary'];
+
+function slotTitle(slot: BullseyeSlot, label: string): string {
+  return `${slot === 'primary' ? 'Primary' : 'Secondary'} bullseye: ${label}`;
 }
 
 export default function BullseyeStatusCell({
@@ -43,14 +24,51 @@ export default function BullseyeStatusCell({
   bullseyes: Bullseyes;
   cursor: Cursor;
 }) {
-  if (!bullseyes.primary && !bullseyes.secondary) return null;
+  const formats = {
+    primary: useBullseyeFormatter(bullseyes.primary),
+    secondary: useBullseyeFormatter(bullseyes.secondary),
+  };
+  const lines = SLOTS.flatMap((slot) => {
+    const anchor = bullseyes[slot];
+    if (!anchor) return [];
+    const readout = cursor ? formats[slot]([cursor.lng, cursor.lat]) : null;
+    return [
+      {
+        slot,
+        title: slotTitle(slot, anchor.label),
+        text: `${BULLSEYE_SLOT_LETTER[slot]} ${readout ?? '—'}`,
+      },
+    ];
+  });
+  if (lines.length === 0) return null;
   return (
-    <div
-      data-testid="bullseye-cell"
-      className="sb-chip flex h-[35px] w-[calc(17ch+1.25rem)] shrink-0 flex-col justify-center whitespace-nowrap px-2 font-mono text-[11px] font-bold leading-[14px] min-[1760px]:w-[calc(25ch+1.25rem)]"
-    >
-      <BullseyeLine slot="primary" anchor={bullseyes.primary} cursor={cursor} />
-      <BullseyeLine slot="secondary" anchor={bullseyes.secondary} cursor={cursor} />
-    </div>
+    <>
+      <div
+        data-testid="bullseye-cell"
+        className="sb-chip flex h-[35px] w-[calc(17ch+1.25rem)] shrink-0 flex-col justify-center whitespace-nowrap px-2 font-mono text-[11px] font-bold leading-[13px] min-[1760px]:hidden"
+      >
+        {lines.map((line) => (
+          <div
+            key={line.slot}
+            data-testid={`bullseye-line-${line.slot}`}
+            title={line.title}
+            style={{ color: BULLSEYE_COLORS[line.slot] }}
+          >
+            {line.text}
+          </div>
+        ))}
+      </div>
+      {lines.map((line) => (
+        <div
+          key={line.slot}
+          data-testid={`bullseye-chip-${line.slot}`}
+          title={line.title}
+          className="sb-chip hidden h-[35px] w-[calc(25ch+2rem)] shrink-0 items-center justify-center whitespace-nowrap px-4 font-mono text-[11px] font-bold min-[1760px]:flex"
+          style={{ color: BULLSEYE_COLORS[line.slot] }}
+        >
+          BULLSEYE {line.text}
+        </div>
+      ))}
+    </>
   );
 }
