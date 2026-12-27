@@ -29,6 +29,7 @@ export interface FlightBase {
   dest_loc?: [number, number] | null;
   origin_name?: string;
   dest_name?: string;
+  route_status?: 'on_route' | 'off_route' | 'unknown';
   trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
   holding?: boolean;
   emissions?: { fuel_gph: number; co2_kg_per_hour: number };

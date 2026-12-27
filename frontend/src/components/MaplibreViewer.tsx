@@ -268,13 +268,6 @@ import {
 
 type ViewBounds = { south: number; west: number; north: number; east: number };
 
-type DynamicRoute = {
-  orig_loc?: [number, number];
-  dest_loc?: [number, number];
-  origin_name?: string;
-  dest_name?: string;
-};
-
 type GeoExtras = {
   lat?: number;
   lng?: number;
@@ -674,11 +667,9 @@ const MaplibreViewer = ({
     };
   }, [activeLayers.viirs_nightlights, viirsProbeDayKey]);
 
-  const [dynamicRoute, setDynamicRoute] = useState<DynamicRoute | null>(null);
   const [selectedTrailPoints, setSelectedTrailPoints] = useState<TrailPoint[]>([]);
   /** Which selection the trail points belong to. */
   const trailSelRef = useRef('');
-  const prevCallsign = useRef<string | null>(null);
 
   // Oracle region intel for map entity popups
   const [oracleIntel, setOracleIntel] = useState<{
@@ -728,53 +719,6 @@ const MaplibreViewer = ({
     const timer = setInterval(() => setNightGeoJSON(computeNightPolygon()), 60000);
     return () => clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    let callsign = null;
-    let entityLat = 0;
-    let entityLng = 0;
-    if (selectedEntity && data) {
-      let entity = null;
-      if (selectedEntity.type === 'flight')
-        entity = data?.commercial_flights?.find((f) => f.icao24 === selectedEntity.id);
-      else if (selectedEntity.type === 'private_flight')
-        entity = data?.private_flights?.find((f) => f.icao24 === selectedEntity.id);
-      else if (selectedEntity.type === 'military_flight')
-        entity = data?.military_flights?.find((f) => f.icao24 === selectedEntity.id);
-      else if (selectedEntity.type === 'private_jet')
-        entity = data?.private_jets?.find((f) => f.icao24 === selectedEntity.id);
-      else if (selectedEntity.type === 'tracked_flight')
-        entity = data?.tracked_flights?.find((f) => f.icao24 === selectedEntity.id);
-
-      if (entity && entity.callsign) {
-        callsign = entity.callsign;
-        entityLat = entity.lat ?? 0;
-        entityLng = entity.lng ?? 0;
-      }
-    }
-
-    if (callsign && callsign !== prevCallsign.current) {
-      prevCallsign.current = callsign;
-      setDynamicRoute(null);
-      fetch(`${API_BASE}/api/route/${callsign}?lat=${entityLat}&lng=${entityLng}`)
-        .then((res) => res.json())
-        .then((routeData) => {
-          if (isMounted) setDynamicRoute(routeData);
-        })
-        .catch(() => {
-          if (isMounted) setDynamicRoute(null);
-        });
-    } else if (!callsign) {
-      prevCallsign.current = null;
-      if (isMounted) setDynamicRoute(null);
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedEntity, data]);
 
   useEffect(() => {
     let cancelled = false;
@@ -851,7 +795,7 @@ const MaplibreViewer = ({
       cancelled = true;
       window.clearInterval(trailRefreshTimer);
     };
-  }, [selectedEntity, data, dynamicRoute]);
+  }, [selectedEntity, data]);
 
   // Fetch oracle region intel for entity popups
   useEffect(() => {
@@ -1800,17 +1744,10 @@ const MaplibreViewer = ({
     if (!entity) return null;
 
     const currentLoc = getSelectedEntityLiveCoords(entity) ?? [entity.lng, entity.lat];
-    let originLoc = 'origin_loc' in entity ? entity.origin_loc : null;
-    let destLoc = 'dest_loc' in entity ? entity.dest_loc : null;
-    let originName = 'origin_name' in entity ? entity.origin_name : '';
-    let destName = 'dest_name' in entity ? entity.dest_name : '';
-
-    if (dynamicRoute && dynamicRoute.orig_loc && dynamicRoute.dest_loc) {
-      originLoc = dynamicRoute.orig_loc;
-      destLoc = dynamicRoute.dest_loc;
-      originName = dynamicRoute.origin_name || originName;
-      destName = dynamicRoute.dest_name || destName;
-    }
+    const originLoc = 'origin_loc' in entity ? entity.origin_loc : null;
+    const destLoc = 'dest_loc' in entity ? entity.dest_loc : null;
+    const originName = 'origin_name' in entity ? entity.origin_name : '';
+    const destName = 'dest_name' in entity ? entity.dest_name : '';
 
     if (!originLoc && !destLoc) return null;
 
@@ -1846,7 +1783,7 @@ const MaplibreViewer = ({
 
     if (features.length === 0) return null;
     return { type: 'FeatureCollection' as const, features };
-  }, [selectedEntity, data, dynamicRoute, getSelectedEntityLiveCoords, interpTick]);
+  }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick]);
 
   // Trail history GeoJSON: shows where the selected unknown-route aircraft or vessel has been.
   const trailGeoJSON = useMemo(() => {
@@ -1944,9 +1881,6 @@ const MaplibreViewer = ({
     void interpTick;
     predictiveEntityRef.current = null;
     const entity = findSelectedEntity(selectedEntity, data);
-    if (dynamicRoute?.orig_loc || dynamicRoute?.dest_loc) {
-      return null;
-    }
     if (
       entity &&
       'dest_name' in entity &&
@@ -1965,7 +1899,7 @@ const MaplibreViewer = ({
       lng: currentLoc[0],
       lat: currentLoc[1],
     });
-  }, [selectedEntity, data, dynamicRoute, getSelectedEntityLiveCoords, interpTick, isGlobe]);
+  }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick, isGlobe]);
 
   // Proximity range rings: 10nm, 50nm, 100nm around selected entity
   const proximityRingsGeoJSON = useMemo(() => {

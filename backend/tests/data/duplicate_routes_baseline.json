@@ -219,10 +219,6 @@
       "main",
       "routers.tools"
     ],
-    "GET /api/route/{callsign}": [
-      "main",
-      "routers.radio"
-    ],
     "GET /api/sentinel2/search": [
       "main",
       "routers.tools"
