@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   intersects,
+  segmentRects,
   placeSelectionLabels,
   placeTooltip,
   textBox,
@@ -17,6 +18,9 @@ function layoutFor(dx: number, dy: number, prev: LayoutInput['prev'] = null) {
     secondary: { x: 500 + dx, y: 400 + dy },
     readoutSize,
     braaSize,
+    primaryTip: null,
+    secondaryTip: null,
+    tipLabelSize: null,
     secondaryLabelWidth: 40,
     prev,
   });
@@ -58,10 +62,55 @@ describe('placeSelectionLabels', () => {
       secondary: null,
       readoutSize: null,
       braaSize: null,
+      primaryTip: null,
+      secondaryTip: null,
+      tipLabelSize: null,
       secondaryLabelWidth: 0,
       prev: null,
     });
-    expect(layout.obstacles).toEqual([]);
+    expect(layout.obstacles).toHaveLength(1);
+  });
+});
+
+describe('vectors and secondary label', () => {
+  const tipSize = textBox(14, 1, 4, 1);
+  const withVectors = (secondary: { x: number; y: number }, tip: { x: number; y: number }) =>
+    placeSelectionLabels({
+      primary: { x: 500, y: 400 },
+      secondary,
+      primaryTip: tip,
+      secondaryTip: { x: secondary.x + 60, y: secondary.y - 40 },
+      readoutSize,
+      braaSize,
+      tipLabelSize: tipSize,
+      secondaryLabelWidth: 40,
+      prev: null,
+    });
+
+  it('keeps the box clear of the primary vector and its label', () => {
+    for (const secondary of [
+      { x: 570, y: 400 },
+      { x: 430, y: 400 },
+      { x: 500, y: 330 },
+      { x: 500, y: 470 },
+    ]) {
+      const layout = withVectors(secondary, { x: 560, y: 360 });
+      const box = layout.readoutRect as Rect;
+      const clear = segmentRects({ x: 500, y: 400 }, { x: 560, y: 360 }).every(
+        (r) => !intersects(box, r),
+      );
+      expect(clear).toBe(true);
+    }
+  });
+
+  it('puts the secondary callsign on the side away from the primary', () => {
+    expect(withVectors({ x: 430, y: 400 }, { x: 560, y: 360 }).secondaryLabelSide).toBe('left');
+    expect(withVectors({ x: 570, y: 400 }, { x: 560, y: 360 }).secondaryLabelSide).toBe('right');
+  });
+
+  it('lists the vectors among the obstacles a tooltip avoids', () => {
+    const layout = withVectors({ x: 570, y: 400 }, { x: 560, y: 360 });
+    expect(layout.obstacles.some((r) => intersects(r, { x: 530, y: 380, w: 2, h: 2 }))).toBe(true);
   });
 });
 

@@ -2833,10 +2833,12 @@ const MaplibreViewer = ({
       )
     : '';
 
-  const { layout: selectionLayout, obstaclesRef: selectionObstaclesRef } = useSelectionLayout({
+  const selectionLayout = useSelectionLayout({
     mapRef,
     primary: primaryPosition,
     secondary: secondaryPosition,
+    primaryTip: primaryVector?.tip ?? null,
+    secondaryTip: secondaryVector?.tip ?? null,
     readoutRows: trackReadout ? (trackReadout.altitudeMeters !== null ? 3 : 2) : 0,
     secondaryLabel,
   });
@@ -5749,7 +5751,7 @@ const MaplibreViewer = ({
           />
         </Source>
 
-        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} side={selectionLayout?.readoutSide} />
+        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} side={selectionLayout?.readoutSide} dy={selectionLayout?.readoutDy} />
         <VelocityVectors
           primary={primaryVector}
           secondary={secondaryVector}
@@ -5773,6 +5775,7 @@ const MaplibreViewer = ({
         <SecondaryTrackMarker
           position={secondaryPosition}
           label={secondaryLabel}
+          labelSide={selectionLayout?.secondaryLabelSide}
           canSwap={Boolean(selectedEntity && secondaryEntity)}
           onSwap={onSwapSelection}
         />
@@ -8173,7 +8176,7 @@ const MaplibreViewer = ({
         <SantaSeason map={mapForHook?.getMap() ?? null} clicksPassThrough={Boolean(measureMode || sarAoiDropMode || pinPlacementMode)} />
       </Map>
       )}
-      <HoverQuickView ref={hoverQuickViewRef} avoidRef={selectionObstaclesRef} />
+      <HoverQuickView ref={hoverQuickViewRef} avoid={selectionLayout?.obstacles} />
       {contextMenu && (
         <MapContextMenu
           x={contextMenu.x}

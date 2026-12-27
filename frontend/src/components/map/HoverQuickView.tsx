@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useImperativeHandle, useState, type RefObject } from 'react';
+import { forwardRef, useImperativeHandle, useState } from 'react';
 import { placeTooltip, textBox, type Rect } from '@/lib/labelLayout';
 import { hoverRowText, type HoverSummary } from './hoverSummary';
 
@@ -8,9 +8,9 @@ export type HoverTip = { x: number; y: number; summary: HoverSummary; bullseye?:
 
 export type HoverQuickViewHandle = { update: (tip: HoverTip | null) => void };
 
-type Props = { avoidRef?: RefObject<Rect[]> };
+type Props = { avoid?: Rect[] };
 
-const HoverQuickView = forwardRef<HoverQuickViewHandle, Props>(function HoverQuickView({ avoidRef }, ref) {
+const HoverQuickView = forwardRef<HoverQuickViewHandle, Props>(function HoverQuickView({ avoid }, ref) {
   const [tip, setTip] = useState<HoverTip | null>(null);
   useImperativeHandle(ref, () => ({ update: setTip }), []);
   if (!tip) return null;
@@ -18,9 +18,8 @@ const HoverQuickView = forwardRef<HoverQuickViewHandle, Props>(function HoverQui
   if (tip.bullseye) rows.push(tip.bullseye);
   if (tip.summary.more > 0) rows.push(`+${tip.summary.more} more`);
   const chars = Math.max(0, ...rows.map((text) => text.length));
-  const size = textBox(chars, rows.length, 8, 4);
-  size.w = Math.min(260, size.w);
-  const at = placeTooltip({ x: tip.x, y: tip.y }, size, avoidRef?.current ?? [], null);
+  const size = { w: Math.min(260, textBox(chars, 0, 9, 0).w), h: rows.length * 14 + 12 };
+  const at = placeTooltip({ x: tip.x, y: tip.y }, size, avoid ?? [], null);
   return (
     <div
       role="tooltip"
