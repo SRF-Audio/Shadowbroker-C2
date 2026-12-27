@@ -205,9 +205,15 @@ import { buildVelocityVector } from '@/lib/velocityVector';
 import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
 import { useSelectionLayout } from '@/hooks/useSelectionLayout';
-import BullseyeLayer, { useBullseyeFormatter } from '@/components/map/BullseyeLayer';
+import BullseyeLayer from '@/components/map/BullseyeLayer';
+import { useBullseyeFormatter } from '@/hooks/useBullseyeFormatter';
 import MapContextMenu from '@/components/map/MapContextMenu';
-import { resolveBullseyeAnchor, useBullseye } from '@/lib/bullseye';
+import {
+  BULLSEYE_SLOT_LETTER,
+  resolveBullseyeAnchor,
+  useBullseyes,
+  type BullseyeSlot,
+} from '@/lib/bullseye';
 import { entityFromAltitudePick } from '@/lib/entityFromAltitudePick';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
 import {
@@ -2882,10 +2888,17 @@ const MaplibreViewer = ({
     return pickFeaturesWithin(features, point, (lngLat) => map.project(lngLat));
   }, []);
   const hoverQuickViewRef = useRef<HoverQuickViewHandle | null>(null);
-  const [bullseye, setBullseye] = useBullseye();
-  const formatBullseye = useBullseyeFormatter(bullseye);
-  const formatBullseyeRef = useRef(formatBullseye);
-  formatBullseyeRef.current = formatBullseye;
+  const [bullseyes, setBullseye] = useBullseyes();
+  const formatBullseyePrimary = useBullseyeFormatter(bullseyes.primary);
+  const formatBullseyeSecondary = useBullseyeFormatter(bullseyes.secondary);
+  const formatBullseyeRef = useRef({
+    primary: formatBullseyePrimary,
+    secondary: formatBullseyeSecondary,
+  });
+  formatBullseyeRef.current = {
+    primary: formatBullseyePrimary,
+    secondary: formatBullseyeSecondary,
+  };
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -2945,11 +2958,15 @@ const MaplibreViewer = ({
         setHoverCursor(picked || globeModelHit ? 'pointer' : undefined);
         const summary = summarizeHover(withModelHit(pickAllAt(point), globeModelHit?.props));
         const hoverCoords = picked?.geometry.type === 'Point' ? picked.geometry.coordinates : null;
-        const bullseyeLine = hoverCoords
-          ? formatBullseyeRef.current([hoverCoords[0], hoverCoords[1]])
-          : null;
+        const bullseyeLines: string[] = [];
+        if (hoverCoords) {
+          for (const slot of ['primary', 'secondary'] as const) {
+            const text = formatBullseyeRef.current[slot]([hoverCoords[0], hoverCoords[1]]);
+            if (text) bullseyeLines.push(`BULLS ${BULLSEYE_SLOT_LETTER[slot]} ${text}`);
+          }
+        }
         hoverQuickViewRef.current?.update(
-          summary ? { x: point.x, y: point.y, summary, bullseye: bullseyeLine } : null,
+          summary ? { x: point.x, y: point.y, summary, bullseye: bullseyeLines } : null,
         );
       });
     },
@@ -5766,11 +5783,12 @@ const MaplibreViewer = ({
           offset={selectionLayout?.braaOffset}
         />
         <BullseyeLayer
-          anchor={bullseye}
-          format={formatBullseye}
+          bullseyes={bullseyes}
+          formatPrimary={formatBullseyePrimary}
+          formatSecondary={formatBullseyeSecondary}
           primary={primaryPosition}
           secondary={secondaryPosition}
-          onClear={() => setBullseye(null)}
+          onClear={(slot) => setBullseye(slot, null)}
         />
         <SecondaryTrackMarker
           position={secondaryPosition}
@@ -8183,14 +8201,19 @@ const MaplibreViewer = ({
           y={contextMenu.y}
           onClose={closeContextMenu}
           items={[
-            {
-              key: 'bullseye',
-              label: 'Set primary bullseye',
-              onSelect: () => setBullseye(resolveBullseyeAnchor(contextMenu, contextMenu.candidate)),
-            },
-            ...(bullseye
-              ? [{ key: 'clear', label: 'Clear bullseye', onSelect: () => setBullseye(null) }]
-              : []),
+            ...(['primary', 'secondary'] as BullseyeSlot[]).map((slot) => ({
+              key: `bullseye-${slot}`,
+              label: `Set ${slot} bullseye`,
+              onSelect: () =>
+                setBullseye(slot, resolveBullseyeAnchor(contextMenu, contextMenu.candidate)),
+            })),
+            ...(['primary', 'secondary'] as BullseyeSlot[])
+              .filter((slot) => bullseyes[slot])
+              .map((slot) => ({
+                key: `clear-${slot}`,
+                label: `Clear ${slot} bullseye`,
+                onSelect: () => setBullseye(slot, null),
+              })),
             {
               key: 'dossier',
               label: 'Region dossier',

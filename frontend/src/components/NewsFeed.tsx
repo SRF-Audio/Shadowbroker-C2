@@ -17,6 +17,7 @@ import { lookupShodanHost } from '@/lib/shodanClient';
 import { newsTitleAction } from '@/lib/newsArticles';
 import type { ShodanHost } from '@/types/shodan';
 import AircraftPhoto from '@/components/AircraftPhoto';
+import AircraftTypeLabel from '@/components/AircraftTypeLabel';
 
 // Format time from pubish string "Tue, 24 Feb 2026 15:30:00 GMT" to "15:30"
 function formatTime(pubDate: string) {
@@ -577,7 +578,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                 <span className={`text-xs font-bold ${headerColor}`}>UNKNOWN</span>
                             )}
                         </div>
-                        {/* Primary image: military → aircraft model photo; everything else → operator/company photo */}
                         {(() => {
                             const isMilitary = flight.alert_military === true;
 
@@ -589,22 +589,14 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                             const accentClass = ac === 'pink' ? 'hover:border-pink-500/50' : ac === 'red' ? 'hover:border-red-500/50' : 'hover:border-cyan-500/50';
 
-                            if (isMilitary) {
-                                return (
+                            return (
+                                <>
                                     <AircraftPhoto
                                         icao24={flight.icao24}
                                         label={flight.type_name || flight.model}
                                         accent={accentClass}
                                     />
-                                );
-                            }
-
-                            // NON-MILITARY (tracked jets, celebs, companies, airlines):
-                            // Operator/company photo as primary image
-                            // Aircraft model as a text link below
-                            return (
-                                <>
-                                    {operatorWikiUrl && (
+                                    {!isMilitary && operatorWikiUrl && (
                                         <div className="border-b border-[var(--border-primary)] pb-2">
                                             <WikiImage
                                                 wikiUrl={operatorWikiUrl}
@@ -625,7 +617,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT</span>
                             {(() => {
                                 const acLabel = flight.alert_type || flight.model || "UNKNOWN";
-                                return <span className="text-[var(--text-primary)] text-xs font-bold">{acLabel}</span>;
+                                return <AircraftTypeLabel label={acLabel} articleUrl={flight.type_article_url} />;
                             })()}
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
@@ -796,7 +788,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT MODEL</span>
-                            <span className="text-[var(--text-primary)] text-xs font-bold">{flight.type_name || flight.model || "UNKNOWN"}</span>
+                            <AircraftTypeLabel label={flight.type_name || flight.model || "UNKNOWN"} articleUrl={flight.type_article_url} />
                         </div>
                         {selectedEntity.type !== 'flight' && (
                             <AircraftPhoto
