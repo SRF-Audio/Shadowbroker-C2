@@ -17,6 +17,7 @@ import { lookupShodanHost } from '@/lib/shodanClient';
 import { newsTitleAction } from '@/lib/newsArticles';
 import type { ShodanHost } from '@/types/shodan';
 import AircraftPhoto from '@/components/AircraftPhoto';
+import AircraftTypeLabel from '@/components/AircraftTypeLabel';
 
 // Format time from pubish string "Tue, 24 Feb 2026 15:30:00 GMT" to "15:30"
 function formatTime(pubDate: string) {
@@ -625,7 +626,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT</span>
                             {(() => {
                                 const acLabel = flight.alert_type || flight.model || "UNKNOWN";
-                                return <span className="text-[var(--text-primary)] text-xs font-bold">{acLabel}</span>;
+                                return <AircraftTypeLabel label={acLabel} articleUrl={flight.type_article_url} />;
                             })()}
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
@@ -796,7 +797,7 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         </div>
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
                             <span className="text-[var(--text-muted)] text-[10px]">AIRCRAFT MODEL</span>
-                            <span className="text-[var(--text-primary)] text-xs font-bold">{flight.type_name || flight.model || "UNKNOWN"}</span>
+                            <AircraftTypeLabel label={flight.type_name || flight.model || "UNKNOWN"} articleUrl={flight.type_article_url} />
                         </div>
                         {selectedEntity.type !== 'flight' && (
                             <AircraftPhoto

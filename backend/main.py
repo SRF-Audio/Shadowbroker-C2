@@ -2927,8 +2927,10 @@ async def lifespan(app: FastAPI):
         def _prime_aircraft_database():
             try:
                 from services.fetchers.aircraft_database import refresh_aircraft_database
+                from services.fetchers.aircraft_type_articles import refresh_type_articles
                 from services.fetchers.aircraft_types import refresh_aircraft_types
                 refresh_aircraft_types(force=True)
+                refresh_type_articles(force=True)
                 refresh_aircraft_database(force=True)
             except Exception as e:
                 logger.warning(f"Aircraft database prime failed (non-fatal): {e}")

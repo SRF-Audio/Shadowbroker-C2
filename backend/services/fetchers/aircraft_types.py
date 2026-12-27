@@ -140,6 +140,7 @@ def describe_aircraft(
     unknown. Type names come only from an exact type code match.
     """
     from services.fetchers.aircraft_database import lookup_aircraft
+    from services.fetchers.aircraft_type_articles import lookup_type_article
 
     airframe = lookup_aircraft(icao24) or {}
     feed_code = str(feed_type or "").strip().upper()
@@ -164,6 +165,7 @@ def describe_aircraft(
     return {
         "type_code": type_code,
         "type_name": type_name,
+        "type_article_url": lookup_type_article(type_code),
         "aircraft_class": aircraft_class,
         "is_military": is_military,
         "photo_key": registration or str(icao24 or "").strip().lower(),

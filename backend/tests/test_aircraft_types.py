@@ -98,6 +98,7 @@ def test_missing_hex_gives_unknown_fields():
     assert identity == {
         "type_code": "",
         "type_name": "",
+        "type_article_url": "",
         "aircraft_class": "",
         "is_military": False,
         "photo_key": "zzzzzz",
