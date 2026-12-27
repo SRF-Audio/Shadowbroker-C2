@@ -19,6 +19,7 @@ from typing import Any
 import requests
 
 from services.heap_trim import release_free_memory
+from services.fetchers.route_deviation import UNKNOWN, classify_route
 
 
 def _route_db_user_agent() -> str:
@@ -200,6 +201,21 @@ def lookup_route(callsign: str) -> dict[str, Any] | None:
         "orig_loc": [orig["lon"], orig["lat"]],
         "dest_loc": [dest["lon"], dest["lat"]],
     }
+
+
+def route_status(callsign: str, lat: Any, lon: Any) -> str:
+    """Classify an aircraft as on_route, off_route or unknown against every leg of its callsign's route."""
+    key = (callsign or "").strip().upper()
+    if not key or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+        return UNKNOWN
+    with _lock:
+        route = _routes_by_callsign.get(key)
+        if not route:
+            return UNKNOWN
+        airports = [_airports_by_icao.get(code.upper()) for code in route]
+    if any(airport is None for airport in airports):
+        return UNKNOWN
+    return classify_route([(airport["lat"], airport["lon"]) for airport in airports], lat, lon)
 
 
 def lookup_airline_name(code: str) -> str:

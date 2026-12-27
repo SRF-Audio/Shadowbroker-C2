@@ -19,7 +19,7 @@ from services.fetchers.plane_alert import enrich_with_plane_alert, enrich_with_t
 from services.fetchers.emissions import get_emissions_info
 from services.fetchers.flight_observations import record_observation as _record_flight_observation
 from services.fetchers.retry import with_retry
-from services.fetchers.route_database import lookup_airline_name, lookup_route
+from services.fetchers.route_database import lookup_airline_name, lookup_route, route_status
 from services.fetchers.icao_blocks import lookup_country
 from services.fetchers.aircraft_database import lookup_aircraft_type
 from services.fetchers.aircraft_types import describe_aircraft
@@ -522,6 +522,7 @@ def _classify_and_publish(all_adsb_flights):
                     "dest_loc": dest_loc,
                     "origin_name": origin_name,
                     "dest_name": dest_name,
+                    "route_status": route_status(flight_str, lat, lng),
                     "registration": f.get("r", "N/A"),
                     "model": f.get("t", "Unknown"),
                     "icao24": f.get("hex", ""),

@@ -831,7 +831,12 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                         />
                         <div className="flex justify-between items-center border-b border-[var(--border-primary)] pb-2">
                             <span className="text-[var(--text-muted)] text-[10px]">ROUTE</span>
-                            <span className="text-cyan-400 text-xs font-bold">{flight.origin_name !== "UNKNOWN" ? `[${flight.origin_name}] → [${flight.dest_name}]` : "UNKNOWN"}</span>
+                            <span className="text-cyan-400 text-xs font-bold">
+                                {flight.origin_name !== "UNKNOWN" ? `[${flight.origin_name}] → [${flight.dest_name}]` : "UNKNOWN"}
+                                {flight.route_status === 'off_route' && (
+                                    <span className="ml-2 text-yellow-400" title="Aircraft position is away from every leg of its scheduled route">OFF ROUTE</span>
+                                )}
+                            </span>
                         </div>
                         <EmissionsEstimateBlock flight={flightForEmissions} />
                         {flight.icao24 && (
