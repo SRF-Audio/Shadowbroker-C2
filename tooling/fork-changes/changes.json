@@ -198,6 +198,7 @@
     {"title": "Fix filter zoom ring lagging behind the aircraft icon", "kind": "unclassified", "pr": 486, "fork_issues": []},
     {"title": "Select a secondary track on a shift click", "kind": "unclassified", "pr": 482, "fork_issues": []},
     {"title": "Keep the other globe tracks pickable while one is selected", "kind": "unclassified", "pr": 481, "fork_issues": []},
-    {"title": "Flag aircraft that are off their scheduled route", "kind": "unclassified", "pr": 480, "fork_issues": [64]}
+    {"title": "Flag aircraft that are off their scheduled route", "kind": "unclassified", "pr": 480, "fork_issues": [64]},
+    {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484]}
   ]
 }
