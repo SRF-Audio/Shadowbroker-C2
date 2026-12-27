@@ -59,8 +59,8 @@ function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = 
           layout={{ 'line-cap': 'round' }}
           paint={{
             'line-color': BRAA_LINE_COLOR,
-            'line-width': 1.2,
-            'line-dasharray': [0.1, 2.2],
+            'line-width': 1.6,
+            'line-dasharray': [0.1, 2],
             'line-opacity': 0.75,
           }}
         />

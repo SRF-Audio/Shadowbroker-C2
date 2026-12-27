@@ -48,8 +48,8 @@ function VectorLayers({
           layout={{ 'line-cap': 'round' }}
           paint={{
             'line-color': color,
-            'line-width': 1.8,
-            'line-dasharray': [0.1, 1.8],
+            'line-width': 2,
+            'line-dasharray': [0.1, 1.6],
             'line-opacity': 0.8,
           }}
         />
