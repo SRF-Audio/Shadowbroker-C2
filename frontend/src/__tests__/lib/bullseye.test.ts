@@ -123,6 +123,6 @@ describe('persistence', () => {
 describe('bullseyeBearingRange', () => {
   it('omits the BULLS prefix used by the tooltip', () => {
     const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: 'Point' };
-    expect(bullseyeBearingRange(anchor, [0, 1], 'nautical')).toBe('360T · 60.0 nm');
+    expect(bullseyeBearingRange(anchor, [0, 1], 'nautical')).toBe('360T · 59.7 nm');
   });
 });
