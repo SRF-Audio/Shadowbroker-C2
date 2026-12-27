@@ -34,10 +34,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 - [#483](https://github.com/SRF-Audio/ShadowBroker-C2/pull/483) Show primary and secondary bullseyes in the toolbar (ready for review)
 - [#490](https://github.com/SRF-Audio/ShadowBroker-C2/pull/490) Pin the fake clock origin in the Santa layer test (upstream clean branch) (ready for review)
-- [#492](https://github.com/SRF-Audio/ShadowBroker-C2/pull/492) Show Meshtastic chat in time order with stable rows (ready for review)
 - [#495](https://github.com/SRF-Audio/ShadowBroker-C2/pull/495) Pin the Docker base images by digest (upstream clean branch) (ready for review)
-- [#496](https://github.com/SRF-Audio/ShadowBroker-C2/pull/496) Let a stationary point object be the secondary track (ready for review)
-- [#497](https://github.com/SRF-Audio/ShadowBroker-C2/pull/497) Classify C295, C27J and C212 as cargo (ready for review)
 - [#500](https://github.com/SRF-Audio/ShadowBroker-C2/pull/500) Keep selection labels from overlapping (ready for review)
 
 ### Epics
@@ -124,7 +121,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#395](https://github.com/SRF-Audio/ShadowBroker-C2/issues/395) Add GET /brief: structured summary of an area and time window
 - [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) [Fix]: Flat map runs at a fraction of its frame rate because the canvas is multisampled
 - [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) [Fix]: Santa layer test fails on any date after Christmas Eve
-- [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) [Fix]: Meshtastic chat messages are out of time order and rows reshuffle on refresh
 - [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) [Fix]: Pin the Docker base images by digest
 
 <details>
@@ -214,7 +210,6 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) | open | [#409](https://github.com/SRF-Audio/ShadowBroker-C2/issues/409) merged | none | [#854](https://github.com/BigBodyCobain/Shadowbroker/issues/854) | open | none | none |
 |  | [#440](https://github.com/SRF-Audio/ShadowBroker-C2/issues/440) | open | none | none | none | not opened | none | none |
 |  | [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) | open | [#490](https://github.com/SRF-Audio/ShadowBroker-C2/issues/490) open | none | none | not opened | none | none |
-|  | [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) | open | [#492](https://github.com/SRF-Audio/ShadowBroker-C2/issues/492) open | none | none | not opened | none | none |
 |  | [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) | open | [#495](https://github.com/SRF-Audio/ShadowBroker-C2/issues/495) open | none | none | not opened | none | none |
 
 </details>
@@ -222,7 +217,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 196 changes, 23 of which are integrated upstream.
+This variant adds 199 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -312,6 +307,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Serve satellite mission label and color from the backend | [#419](https://github.com/SRF-Audio/ShadowBroker-C2/pull/419) | [#418](https://github.com/SRF-Audio/ShadowBroker-C2/issues/418) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/9d0bb82629d37eba1389a27b978b8cfcb496bdaa...fd0109d02a98f2b2d0d45190aa18190cfd409559) | Fork only |
 | Take POTUS fleet identity from the backend, not frontend copies | [#416](https://github.com/SRF-Audio/ShadowBroker-C2/pull/416) | [#414](https://github.com/SRF-Audio/ShadowBroker-C2/issues/414) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/9d0bb82629d37eba1389a27b978b8cfcb496bdaa...4d051d8734aac5a374cb69e6d53e2ddd606c9d65) | Fork only |
 | Serve military base label and color from the backend | [#413](https://github.com/SRF-Audio/ShadowBroker-C2/pull/413) | [#412](https://github.com/SRF-Audio/ShadowBroker-C2/issues/412) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/ae13669fa5a5e48197feede7728445154ea43417...a873f00a1fabc68475f364917e2d29773ac20c3e) | Fork only |
+| Show Meshtastic chat in time order with stable rows | [#492](https://github.com/SRF-Audio/ShadowBroker-C2/pull/492) | [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/85d3586494f3308b640aadaae788f7ab6ff08944...0ce38dcb875e540100f42661e890a0a4f910aa26) | Fork only |
 
 ### Tooling and architecture
 
@@ -418,6 +414,8 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Keep the other globe tracks pickable while one is selected | [#481](https://github.com/SRF-Audio/ShadowBroker-C2/pull/481) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/75b2b72e092910406a55a96a32740e92964d3dad...d5e0d22e168810c9687fe8f6f0ec9d4e239f89d4) | Fork only |
 | Flag aircraft that are off their scheduled route | [#480](https://github.com/SRF-Audio/ShadowBroker-C2/pull/480) | [#64](https://github.com/SRF-Audio/ShadowBroker-C2/issues/64) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/75b2b72e092910406a55a96a32740e92964d3dad...9d49b2871a79fe8cdce167302a339c2b9ffc419f) | Fork only |
 | Measure distance and bearing on the WGS84 ellipsoid | [#487](https://github.com/SRF-Audio/ShadowBroker-C2/pull/487) | [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/30ff6d0d7b0672e6d4aac896fcff4b114af23f1a...e8d6cd14aed61ea4c719d6a9c130db9d2a5a1201) | Fork only |
+| Classify C295, C27J and C212 as cargo | [#497](https://github.com/SRF-Audio/ShadowBroker-C2/pull/497) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/85d3586494f3308b640aadaae788f7ab6ff08944...656f95379bbae402d209e11bc2968e2be60b64d8) | Fork only |
+| Let a stationary point object be the secondary track | [#496](https://github.com/SRF-Audio/ShadowBroker-C2/pull/496) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d502fc5be1cfa9ca5b72f9b6401f63113c3ec117...7068922f717a3e0d65c789e14c0e4c29dafdf377) | Fork only |
 
 </details>
 
