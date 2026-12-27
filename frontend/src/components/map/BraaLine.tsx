@@ -56,7 +56,13 @@ function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = 
         <Layer
           id="braa-line-layer"
           type="line"
-          paint={{ 'line-color': BRAA_LINE_COLOR, 'line-width': 1.5, 'line-opacity': 0.85 }}
+          layout={{ 'line-cap': 'round' }}
+          paint={{
+            'line-color': BRAA_LINE_COLOR,
+            'line-width': 1.6,
+            'line-dasharray': [0.1, 2],
+            'line-opacity': 0.75,
+          }}
         />
       </Source>
       <Marker longitude={braa.midpoint[0]} latitude={braa.midpoint[1]} anchor="center" style={{ zIndex: 9 }}>
