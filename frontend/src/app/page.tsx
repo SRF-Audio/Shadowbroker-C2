@@ -1093,9 +1093,9 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                <div className="sb-panel sb-statusbar px-6 py-2 flex items-center gap-6">
+                <div className="sb-panel sb-statusbar px-4 py-2 flex items-center gap-3 min-[1760px]:px-6 min-[1760px]:gap-6">
                   {/* Coordinates */}
-                  <div className="flex flex-col items-center min-w-[140px] sb-wide-only">
+                  <div className="flex flex-col items-center min-w-[126px] min-[1760px]:min-w-[140px]">
                     <div className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em]">
                       {t('controls.coordinates')}
                     </div>
@@ -1107,10 +1107,10 @@ export default function Dashboard() {
                   </div>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)] sb-wide-only" />
+                  <div className="w-px h-6 bg-[var(--border-primary)]" />
 
                   {/* Location name */}
-                  <div className="flex flex-col items-center w-[260px] min-w-0 sb-wide-only">
+                  <div className="flex flex-col items-center w-[120px] min-w-0 min-[1570px]:w-[180px] min-[1730px]:w-[260px]">
                     <div className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em]">
                       {t('controls.location')}
                     </div>
@@ -1120,7 +1120,7 @@ export default function Dashboard() {
                   </div>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)] sb-wide-only" />
+                  <div className="w-px h-6 bg-[var(--border-primary)]" />
 
                   {/* Style preset (compact) */}
                   <button
@@ -1128,7 +1128,7 @@ export default function Dashboard() {
                     onClick={cycleStyle}
                     title={`Switch basemap to ${activeStyle === 'DEFAULT' ? 'SATELLITE' : activeStyle === 'SATELLITE' ? 'OSM' : 'MAP'} (also under VIEW)`}
                     aria-label={`Basemap: ${activeStyle === 'DEFAULT' ? 'map' : activeStyle.toLowerCase()}. Click to switch.`}
-                    className="sb-style-cell group flex flex-col items-center w-[104px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                    className="sb-style-cell sb-wide-only group flex flex-col items-center w-[104px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                   >
                     <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em] group-hover:text-cyan-300">
                       {t('controls.style')} ⇄
@@ -1144,7 +1144,7 @@ export default function Dashboard() {
                     title={`Switch to ${mapProjection === 'GLOBE' ? 'the flat map' : 'the 3D globe'} (also under VIEW)`}
                     aria-label={`Map view: ${mapProjection === 'GLOBE' ? 'globe' : 'flat'}. Click to switch.`}
                     aria-pressed={mapProjection === 'GLOBE'}
-                    className="sb-style-cell group flex flex-col items-center w-[84px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                    className="sb-style-cell sb-wide-only group flex flex-col items-center w-[84px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                   >
                     <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em] group-hover:text-cyan-300">
                       {t('controls.projection')} ⇄
@@ -1153,7 +1153,7 @@ export default function Dashboard() {
                   </button>
 
                   {/* Divider */}
-                  <div className="w-px h-6 bg-[var(--border-primary)]" />
+                  <div className="w-px h-6 bg-[var(--border-primary)] sb-wide-only" />
 
                   {/* Space Weather */}
                   {(() => {
