@@ -75,21 +75,30 @@ describe('BullseyeLayer', () => {
 });
 
 describe('BullseyeStatusCell', () => {
-  it('renders nothing when the bullseye is not set', () => {
-    render(<BullseyeStatusCell slot="primary" anchor={null} cursor={{ lat: 1, lng: 1 }} />);
-    expect(screen.queryByTestId('bullseye-cell-primary')).toBeNull();
+  it('renders nothing when no bullseye is set', () => {
+    render(<BullseyeStatusCell bullseyes={NO_BULLSEYES} cursor={{ lat: 1, lng: 1 }} />);
+    expect(screen.queryByTestId('bullseye-cell')).toBeNull();
   });
 
-  it('labels the slot and shows bearing and range to the cursor', () => {
-    render(<BullseyeStatusCell slot="secondary" anchor={{ ...alpha, label: 'Alpha' }} cursor={{ lat: 1, lng: 0 }} />);
-    const text = screen.getByTestId('bullseye-cell-secondary').textContent ?? '';
-    expect(text).toContain('BULLSEYE S · Alpha');
-    expect(text).toContain('360T · 60.0 nm');
+  it('shows one line per set bullseye with bearing and range to the cursor', () => {
+    render(
+      <BullseyeStatusCell bullseyes={{ primary: alpha, secondary: bravo }} cursor={{ lat: 1, lng: 0 }} />,
+    );
+    expect(screen.getByTestId('bullseye-line-primary').textContent).toContain('P 360T · 60.0 nm');
+    expect(screen.getByTestId('bullseye-line-secondary').textContent).toContain('S ');
+  });
+
+  it('shows only the bullseye that is set', () => {
+    render(
+      <BullseyeStatusCell bullseyes={{ primary: null, secondary: bravo }} cursor={{ lat: 1, lng: 0 }} />,
+    );
+    expect(screen.queryByTestId('bullseye-line-primary')).toBeNull();
+    expect(screen.getByTestId('bullseye-line-secondary')).toBeTruthy();
   });
 
   it('shows a dash while the cursor is off the map', () => {
-    render(<BullseyeStatusCell slot="primary" anchor={alpha} cursor={null} />);
-    expect(screen.getByTestId('bullseye-cell-primary').textContent).toContain('—');
+    render(<BullseyeStatusCell bullseyes={{ primary: alpha, secondary: null }} cursor={null} />);
+    expect(screen.getByTestId('bullseye-line-primary').textContent).toContain('—');
   });
 });
 

@@ -7,30 +7,50 @@ import {
   BULLSEYE_SLOT_LETTER,
   type BullseyeAnchor,
   type BullseyeSlot,
+  type Bullseyes,
 } from '@/lib/bullseye';
 
-type Props = {
+type Cursor = { lat: number; lng: number } | null;
+
+function BullseyeLine({
+  slot,
+  anchor,
+  cursor,
+}: {
   slot: BullseyeSlot;
   anchor: BullseyeAnchor | null;
-  cursor: { lat: number; lng: number } | null;
-};
-
-export default function BullseyeStatusCell({ slot, anchor, cursor }: Props) {
+  cursor: Cursor;
+}) {
   const format = useBullseyeFormatter(anchor);
   if (!anchor) return null;
   const readout = cursor ? format([cursor.lng, cursor.lat]) : null;
-  const color = BULLSEYE_COLORS[slot];
   return (
     <div
-        data-testid={`bullseye-cell-${slot}`}
-        className="flex flex-col items-center min-w-[150px] max-w-[190px]"
-      >
-        <div className="max-w-full truncate text-[11px] font-mono tracking-[0.14em]" style={{ color }}>
-          BULLSEYE {BULLSEYE_SLOT_LETTER[slot]} · {anchor.label}
-        </div>
-        <div className="text-[14px] font-mono font-bold tracking-wide whitespace-nowrap" style={{ color }}>
-          {readout ?? '—'}
-        </div>
+      data-testid={`bullseye-line-${slot}`}
+      title={`${slot === 'primary' ? 'Primary' : 'Secondary'} bullseye: ${anchor.label}`}
+      style={{ color: BULLSEYE_COLORS[slot] }}
+    >
+      <span className="hidden min-[1760px]:inline">BULLSEYE </span>
+      {BULLSEYE_SLOT_LETTER[slot]} {readout ?? '—'}
+    </div>
+  );
+}
+
+export default function BullseyeStatusCell({
+  bullseyes,
+  cursor,
+}: {
+  bullseyes: Bullseyes;
+  cursor: Cursor;
+}) {
+  if (!bullseyes.primary && !bullseyes.secondary) return null;
+  return (
+    <div
+      data-testid="bullseye-cell"
+      className="sb-chip flex h-[35px] w-[calc(17ch+1.25rem)] shrink-0 flex-col justify-center whitespace-nowrap px-2 font-mono text-[11px] font-bold leading-[14px] min-[1760px]:w-[calc(25ch+1.25rem)]"
+    >
+      <BullseyeLine slot="primary" anchor={bullseyes.primary} cursor={cursor} />
+      <BullseyeLine slot="secondary" anchor={bullseyes.secondary} cursor={cursor} />
     </div>
   );
 }

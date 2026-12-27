@@ -1079,19 +1079,13 @@ export default function Dashboard() {
                     <VoiceMicButton />
                   </ErrorBoundary>
                   <button type="button" aria-label="Open mission workspace" className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />Missions</button>
+                  <BullseyeStatusCell bullseyes={bullseyes} cursor={mouseCoords} />
                   {voice.state.panelOpen && (
                     <ErrorBoundary name="VoiceHudPanel">
                       <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} missionWorkspace={voice.missions} />
                     </ErrorBoundary>
                   )}
                 </div>
-
-                {(bullseyes.primary || bullseyes.secondary) && (
-                  <div className="sb-panel px-6 py-2 flex items-center justify-center gap-6">
-                    <BullseyeStatusCell slot="primary" anchor={bullseyes.primary} cursor={mouseCoords} />
-                    <BullseyeStatusCell slot="secondary" anchor={bullseyes.secondary} cursor={mouseCoords} />
-                  </div>
-                )}
 
                 <div className="sb-panel sb-statusbar px-6 py-2 flex items-center gap-6">
                   {/* Coordinates */}
