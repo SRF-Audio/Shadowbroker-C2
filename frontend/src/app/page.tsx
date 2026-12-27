@@ -1070,7 +1070,13 @@ export default function Dashboard() {
                 className="sb-dock absolute bottom-[60px] left-1/2 -translate-x-1/2 z-[200] pointer-events-auto flex flex-col items-center gap-2 hud-zone"
               >
                 {/* LOCATE BAR + VOICE MIC — flex row wrap (§5.1) */}
-                <div className="relative flex items-center gap-2">
+                <div className="relative flex w-full items-center gap-2">
+                  {(bullseyes.primary || bullseyes.secondary) && (
+                    <div className="flex items-center gap-2 min-[1760px]:ml-[max(0px,calc(960px-50vw))]">
+                      <BullseyeStatusCell bullseyes={bullseyes} cursor={mouseCoords} />
+                    </div>
+                  )}
+                  <div className="mx-auto flex items-center gap-2">
                   <LocateBar
                     onLocate={(lat, lng, bounds) => setFlyToLocation({ lat, lng, bounds, ts: Date.now() })}
                     onOpenChange={setLocateBarOpen}
@@ -1079,7 +1085,7 @@ export default function Dashboard() {
                     <VoiceMicButton />
                   </ErrorBoundary>
                   <button type="button" aria-label="Open mission workspace" className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />Missions</button>
-                  <BullseyeStatusCell bullseyes={bullseyes} cursor={mouseCoords} />
+                  </div>
                   {voice.state.panelOpen && (
                     <ErrorBoundary name="VoiceHudPanel">
                       <VoiceHudPanel onSubmit={voice.submitText} onClose={voice.closePanel} missionWorkspace={voice.missions} />
