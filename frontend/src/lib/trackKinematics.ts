@@ -1,4 +1,6 @@
-export const EARTH_RADIUS_M = 6371008.8;
+import { Geodesic } from 'geographiclib-geodesic';
+
+const WGS84 = Geodesic.WGS84;
 export const METERS_PER_NAUTICAL_MILE = 1852;
 export const MPS_PER_KNOT = METERS_PER_NAUTICAL_MILE / 3600;
 
@@ -76,36 +78,19 @@ export function velocityOf(input: TrackInput): Velocity {
 }
 
 export function distanceM(a: Position, b: Position): number {
-  const p1 = a.lat * RAD;
-  const p2 = b.lat * RAD;
-  const dp = p2 - p1;
-  const dl = (b.lon - a.lon) * RAD;
-  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+  return WGS84.Inverse(a.lat, a.lon, b.lat, b.lon, Geodesic.DISTANCE).s12 ?? 0;
 }
 
 export function initialBearingDeg(from: Position, to: Position): number {
-  const p1 = from.lat * RAD;
-  const p2 = to.lat * RAD;
-  const dl = (to.lon - from.lon) * RAD;
-  const y = Math.sin(dl) * Math.cos(p2);
-  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
-  if (x === 0 && y === 0) return 0;
-  return normalizeBearingDeg(Math.atan2(y, x) / RAD);
+  if (from.lat === to.lat && from.lon === to.lon) return 0;
+  const azimuth = WGS84.Inverse(from.lat, from.lon, to.lat, to.lon, Geodesic.AZIMUTH).azi1;
+  return azimuth === undefined ? 0 : normalizeBearingDeg(azimuth);
 }
 
 export function destinationPoint(from: Position, bearingDeg: number, distance: number): Position {
-  const delta = distance / EARTH_RADIUS_M;
-  const theta = bearingDeg * RAD;
-  const p1 = from.lat * RAD;
-  const sinP2 = Math.sin(p1) * Math.cos(delta) + Math.cos(p1) * Math.sin(delta) * Math.cos(theta);
-  const p2 = Math.asin(Math.max(-1, Math.min(1, sinP2)));
-  const dl = Math.atan2(
-    Math.sin(theta) * Math.sin(delta) * Math.cos(p1),
-    Math.cos(delta) - Math.sin(p1) * sinP2,
-  );
-  const lon = ((from.lon + dl / RAD + 540) % 360) - 180;
-  return { lat: p2 / RAD, lon };
+  const r = WGS84.Direct(from.lat, from.lon, bearingDeg, distance, Geodesic.LONG_UNROLL);
+  const lon = ((((r.lon2 ?? from.lon) + 180) % 360) + 360) % 360 - 180;
+  return { lat: r.lat2 ?? from.lat, lon };
 }
 
 export function projectPosition(input: TrackInput, seconds: number): Position {
