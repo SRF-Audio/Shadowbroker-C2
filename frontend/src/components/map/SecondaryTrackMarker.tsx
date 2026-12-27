@@ -8,11 +8,12 @@ export const SECONDARY_OVERLAY_COLOR = '#f0abfc';
 type Props = {
   position: [number, number] | null;
   label: string;
+  labelSide?: 'left' | 'right';
   canSwap: boolean;
   onSwap?: () => void;
 };
 
-function SecondaryTrackMarker({ position, label, canSwap, onSwap }: Props) {
+function SecondaryTrackMarker({ position, label, labelSide = 'right', canSwap, onSwap }: Props) {
   return (
     <>
       {position && (
@@ -23,7 +24,9 @@ function SecondaryTrackMarker({ position, label, canSwap, onSwap }: Props) {
             style={{ borderColor: SECONDARY_OVERLAY_COLOR, boxShadow: '0 0 6px #000' }}
           >
             <span
-              className="absolute left-full top-1/2 ml-1 -translate-y-1/2 whitespace-nowrap font-mono text-[10px]"
+              className={`absolute top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[10px] ${
+                labelSide === 'right' ? 'left-full ml-1' : 'right-full mr-1'
+              }`}
               style={{ color: SECONDARY_OVERLAY_COLOR, textShadow: '0 0 3px #000, 0 0 3px #000' }}
             >
               {label}
