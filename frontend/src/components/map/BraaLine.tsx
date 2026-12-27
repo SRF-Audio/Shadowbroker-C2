@@ -54,15 +54,16 @@ function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = 
     <>
       <Source id="braa-line" type="geojson" data={data}>
         <Layer
+          id="braa-line-glow"
+          type="line"
+          layout={{ 'line-cap': 'round' }}
+          paint={{ 'line-color': BRAA_LINE_COLOR, 'line-width': 8, 'line-blur': 6, 'line-opacity': 0.38 }}
+        />
+        <Layer
           id="braa-line-layer"
           type="line"
           layout={{ 'line-cap': 'round' }}
-          paint={{
-            'line-color': BRAA_LINE_COLOR,
-            'line-width': 1.2,
-            'line-dasharray': [0.1, 2.2],
-            'line-opacity': 0.75,
-          }}
+          paint={{ 'line-color': BRAA_LINE_COLOR, 'line-width': 0.9, 'line-opacity': 0.7 }}
         />
       </Source>
       <Marker longitude={braa.midpoint[0]} latitude={braa.midpoint[1]} anchor="center" style={{ zIndex: 9 }}>

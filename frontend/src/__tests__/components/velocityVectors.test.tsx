@@ -28,8 +28,10 @@ describe('VelocityVectors', () => {
   it('draws a vector for the primary and the secondary track', () => {
     render(<VelocityVectors primary={moving} secondary={moving} primaryColor="#0f0" secondaryColor="#f0f" />);
     expect(layers).toEqual([
+      'velocity-primary-line-glow',
       'velocity-primary-line-layer',
       'velocity-primary-tip-layer',
+      'velocity-secondary-line-glow',
       'velocity-secondary-line-layer',
       'velocity-secondary-tip-layer',
     ]);
@@ -37,6 +39,7 @@ describe('VelocityVectors', () => {
 
   it('draws only what exists', () => {
     render(<VelocityVectors primary={moving} secondary={null} primaryColor="#0f0" secondaryColor="#f0f" />);
-    expect(layers).toEqual(['velocity-primary-line-layer', 'velocity-primary-tip-layer']);
+    expect(layers).toEqual(['velocity-primary-line-glow',
+      'velocity-primary-line-layer', 'velocity-primary-tip-layer']);
   });
 });
