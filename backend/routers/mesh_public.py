@@ -1019,8 +1019,9 @@ async def mesh_messages(
     channel: str = "",
     limit: int = 30,
     include_direct: bool = False,
+    include_packets: bool = True,
 ):
-    """Get recent Meshtastic text messages from the MQTT bridge."""
+    """Get recent Meshtastic messages from the MQTT bridge, with non-text packets as labelled rows unless include_packets is false."""
     from services.sigint_bridge import sigint_grid
 
     bridge = sigint_grid.mesh
@@ -1040,6 +1041,8 @@ async def mesh_messages(
         msgs = [m for m in msgs if m.get("root", "").upper() == root_filter]
     if channel:
         msgs = [m for m in msgs if m.get("channel", "").lower() == channel.lower()]
+    if not include_packets:
+        msgs = [m for m in msgs if m.get("kind", "text") == "text"]
     if not include_direct:
         msgs = [
             m

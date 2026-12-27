@@ -327,7 +327,7 @@ export function MeshtasticChannelFeed({ region, channel }: { region: string; cha
 
   const fetchData = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ limit: '20' });
+      const params = new URLSearchParams({ limit: '20', include_packets: '0' });
       if (region) params.set('region', region);
       if (channel) params.set('channel', channel);
       const [msgRes, statsRes] = await Promise.all([

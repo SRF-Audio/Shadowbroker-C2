@@ -123,6 +123,8 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
     activeChannels,
     filteredMeshMessages,
     meshInboxMessages,
+    showMeshPackets,
+    setShowMeshPackets,
     // Dead Drop / DM
     totalDmNotify,
     // Mute
@@ -625,6 +627,18 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                         MESSAGE
                       </button>
                     </div>
+                    <button
+                      onClick={() => setShowMeshPackets((prev) => !prev)}
+                      aria-pressed={showMeshPackets}
+                      title={showMeshPackets ? 'Hide non-text packets' : 'Show non-text packets'}
+                      className={`ml-auto px-2 py-0.5 text-[11px] font-mono tracking-wider border transition-colors ${
+                        showMeshPackets
+                          ? 'border-slate-500/40 text-slate-300 bg-slate-900/30'
+                          : 'border-[var(--border-primary)]/40 text-[var(--text-muted)] hover:text-slate-300'
+                      }`}
+                    >
+                      PACKETS
+                    </button>
                   </div>
                   <div className="flex-1 overflow-y-auto styled-scrollbar sb-scroll-fade px-3 py-1.5 border-l-2 border-cyan-800/25">
                     {meshView === 'message' && (
@@ -869,7 +883,10 @@ const MeshChat = React.memo(function MeshChat(props: MeshChatProps) {
                     )}
                     {meshView === 'channel' &&
                       filteredMeshMessages.map((m, i) => (
-                        <div key={`${m.timestamp}-${i}`} className="py-0.5 leading-[1.65]">
+                        <div
+                          key={`${m.timestamp}-${i}`}
+                          className={`py-0.5 leading-[1.65] ${m.kind && m.kind !== 'text' ? 'opacity-50 italic' : ''}`}
+                        >
                           <div className="flex gap-1.5 text-[12px] font-mono">
                             <button
                               onClick={(e) => handleSenderClick(m.from, e, 'meshtastic')}
