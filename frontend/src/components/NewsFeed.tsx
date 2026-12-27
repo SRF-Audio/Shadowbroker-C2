@@ -578,7 +578,6 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
                                 <span className={`text-xs font-bold ${headerColor}`}>UNKNOWN</span>
                             )}
                         </div>
-                        {/* Primary image: military → aircraft model photo; everything else → operator/company photo */}
                         {(() => {
                             const isMilitary = flight.alert_military === true;
 
@@ -590,22 +589,14 @@ function NewsFeedInner({ selectedEntity, regionDossier, regionDossierLoading, gt
 
                             const accentClass = ac === 'pink' ? 'hover:border-pink-500/50' : ac === 'red' ? 'hover:border-red-500/50' : 'hover:border-cyan-500/50';
 
-                            if (isMilitary) {
-                                return (
+                            return (
+                                <>
                                     <AircraftPhoto
                                         icao24={flight.icao24}
                                         label={flight.type_name || flight.model}
                                         accent={accentClass}
                                     />
-                                );
-                            }
-
-                            // NON-MILITARY (tracked jets, celebs, companies, airlines):
-                            // Operator/company photo as primary image
-                            // Aircraft model as a text link below
-                            return (
-                                <>
-                                    {operatorWikiUrl && (
+                                    {!isMilitary && operatorWikiUrl && (
                                         <div className="border-b border-[var(--border-primary)] pb-2">
                                             <WikiImage
                                                 wikiUrl={operatorWikiUrl}
