@@ -204,6 +204,7 @@ import VelocityVectors from '@/components/map/VelocityVectors';
 import { buildVelocityVector } from '@/lib/velocityVector';
 import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
+import { useSelectionLayout } from '@/hooks/useSelectionLayout';
 import BullseyeLayer, { useBullseyeFormatter } from '@/components/map/BullseyeLayer';
 import MapContextMenu from '@/components/map/MapContextMenu';
 import { resolveBullseyeAnchor, useBullseye } from '@/lib/bullseye';
@@ -2830,6 +2831,14 @@ const MaplibreViewer = ({
           secondaryEntity.id,
       )
     : '';
+
+  const { layout: selectionLayout, obstaclesRef: selectionObstaclesRef } = useSelectionLayout({
+    mapRef,
+    primary: primaryPosition,
+    secondary: secondaryPosition,
+    readoutRows: trackReadout ? (trackReadout.altitudeMeters !== null ? 3 : 2) : 0,
+    secondaryLabel,
+  });
 
   const pickSecondary = (e: {
     point: { x: number; y: number };
@@ -5735,7 +5744,7 @@ const MaplibreViewer = ({
           />
         </Source>
 
-        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} side={selectionLayout?.readoutSide} />
         <VelocityVectors
           primary={primaryVector}
           secondary={secondaryVector}
@@ -5747,6 +5756,7 @@ const MaplibreViewer = ({
           secondary={secondaryPosition}
           primaryMotion={braaPrimaryMotion}
           secondaryMotion={braaSecondaryMotion}
+          offset={selectionLayout?.braaOffset}
         />
         <BullseyeLayer
           anchor={bullseye}
@@ -8158,7 +8168,7 @@ const MaplibreViewer = ({
         <SantaSeason map={mapForHook?.getMap() ?? null} clicksPassThrough={Boolean(measureMode || sarAoiDropMode || pinPlacementMode)} />
       </Map>
       )}
-      <HoverQuickView ref={hoverQuickViewRef} />
+      <HoverQuickView ref={hoverQuickViewRef} avoidRef={selectionObstaclesRef} />
       {contextMenu && (
         <MapContextMenu
           x={contextMenu.x}

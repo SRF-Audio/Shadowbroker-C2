@@ -23,9 +23,10 @@ export type VectorTip = {
 type Props = {
   readout: TrackReadout | null;
   tip: VectorTip | null;
+  side?: 'left' | 'right';
 };
 
-function SelectedTrackReadout({ readout, tip }: Props) {
+function SelectedTrackReadout({ readout, tip, side = 'right' }: Props) {
   const [unit] = useUnitSystem();
   const [tipEnabled, toggleTip] = useVectorTip();
 
@@ -33,14 +34,16 @@ function SelectedTrackReadout({ readout, tip }: Props) {
     <>
       {readout && (
         <Marker
+          key={side}
           longitude={readout.lng}
           latitude={readout.lat}
-          anchor="left"
-          offset={[16, 0]}
+          anchor={side === 'right' ? 'left' : 'right'}
+          offset={[side === 'right' ? 16 : -16, 0]}
           style={{ zIndex: 9 }}
         >
           <div
             data-testid="track-readout"
+            data-side={side}
             className="pointer-events-none whitespace-nowrap rounded border px-1.5 py-1 font-mono text-[10px] leading-tight"
             style={{
               background: 'rgba(0, 0, 0, 0.2)',

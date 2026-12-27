@@ -14,9 +14,10 @@ type Props = {
   secondary: [number, number] | null;
   primaryMotion?: BraaMotion | null;
   secondaryMotion?: BraaMotion | null;
+  offset?: [number, number];
 };
 
-function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = null }: Props) {
+function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = null, offset = [0, 0] }: Props) {
   const [unit] = useUnitSystem();
   const [reference, toggleReference] = useBearingReference();
   const { declinationDeg, loading } = useMagneticDeclination(
@@ -65,7 +66,7 @@ function BraaLine({ primary, secondary, primaryMotion = null, secondaryMotion = 
           }}
         />
       </Source>
-      <Marker longitude={braa.midpoint[0]} latitude={braa.midpoint[1]} anchor="center" style={{ zIndex: 9 }}>
+      <Marker longitude={braa.midpoint[0]} latitude={braa.midpoint[1]} anchor="center" offset={offset} style={{ zIndex: 9 }}>
         <button
           type="button"
           data-testid="braa-label"
