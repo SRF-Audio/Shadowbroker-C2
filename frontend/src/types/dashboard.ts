@@ -1410,6 +1410,7 @@ export interface SelectedEntity {
   type: string;
   name?: string;
   media_url?: string;
+  position?: [number, number];
   // Dynamic bag — varies by entity type (flight, ship, cctv, region_dossier, etc.)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   extra?: Record<string, any>;

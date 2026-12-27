@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { findSelectedEntity } from '@/components/map/geoJSONBuilders';
+import { snapshotPosition } from '@/lib/snapshotPosition';
 import type { DashboardData, SelectedEntity } from '@/types/dashboard';
 
 export const TRACK_SELECTION_STORAGE_KEY = 'sb.trackSelection';
@@ -56,6 +57,7 @@ export function clearSelection(state: TrackSelection): TrackSelection {
 type ClickedFeature = {
   layer?: { id?: string };
   properties?: Record<string, unknown> | null;
+  geometry?: { type?: string; coordinates?: unknown } | null;
 };
 
 export function entityFromFeature(feature: ClickedFeature | null | undefined): SelectedEntity | null {
@@ -63,12 +65,14 @@ export function entityFromFeature(feature: ClickedFeature | null | undefined): S
   if (!props || props.cluster || !props.type || props.id === undefined || props.id === null || props.id === '') {
     return null;
   }
+  const position = snapshotPosition(feature?.geometry, props);
   return {
     id: props.id as string | number,
     type: String(props.type),
     name: props.name as string | undefined,
     media_url: props.media_url as string | undefined,
     extra: props,
+    ...(position ? { position } : {}),
   };
 }
 
