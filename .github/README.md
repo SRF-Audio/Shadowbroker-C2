@@ -36,8 +36,13 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#481](https://github.com/SRF-Audio/ShadowBroker-C2/pull/481) Keep the other globe tracks pickable while one is selected (ready for review)
 - [#482](https://github.com/SRF-Audio/ShadowBroker-C2/pull/482) Select a secondary track on a shift click (ready for review)
 - [#483](https://github.com/SRF-Audio/ShadowBroker-C2/pull/483) Show primary and secondary bullseyes in the toolbar (ready for review)
-- [#485](https://github.com/SRF-Audio/ShadowBroker-C2/pull/485) Measure distance and bearing on the WGS84 ellipsoid (ready for review)
 - [#486](https://github.com/SRF-Audio/ShadowBroker-C2/pull/486) Fix filter zoom ring lagging behind the aircraft icon (ready for review)
+- [#487](https://github.com/SRF-Audio/ShadowBroker-C2/pull/487) Measure distance and bearing on the WGS84 ellipsoid (ready for review)
+- [#490](https://github.com/SRF-Audio/ShadowBroker-C2/pull/490) Pin the fake clock origin in the Santa layer test (upstream clean branch) (ready for review)
+- [#492](https://github.com/SRF-Audio/ShadowBroker-C2/pull/492) Show Meshtastic chat in time order with stable rows (ready for review)
+- [#495](https://github.com/SRF-Audio/ShadowBroker-C2/pull/495) Pin the Docker base images by digest (upstream clean branch) (ready for review)
+- [#496](https://github.com/SRF-Audio/ShadowBroker-C2/pull/496) Let a stationary point object be the secondary track (ready for review)
+- [#497](https://github.com/SRF-Audio/ShadowBroker-C2/pull/497) Classify C295, C27J and C212 as cargo (ready for review)
 
 ### Epics
 
@@ -124,6 +129,9 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#395](https://github.com/SRF-Audio/ShadowBroker-C2/issues/395) Add GET /brief: structured summary of an area and time window
 - [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) [Fix]: Flat map runs at a fraction of its frame rate because the canvas is multisampled
 - [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) Measure distance and bearing on the WGS84 ellipsoid
+- [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) [Fix]: Santa layer test fails on any date after Christmas Eve
+- [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) [Fix]: Meshtastic chat messages are out of time order and rows reshuffle on refresh
+- [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) [Fix]: Pin the Docker base images by digest
 
 <details>
 <summary><h2>Work status</h2></summary>
@@ -212,7 +220,10 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#435](https://github.com/SRF-Audio/ShadowBroker-C2/issues/435) | closed | [#417](https://github.com/SRF-Audio/ShadowBroker-C2/issues/417) merged | none | [#858](https://github.com/BigBodyCobain/Shadowbroker/issues/858) | open | none | none |
 |  | [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) | open | [#409](https://github.com/SRF-Audio/ShadowBroker-C2/issues/409) merged | none | [#854](https://github.com/BigBodyCobain/Shadowbroker/issues/854) | open | none | none |
 |  | [#440](https://github.com/SRF-Audio/ShadowBroker-C2/issues/440) | open | none | none | none | not opened | none | none |
-|  | [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) | open | [#485](https://github.com/SRF-Audio/ShadowBroker-C2/issues/485) open | none | none | not opened | none | none |
+|  | [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) | open | [#487](https://github.com/SRF-Audio/ShadowBroker-C2/issues/487) open | none | none | not opened | none | none |
+|  | [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) | open | [#490](https://github.com/SRF-Audio/ShadowBroker-C2/issues/490) open | none | none | not opened | none | none |
+|  | [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) | open | [#492](https://github.com/SRF-Audio/ShadowBroker-C2/issues/492) open | none | none | not opened | none | none |
+|  | [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) | open | [#495](https://github.com/SRF-Audio/ShadowBroker-C2/issues/495) open | none | none | not opened | none | none |
 
 </details>
 
