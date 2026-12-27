@@ -136,7 +136,7 @@ def targets(rows, config, upstream_issues=()):
     by_issue = {row["issue"]: row for row in rows if row["kind"] == "issue"}
     for row in rows:
         if row["kind"] == "issue" and row["children"] and row["issue_state"] == "open" and row["upstream_pr"] is None and not row["has_open_fork_pr"]:
-            started = [by_issue[c] for c in row["children"] if c in by_issue and result[id(by_issue[c])][0] not in (None, TODO)]
+            started = [by_issue[c] for c in row["children"] if c in by_issue and result[id(by_issue[c])][0] not in (None, TODO, WONT_DO)]
             result[id(row)] = (IN_PROGRESS if started else TODO), None
     index = row_index(rows, config)
     found = {k: result[id(row)] for k, row in index.items()}
