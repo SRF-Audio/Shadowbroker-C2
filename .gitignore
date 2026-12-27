@@ -322,3 +322,4 @@ backend/tests/test_carrier_tracker_region_centers.py
 /tooling/e2e/node_modules/
 
 /frontend/src/mesh/privacyCoreWasm/
+helm/chart/charts/
