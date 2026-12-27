@@ -32,9 +32,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#500](https://github.com/SRF-Audio/ShadowBroker-C2/pull/500) Keep selection labels from overlapping (ready for review)
 - [#513](https://github.com/SRF-Audio/ShadowBroker-C2/pull/513) Fit the toolbar between the side panels, move Swap above it, fix filter dialogs (ready for review)
-- [#515](https://github.com/SRF-Audio/ShadowBroker-C2/pull/515) Publish the Helm chart to ghcr as an OCI chart (ready for review)
 
 ### Epics
 
@@ -214,7 +212,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 205 changes, 23 of which are integrated upstream.
+This variant adds 207 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -419,6 +417,8 @@ Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCoba
 | Classify C295, C27J and C212 as cargo | [#497](https://github.com/SRF-Audio/ShadowBroker-C2/pull/497) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/85d3586494f3308b640aadaae788f7ab6ff08944...656f95379bbae402d209e11bc2968e2be60b64d8) | Fork only |
 | Let a stationary point object be the secondary track | [#496](https://github.com/SRF-Audio/ShadowBroker-C2/pull/496) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/d502fc5be1cfa9ca5b72f9b6401f63113c3ec117...7068922f717a3e0d65c789e14c0e4c29dafdf377) | Fork only |
 | Show primary and secondary bullseyes in the toolbar | [#483](https://github.com/SRF-Audio/ShadowBroker-C2/pull/483) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/29998b01961be9d1ab8fba4b1aea290d4870d4f1...8a6112984581f3792873c58bd51853892d2bb8f5) | Fork only |
+| Publish the Helm chart to ghcr as an OCI chart | [#515](https://github.com/SRF-Audio/ShadowBroker-C2/pull/515) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/56eacd628eb8ba5165a117fcece6ff2b8397553e...259fdf4cbc1c3772b3e3bda912cb5046b5ffae97) | Fork only |
+| Keep selection labels from overlapping | [#500](https://github.com/SRF-Audio/ShadowBroker-C2/pull/500) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/56eacd628eb8ba5165a117fcece6ff2b8397553e...973e1041f6bd84250c63f5ac05133c52c3518eda) | Fork only |
 
 </details>
 
