@@ -937,7 +937,7 @@ textarea:disabled {
 /* 4K at 100% OS scaling (CSS viewport ≥ 3000px): scale the HUD chrome so it reads like
    it does on a 1440p screen. 4K at 150% scaling reports ~2560px and is left as-is. */
 @media (min-width: 3000px) {
-  .hud-zone, .sb-scalebar, .sb-ticker, .sb-alert, .sb-offline-toast { zoom: 1.5; }
+  .hud-zone, .sb-scalebar, .sb-bullseye-readout, .sb-ticker, .sb-alert, .sb-offline-toast { zoom: 1.5; }
 }
 
 .sb-skel {
@@ -970,6 +970,16 @@ textarea:disabled {
 /* (no shared column backing — it read as a box-inside-a-box on light/satellite maps) */
 
 /* map scale lives on the map: bare (no plate), bottom-left of the free map area */
+.sb-bullseye-readout {
+  left: 23rem;
+  bottom: calc(60px + 3.5rem);
+}
+@media (max-width: 1499px) {
+  .sb-bullseye-readout { left: 344px; }
+}
+@media (max-width: 2999px) {
+  .sb-bullseye-readout { bottom: calc(12.75rem + 3.5rem); }
+}
 .sb-scalebar {
   left: 23rem;
   bottom: 60px;
@@ -1159,7 +1169,7 @@ html[data-sensor='crt'] .sb-brand-mark { filter: hue-rotate(-115deg) saturate(1.
 /* 1440p-class screens at 100% (2300–2999px): a gentle HUD scale step so 10–11px labels
    read like ~12px; 4K (≥3000px) keeps its own 1.5x step */
 @media (min-width: 2300px) and (max-width: 2999px) {
-  .hud-zone, .sb-scalebar, .sb-ticker, .sb-alert, .sb-offline-toast, [data-sb-label] { zoom: 1.125; }
+  .hud-zone, .sb-scalebar, .sb-bullseye-readout, .sb-ticker, .sb-alert, .sb-offline-toast, [data-sb-label] { zoom: 1.125; }
   .sb-modal:not(.hud-zone .sb-modal), .sb-drawer { zoom: 1.2; }
   /* zoom multiplies vh max-heights too: cap dialogs so the zoomed box still fits the screen */
   .sb-modal:not(.hud-zone .sb-modal) { max-height: calc(90vh / 1.2) !important; }
