@@ -204,6 +204,7 @@ import VelocityVectors from '@/components/map/VelocityVectors';
 import { buildVelocityVector } from '@/lib/velocityVector';
 import { useVectorMinutes } from '@/lib/vectorTime';
 import BraaLine from '@/components/map/BraaLine';
+import { useSelectionLayout } from '@/hooks/useSelectionLayout';
 import BullseyeLayer from '@/components/map/BullseyeLayer';
 import { useBullseyeFormatter } from '@/hooks/useBullseyeFormatter';
 import MapContextMenu from '@/components/map/MapContextMenu';
@@ -2836,6 +2837,16 @@ const MaplibreViewer = ({
           secondaryEntity.id,
       )
     : '';
+
+  const selectionLayout = useSelectionLayout({
+    mapRef,
+    primary: primaryPosition,
+    secondary: secondaryPosition,
+    primaryTip: primaryVector?.tip ?? null,
+    secondaryTip: secondaryVector?.tip ?? null,
+    readoutRows: trackReadout ? (trackReadout.altitudeMeters !== null ? 3 : 2) : 0,
+    secondaryLabel,
+  });
 
   const pickSecondary = (e: {
     point: { x: number; y: number };
@@ -5756,7 +5767,7 @@ const MaplibreViewer = ({
           />
         </Source>
 
-        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} />
+        <SelectedTrackReadout readout={trackReadout} tip={vectorTip} side={selectionLayout?.readoutSide} dy={selectionLayout?.readoutDy} />
         <VelocityVectors
           primary={primaryVector}
           secondary={secondaryVector}
@@ -5768,6 +5779,7 @@ const MaplibreViewer = ({
           secondary={secondaryPosition}
           primaryMotion={braaPrimaryMotion}
           secondaryMotion={braaSecondaryMotion}
+          offset={selectionLayout?.braaOffset}
         />
         <BullseyeLayer
           bullseyes={bullseyes}
@@ -5780,6 +5792,7 @@ const MaplibreViewer = ({
         <SecondaryTrackMarker
           position={secondaryPosition}
           label={secondaryLabel}
+          labelSide={selectionLayout?.secondaryLabelSide}
         />
 
         {/* GDELT & LiveUA — ground-level incidents, rendered below flights */}
@@ -8178,7 +8191,7 @@ const MaplibreViewer = ({
         <SantaSeason map={mapForHook?.getMap() ?? null} clicksPassThrough={Boolean(measureMode || sarAoiDropMode || pinPlacementMode)} />
       </Map>
       )}
-      <HoverQuickView ref={hoverQuickViewRef} />
+      <HoverQuickView ref={hoverQuickViewRef} avoid={selectionLayout?.obstacles} />
       {contextMenu && (
         <MapContextMenu
           x={contextMenu.x}
