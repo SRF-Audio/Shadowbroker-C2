@@ -3,14 +3,9 @@
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { Ruler, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-<<<<<<< HEAD
 import { distanceM } from '@/lib/trackKinematics';
 import { formatRange, rangeUnit, useUnitSystem, type UnitSystem } from '@/lib/unitSystem';
 import { useVectorMinutes } from '@/lib/vectorTime';
-=======
-import { useDistanceUnit } from '@/lib/distanceUnit';
-import { distanceM } from '@/lib/trackKinematics';
->>>>>>> fix/geodesic-distance-upstream
 
 
 function metersPerPixel(zoom: number, latitude: number) {
