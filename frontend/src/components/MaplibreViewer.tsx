@@ -3094,6 +3094,15 @@ const MaplibreViewer = ({
           if (e.originalEvent.button !== 1) return;
           pickSecondary(e);
         }}
+        onBoxZoomCancel={(e) => {
+          const original = e.originalEvent;
+          if (!(original instanceof MouseEvent)) return;
+          const rect = e.target.getContainer().getBoundingClientRect();
+          pickSecondary({
+            point: { x: original.clientX - rect.left, y: original.clientY - rect.top },
+            originalEvent: original,
+          });
+        }}
         onClick={(e) => {
           if (e.originalEvent.button !== 0) return;
           // Measurement mode: place waypoints instead of selecting entities
