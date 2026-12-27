@@ -202,6 +202,12 @@
     {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484]},
     {"title": "Classify C295, C27J and C212 as cargo", "kind": "unclassified", "pr": 497, "fork_issues": []},
     {"title": "Let a stationary point object be the secondary track", "kind": "unclassified", "pr": 496, "fork_issues": []},
-    {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 492, "fork_issues": [491]}
+    {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 492, "fork_issues": [491]},
+    {"title": "Show the airframe photo for every tracked aircraft", "kind": "fix", "pr": 505, "fork_issues": [503]},
+    {"title": "Show non-text Meshtastic packets as labelled rows with a hide toggle", "kind": "fix", "pr": 507, "fork_issues": [506]},
+    {"title": "Pin the Docker base images by digest (upstream clean branch)", "kind": "feature", "pr": 495, "fork_issues": [494]},
+    {"title": "Pin the fake clock origin in the Santa layer test (upstream clean branch)", "kind": "fix", "pr": 490, "fork_issues": [489]},
+    {"title": "Link the aircraft type to Wikipedia where the code gives one article", "kind": "fix", "pr": 509, "fork_issues": [508]},
+    {"title": "Show primary and secondary bullseyes in the toolbar", "kind": "unclassified", "pr": 483, "fork_issues": []}
   ]
 }
