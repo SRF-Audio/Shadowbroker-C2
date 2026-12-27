@@ -1,0 +1,26 @@
+[
+ {
+  "id": "airports",
+  "file": "airports.json",
+  "description": "Large airports with an IATA code",
+  "source": "OurAirports",
+  "source_url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/d1f7235c9ac8b4356cc8626fd2d70604a241a25a/airports.csv",
+  "version": "d1f7235c9ac8b4356cc8626fd2d70604a241a25a",
+  "license": "Public domain (OurAirports)",
+  "attribution": "OurAirports, https://ourairports.com",
+  "sha256": "fdabceb6dd180419f5b670136de94e756b0f199d403b38e3300ccd3d590005b0",
+  "records": 1166
+ },
+ {
+  "id": "airport_elevations",
+  "file": "airport_elevations.json",
+  "description": "Large and medium airport positions with elevation in feet, for ground elevation near airports",
+  "source": "OurAirports",
+  "source_url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/d1f7235c9ac8b4356cc8626fd2d70604a241a25a/airports.csv",
+  "version": "d1f7235c9ac8b4356cc8626fd2d70604a241a25a",
+  "license": "Public domain (OurAirports)",
+  "attribution": "OurAirports, https://ourairports.com",
+  "sha256": "b04830af7876d1466103f49084bf98cebc92db52089d36ce0ca32f3926d84715",
+  "records": 5124
+ }
+]

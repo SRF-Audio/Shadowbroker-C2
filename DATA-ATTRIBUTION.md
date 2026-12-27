@@ -53,6 +53,7 @@ These sources have their own terms; consult each link before redistributing.
 | OpenAQ | https://openaq.org | CC BY 4.0 | Air quality stations |
 | NOAA NWS | https://www.weather.gov | Public domain (US Federal) | Severe weather alerts |
 | WRI Global Power Plant DB | https://datasets.wri.org | CC BY 4.0 | Power plants |
+| OurAirports | https://ourairports.com | Public domain | Large airports and airport elevations, bundled as a pinned dataset (`backend/data/datasets/manifest.json`) |
 | Wikidata | https://www.wikidata.org | CC0 | Head-of-state lookup |
 | Wikipedia | https://en.wikipedia.org | CC BY-SA 4.0 | Region summaries |
 | KiwiSDR (via dyatlov mirror) | http://rx.linkfanel.net | Per-site terms (community mirror by Pierre Ynard) | SDR receiver list — pulled from rx.linkfanel.net to keep load off jks-prv's bandwidth at kiwisdr.com |
