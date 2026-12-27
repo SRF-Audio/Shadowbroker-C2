@@ -33,12 +33,12 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 ### Open pull requests
 
 - [#483](https://github.com/SRF-Audio/ShadowBroker-C2/pull/483) Show primary and secondary bullseyes in the toolbar (ready for review)
-- [#487](https://github.com/SRF-Audio/ShadowBroker-C2/pull/487) Measure distance and bearing on the WGS84 ellipsoid (ready for review)
 - [#490](https://github.com/SRF-Audio/ShadowBroker-C2/pull/490) Pin the fake clock origin in the Santa layer test (upstream clean branch) (ready for review)
 - [#492](https://github.com/SRF-Audio/ShadowBroker-C2/pull/492) Show Meshtastic chat in time order with stable rows (ready for review)
 - [#495](https://github.com/SRF-Audio/ShadowBroker-C2/pull/495) Pin the Docker base images by digest (upstream clean branch) (ready for review)
 - [#496](https://github.com/SRF-Audio/ShadowBroker-C2/pull/496) Let a stationary point object be the secondary track (ready for review)
 - [#497](https://github.com/SRF-Audio/ShadowBroker-C2/pull/497) Classify C295, C27J and C212 as cargo (ready for review)
+- [#500](https://github.com/SRF-Audio/ShadowBroker-C2/pull/500) Keep selection labels from overlapping (ready for review)
 
 ### Epics
 
@@ -123,7 +123,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#394](https://github.com/SRF-Audio/ShadowBroker-C2/issues/394) Add GET /changes: items added or updated since a cursor
 - [#395](https://github.com/SRF-Audio/ShadowBroker-C2/issues/395) Add GET /brief: structured summary of an area and time window
 - [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) [Fix]: Flat map runs at a fraction of its frame rate because the canvas is multisampled
-- [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) Measure distance and bearing on the WGS84 ellipsoid
 - [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) [Fix]: Santa layer test fails on any date after Christmas Eve
 - [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) [Fix]: Meshtastic chat messages are out of time order and rows reshuffle on refresh
 - [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) [Fix]: Pin the Docker base images by digest
@@ -214,7 +213,6 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#435](https://github.com/SRF-Audio/ShadowBroker-C2/issues/435) | closed | [#417](https://github.com/SRF-Audio/ShadowBroker-C2/issues/417) merged | none | [#858](https://github.com/BigBodyCobain/Shadowbroker/issues/858) | open | none | none |
 |  | [#438](https://github.com/SRF-Audio/ShadowBroker-C2/issues/438) | open | [#409](https://github.com/SRF-Audio/ShadowBroker-C2/issues/409) merged | none | [#854](https://github.com/BigBodyCobain/Shadowbroker/issues/854) | open | none | none |
 |  | [#440](https://github.com/SRF-Audio/ShadowBroker-C2/issues/440) | open | none | none | none | not opened | none | none |
-|  | [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) | open | [#487](https://github.com/SRF-Audio/ShadowBroker-C2/issues/487) open | none | none | not opened | none | none |
 |  | [#489](https://github.com/SRF-Audio/ShadowBroker-C2/issues/489) | open | [#490](https://github.com/SRF-Audio/ShadowBroker-C2/issues/490) open | none | none | not opened | none | none |
 |  | [#491](https://github.com/SRF-Audio/ShadowBroker-C2/issues/491) | open | [#492](https://github.com/SRF-Audio/ShadowBroker-C2/issues/492) open | none | none | not opened | none | none |
 |  | [#494](https://github.com/SRF-Audio/ShadowBroker-C2/issues/494) | open | [#495](https://github.com/SRF-Audio/ShadowBroker-C2/issues/495) open | none | none | not opened | none | none |
@@ -224,7 +222,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 195 changes, 23 of which are integrated upstream.
+This variant adds 196 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -419,6 +417,7 @@ Compared against upstream `0.9.86` at [`ae13669`](https://github.com/BigBodyCoba
 | Select a secondary track on a shift click | [#482](https://github.com/SRF-Audio/ShadowBroker-C2/pull/482) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/75b2b72e092910406a55a96a32740e92964d3dad...1cd653246b1e759644b5614577472fcbc7f7ced5) | Fork only |
 | Keep the other globe tracks pickable while one is selected | [#481](https://github.com/SRF-Audio/ShadowBroker-C2/pull/481) | none | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/75b2b72e092910406a55a96a32740e92964d3dad...d5e0d22e168810c9687fe8f6f0ec9d4e239f89d4) | Fork only |
 | Flag aircraft that are off their scheduled route | [#480](https://github.com/SRF-Audio/ShadowBroker-C2/pull/480) | [#64](https://github.com/SRF-Audio/ShadowBroker-C2/issues/64) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/75b2b72e092910406a55a96a32740e92964d3dad...9d49b2871a79fe8cdce167302a339c2b9ffc419f) | Fork only |
+| Measure distance and bearing on the WGS84 ellipsoid | [#487](https://github.com/SRF-Audio/ShadowBroker-C2/pull/487) | [#484](https://github.com/SRF-Audio/ShadowBroker-C2/issues/484) | `0.9.86` at [`ae13669`](https://github.com/BigBodyCobain/Shadowbroker/commit/ae13669fa5a5e48197feede7728445154ea43417) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/30ff6d0d7b0672e6d4aac896fcff4b114af23f1a...e8d6cd14aed61ea4c719d6a9c130db9d2a5a1201) | Fork only |
 
 </details>
 
