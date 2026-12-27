@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EARTH_RADIUS_M,
   destinationPoint,
   distanceM,
   initialBearingDeg,
@@ -15,7 +14,8 @@ import {
   velocityOf,
 } from '@/lib/trackKinematics';
 
-const quarterCircle = (Math.PI / 2) * EARTH_RADIUS_M;
+const equatorQuarter = 10018754.171394622;
+const meridianQuarter = 10001965.729312724;
 
 describe('unit edges', () => {
   it('converts knots and nautical miles to SI and back', () => {
@@ -37,8 +37,8 @@ describe('bearing normalisation', () => {
 
 describe('geodesic distance and bearing', () => {
   it('measures a quarter of the equator and a pole to equator arc', () => {
-    expect(distanceM({ lat: 0, lon: 0 }, { lat: 0, lon: 90 })).toBeCloseTo(quarterCircle, 3);
-    expect(distanceM({ lat: 90, lon: 0 }, { lat: 0, lon: 0 })).toBeCloseTo(quarterCircle, 3);
+    expect(distanceM({ lat: 0, lon: 0 }, { lat: 0, lon: 90 })).toBeCloseTo(equatorQuarter, 3);
+    expect(distanceM({ lat: 90, lon: 0 }, { lat: 0, lon: 0 })).toBeCloseTo(meridianQuarter, 3);
   });
 
   it('is zero for identical points and symmetric', () => {
@@ -74,7 +74,7 @@ describe('geodesic distance and bearing', () => {
 
 describe('destination point', () => {
   it('travels a quarter of the equator east', () => {
-    const p = destinationPoint({ lat: 0, lon: 0 }, 90, quarterCircle);
+    const p = destinationPoint({ lat: 0, lon: 0 }, 90, equatorQuarter);
     expect(p.lat).toBeCloseTo(0, 9);
     expect(p.lon).toBeCloseTo(90, 9);
   });
@@ -94,8 +94,8 @@ describe('destination point', () => {
 
   it('passes over the pole', () => {
     const p = destinationPoint({ lat: 89, lon: 10 }, 0, 222390.16);
-    expect(p.lat).toBeCloseTo(89, 3);
-    expect(Math.abs(p.lon - 10)).toBeCloseTo(180, 3);
+    expect(p.lat).toBeCloseTo(89.008931304, 6);
+    expect(p.lon).toBeCloseTo(-170, 6);
   });
 });
 
@@ -206,4 +206,59 @@ describe('relative geometry', () => {
       closureRateMps: 0,
     });
   });
+});
+
+const WGS84_REFERENCE = [
+  { lat: 0, lon: 4, azimuth: 0, distance: 10000, lat2: 0.090436947, lon2: 4.0, bearing: 0.0 },
+  { lat: 0, lon: 4, azimuth: 0, distance: 500000, lat2: 4.521753234, lon2: 4.0, bearing: 0.0 },
+  { lat: 0, lon: 4, azimuth: 0, distance: 8000000, lat2: 72.070533931, lon2: 4.0, bearing: 0.0 },
+  { lat: 0, lon: 4, azimuth: 45, distance: 10000, lat2: 0.063948566, lon2: 4.063520509, bearing: 45.0 },
+  { lat: 0, lon: 4, azimuth: 45, distance: 500000, lat2: 3.195745413, lon2: 7.179301085, bearing: 45.0 },
+  { lat: 0, lon: 4, azimuth: 45, distance: 8000000, lat2: 42.373808385, lon2: 69.228211069, bearing: 45.0 },
+  { lat: 0, lon: 4, azimuth: 90, distance: 10000, lat2: 0.0, lon2: 4.089831528, bearing: 90.0 },
+  { lat: 0, lon: 4, azimuth: 90, distance: 500000, lat2: 0.0, lon2: 8.491576421, bearing: 90.0 },
+  { lat: 0, lon: 4, azimuth: 90, distance: 8000000, lat2: 0.0, lon2: 75.86522273, bearing: 90.0 },
+  { lat: 0, lon: 4, azimuth: 135, distance: 10000, lat2: -0.063948566, lon2: 4.063520509, bearing: 135.0 },
+  { lat: 0, lon: 4, azimuth: 135, distance: 500000, lat2: -3.195745413, lon2: 7.179301085, bearing: 135.0 },
+  { lat: 0, lon: 4, azimuth: 135, distance: 8000000, lat2: -42.373808385, lon2: 69.228211069, bearing: 135.0 },
+  { lat: 52, lon: 4, azimuth: 0, distance: 10000, lat2: 52.089872932, lon2: 4.0, bearing: 0.0 },
+  { lat: 52, lon: 4, azimuth: 0, distance: 500000, lat2: 56.491983503, lon2: 4.0, bearing: 0.0 },
+  { lat: 52, lon: 4, azimuth: 0, distance: 8000000, lat2: 56.287620078, lon2: -176.0, bearing: 0.0 },
+  { lat: 52, lon: 4, azimuth: 45, distance: 10000, lat2: 52.063504831, lon2: 4.103105674, bearing: 45.0 },
+  { lat: 52, lon: 4, azimuth: 45, distance: 500000, lat2: 55.054000733, lon2: 9.535170574, bearing: 45.0 },
+  { lat: 52, lon: 4, azimuth: 45, distance: 8000000, lat2: 41.301381023, lon2: 120.572330994, bearing: 45.0 },
+  { lat: 52, lon: 4, azimuth: 90, distance: 10000, lat2: 51.99991001, lon2: 4.145606807, bearing: 90.0 },
+  { lat: 52, lon: 4, azimuth: 90, distance: 500000, lat2: 51.775695772, lon2: 11.256194124, bearing: 90.0 },
+  { lat: 52, lon: 4, azimuth: 90, distance: 8000000, lat2: 14.109740628, lon2: 82.525397915, bearing: 90.0 },
+  { lat: 52, lon: 4, azimuth: 135, distance: 10000, lat2: 51.936404489, lon2: 4.102814082, bearing: 135.0 },
+  { lat: 52, lon: 4, azimuth: 135, distance: 500000, lat2: 48.71806286, lon2: 8.805490227, bearing: 135.0 },
+  { lat: 52, lon: 4, azimuth: 135, distance: 8000000, lat2: -9.969947306, lon2: 46.970027876, bearing: 135.0 },
+  { lat: 70, lon: 4, azimuth: 0, distance: 10000, lat2: 70.089635781, lon2: 4.0, bearing: 0.0 },
+  { lat: 70, lon: 4, azimuth: 0, distance: 500000, lat2: 74.480746826, lon2: 4.0, bearing: 0.0 },
+  { lat: 70, lon: 4, azimuth: 0, distance: 8000000, lat2: 38.24732436, lon2: -176.0, bearing: 0.0 },
+  { lat: 70, lon: 4, azimuth: 45, distance: 10000, lat2: 70.063285613, lon2: 4.185735299, bearing: 45.0 },
+  { lat: 70, lon: 4, azimuth: 45, distance: 500000, lat2: 72.885119201, lon2: 14.812271026, bearing: 45.0 },
+  { lat: 70, lon: 4, azimuth: 45, distance: 8000000, lat2: 31.549388073, lon2: 131.932821643, bearing: 45.0 },
+  { lat: 70, lon: 4, azimuth: 90, distance: 10000, lat2: 69.999807512, lon2: 4.261870758, bearing: 90.0 },
+  { lat: 70, lon: 4, azimuth: 90, distance: 500000, lat2: 69.524421882, lon2: 16.897968607, bearing: 90.0 },
+  { lat: 70, lon: 4, azimuth: 90, distance: 8000000, lat2: 16.950778699, lon2: 87.548074608, bearing: 90.0 },
+  { lat: 70, lon: 4, azimuth: 135, distance: 10000, lat2: 69.936521441, lon2: 4.184610584, bearing: 135.0 },
+  { lat: 70, lon: 4, azimuth: 135, distance: 500000, lat2: 66.623455429, lon2: 11.999885406, bearing: 135.0 },
+  { lat: 70, lon: 4, azimuth: 135, distance: 8000000, lat2: 3.417834744, lon2: 46.296651271, bearing: 135.0 },
+];
+
+describe('agreement with GeographicLib WGS84 reference values', () => {
+  it.each(WGS84_REFERENCE)(
+    'lat $lat azimuth $azimuth distance $distance',
+    ({ lat, lon, azimuth, distance, lat2, lon2, bearing }) => {
+      const from = { lat, lon };
+      const to = { lat: lat2, lon: lon2 };
+      expect(distanceM(from, to)).toBeCloseTo(distance, 2);
+      const gotBearing = initialBearingDeg(from, to);
+      expect(Math.abs(((gotBearing - bearing + 540) % 360) - 180)).toBeLessThan(1e-6);
+      const dest = destinationPoint(from, azimuth, distance);
+      expect(dest.lat).toBeCloseTo(lat2, 7);
+      expect(dest.lon).toBeCloseTo(lon2, 7);
+    },
+  );
 });

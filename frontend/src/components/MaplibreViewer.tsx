@@ -2744,8 +2744,9 @@ const MaplibreViewer = ({
 
   const secondaryPosition = useMemo<[number, number] | null>(() => {
     void interpTick;
+    if (!secondaryTrack) return secondaryEntity?.position ?? null;
     return getSelectedEntityLiveCoords(secondaryTrack, secondaryEntity?.type);
-  }, [secondaryTrack, secondaryEntity?.type, getSelectedEntityLiveCoords, interpTick]);
+  }, [secondaryTrack, secondaryEntity?.type, secondaryEntity?.position, getSelectedEntityLiveCoords, interpTick]);
 
   const primaryPosition = useMemo<[number, number] | null>(() => {
     void interpTick;
@@ -2842,7 +2843,11 @@ const MaplibreViewer = ({
 
   const pickSecondary = (e: {
     point: { x: number; y: number };
-    features?: Array<{ layer?: { id?: string }; properties?: Record<string, unknown> | null }>;
+    features?: Array<{
+      layer?: { id?: string };
+      properties?: Record<string, unknown> | null;
+      geometry?: { type?: string; coordinates?: unknown } | null;
+    }>;
     originalEvent: MouseEvent;
   }) => {
     if (measureMode || sarAoiDropMode || pinPlacementMode) return;
