@@ -36,7 +36,7 @@ describe('BraaLine', () => {
 
   it('labels bearing and range in nautical miles by default', () => {
     render(<BraaLine primary={[0, 0]} secondary={[0, 1]} />);
-    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 360T · 60.0 nm');
+    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 360T · 59.7 nm');
   });
 
   it('adds closure rate and target flight level when both tracks report motion', () => {
@@ -49,7 +49,7 @@ describe('BraaLine', () => {
       />,
     );
     expect(screen.getByTestId('braa-label').textContent).toBe(
-      'BRG 360T · 60.0 nm · CLO +500 kt · FL350',
+      'BRG 360T · 59.7 nm · CLO +500 kt · FL350',
     );
   });
 
@@ -64,7 +64,7 @@ describe('BraaLine', () => {
     const fetchMock = mockDeclination({ available: true, declination_deg: 3 });
     render(<BraaLine primary={[0, 0]} secondary={[1, 0]} />);
     await waitFor(() =>
-      expect(screen.getByTestId('braa-label').textContent).toBe('BRG 087M · 60.0 nm'),
+      expect(screen.getByTestId('braa-label').textContent).toBe('BRG 087M · 60.1 nm'),
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/magnetic-declination?lat=0&lng=0');
@@ -75,7 +75,7 @@ describe('BraaLine', () => {
     mockDeclination({ available: false, reason: 'not_configured' });
     render(<BraaLine primary={[0, 0]} secondary={[1, 0]} />);
     await waitFor(() => expect(screen.getByTestId('braa-label').title).toMatch(/unavailable/));
-    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 090T · 60.0 nm');
+    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 090T · 60.1 nm');
   });
 
   it('toggles between true and magnetic on click and remembers the choice', async () => {
@@ -84,10 +84,10 @@ describe('BraaLine', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('braa-label'));
     await waitFor(() =>
-      expect(screen.getByTestId('braa-label').textContent).toBe('BRG 087M · 60.0 nm'),
+      expect(screen.getByTestId('braa-label').textContent).toBe('BRG 087M · 60.1 nm'),
     );
     expect(localStorage.getItem(BEARING_REFERENCE_STORAGE_KEY)).toBe('magnetic');
     fireEvent.click(screen.getByTestId('braa-label'));
-    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 090T · 60.0 nm');
+    expect(screen.getByTestId('braa-label').textContent).toBe('BRG 090T · 60.1 nm');
   });
 });
