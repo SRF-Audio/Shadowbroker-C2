@@ -90,6 +90,15 @@ class Mapping(unittest.TestCase):
         rows = [row(issue=1, children=[2]), row(issue=2)]
         self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Todo")
 
+    def test_sub_issues_closed_as_not_planned_do_not_start_their_epic(self):
+        rows = [row(issue=1, children=[2, 3]), row(issue=2, issue_state="closed", closed_reason="not_planned"), row(issue=3, issue_state="closed", closed_reason="not_planned")]
+        goals = sync.targets(rows, CONFIG)
+        self.assertEqual(goals["o/fork#issue2"][0], "Won't Do")
+        self.assertEqual(goals["o/fork#issue1"][0], "Todo")
+        rows.append(row(issue=4, has_open_fork_pr=True))
+        rows[0]["children"] = [2, 4]
+        self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Fork In Progress")
+
     def test_every_pr_of_a_change_and_its_upstream_pr_share_the_status(self):
         rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", next_owner="Maintainer")]
         goals = sync.targets(rows, CONFIG)
