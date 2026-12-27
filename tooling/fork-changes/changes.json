@@ -199,6 +199,9 @@
     {"title": "Select a secondary track on a shift click", "kind": "unclassified", "pr": 482, "fork_issues": []},
     {"title": "Keep the other globe tracks pickable while one is selected", "kind": "unclassified", "pr": 481, "fork_issues": []},
     {"title": "Flag aircraft that are off their scheduled route", "kind": "unclassified", "pr": 480, "fork_issues": [64]},
-    {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484]}
+    {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484]},
+    {"title": "Classify C295, C27J and C212 as cargo", "kind": "unclassified", "pr": 497, "fork_issues": []},
+    {"title": "Let a stationary point object be the secondary track", "kind": "unclassified", "pr": 496, "fork_issues": []},
+    {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 492, "fork_issues": [491]}
   ]
 }
