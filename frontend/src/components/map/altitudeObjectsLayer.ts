@@ -1357,6 +1357,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   private dirty = true;
   private resized = new Set<AltitudeMesh>(MESH_ORDER);
   private placed: Placed[] = [];
+  private selectedPlaced: Placed | null = null;
   private nearScratch = new Float32Array(0);
   private placedGen = -1;
   private camera: Camera | null = null;
@@ -2257,7 +2258,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
   selectedScreenPoint(): { x: number; y: number; r: number } | null {
     if (!this.selShown) return null;
     this.updatePlaced();
-    const p = this.placed[0];
+    const p = this.selectedPlaced;
     return p ? { x: p.x, y: p.y, r: p.r } : null;
   }
 
@@ -2363,6 +2364,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     const selIdx = this.selIdx;
     const selMode = this.selShown;
     const placed: Placed[] = [];
+    let selectedPlaced: Placed | null = null;
     const parkedScale = 0.55 + 0.45 * smoothstep(9.5, 12.5, zoom);
     const c = [0, 0, 0, 0];
     const a = [0, 0, 0, 0];
@@ -2391,7 +2393,6 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         if (idx < 0) continue;
         if (this.objects[idx]?.leavingUntil != null) continue;
         const isSel = selMode && idx === selIdx;
-        if (selMode && !isSel) continue;
         const aircraft = buf[o + 25] > 0.5;
         moveInstance(buf, o, now, P, M2);
         const [ux, uy, uz] = P;
@@ -2422,10 +2423,13 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
         if (aircraft) px = Math.max(px, realPx * depth);
         if (!aircraft) px = Math.max(px, isSel ? SEL_SAT_PX : 9);
         else if (isSel) px = Math.max(px, 20);
-        placed.push({ obj: this.objects[idx], x: sx, y: sy, r: Math.max(px / 2, 9), dr: px / 2, w: c[3] });
+        const entry = { obj: this.objects[idx], x: sx, y: sy, r: Math.max(px / 2, 9), dr: px / 2, w: c[3] };
+        placed.push(entry);
+        if (isSel) selectedPlaced = entry;
       }
     }
     this.placed = placed;
+    this.selectedPlaced = selectedPlaced;
   }
 
   onAdd(map: MaplibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext) {
@@ -2533,6 +2537,7 @@ export class AltitudeObjectsLayer implements CustomLayerInterface {
     if (this.lineProg) g.deleteProgram(this.lineProg);
     this.modelProg = this.lineProg = null;
     this.placed = [];
+    this.selectedPlaced = null;
     this.camera = null;
     this.map = null;
     this.gl = null;

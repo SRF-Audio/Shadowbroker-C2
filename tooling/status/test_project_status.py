@@ -83,12 +83,28 @@ class Mapping(unittest.TestCase):
         self.assertEqual(status(upstream_pr=5, upstream_state="draft", verified=False), "Fork Check Live")
         self.assertEqual(status(upstream_pr=5, upstream_state="draft", verified=True), "Upstream Needs Update")
 
+    def test_an_issue_whose_merged_change_only_touches_fork_paths_is_fork_only(self):
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=True), "Done- Fork Only")
+        self.assertEqual(status(fork_merged=True, deployed=False, only_fork_paths=True), "Done- Fork Only")
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=False), "Fork Check Live")
+        self.assertEqual(status(fork_merged=True, deployed=True, only_fork_paths=True, upstream_pr=5, upstream_state="open"), "Upstream Needs Update")
+        self.assertEqual(status(has_open_fork_pr=True, fork_merged=True, only_fork_paths=True), "Fork In Progress")
+
     def test_epic_follows_its_sub_issues(self):
         rows = [row(issue=1, children=[2, 3]), row(issue=2), row(issue=3, has_open_fork_pr=True)]
         goals = sync.targets(rows, CONFIG)
         self.assertEqual(goals["o/fork#issue1"][0], "Fork In Progress")
         rows = [row(issue=1, children=[2]), row(issue=2)]
         self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Todo")
+
+    def test_sub_issues_closed_as_not_planned_do_not_start_their_epic(self):
+        rows = [row(issue=1, children=[2, 3]), row(issue=2, issue_state="closed", closed_reason="not_planned"), row(issue=3, issue_state="closed", closed_reason="not_planned")]
+        goals = sync.targets(rows, CONFIG)
+        self.assertEqual(goals["o/fork#issue2"][0], "Won't Do")
+        self.assertEqual(goals["o/fork#issue1"][0], "Todo")
+        rows.append(row(issue=4, has_open_fork_pr=True))
+        rows[0]["children"] = [2, 4]
+        self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Fork In Progress")
 
     def test_every_pr_of_a_change_and_its_upstream_pr_share_the_status(self):
         rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", next_owner="Maintainer")]

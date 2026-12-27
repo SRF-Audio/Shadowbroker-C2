@@ -45,7 +45,13 @@ function VectorLayers({
         <Layer
           id={`${id}-line-layer`}
           type="line"
-          paint={{ 'line-color': color, 'line-width': 2.5, 'line-opacity': 0.9 }}
+          layout={{ 'line-cap': 'round' }}
+          paint={{
+            'line-color': color,
+            'line-width': 2,
+            'line-dasharray': [0.1, 1.6],
+            'line-opacity': 0.8,
+          }}
         />
       </Source>
       <Source id={`${id}-tip`} type="geojson" data={tip}>
@@ -55,9 +61,9 @@ function VectorLayers({
           paint={{
             'circle-radius': 4,
             'circle-color': 'transparent',
-            'circle-stroke-width': 2,
+            'circle-stroke-width': 1.2,
             'circle-stroke-color': color,
-            'circle-stroke-opacity': 0.9,
+            'circle-stroke-opacity': 0.8,
           }}
         />
       </Source>

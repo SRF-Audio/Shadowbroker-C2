@@ -50,7 +50,7 @@ describe('boundsOfPoints', () => {
 describe('highlightCollection', () => {
   it('merges the points of every matched layer and keeps only motion properties', () => {
     const merged = highlightCollection([
-      fc(point(1, 2, { baseLat: 2, baseLng: 1, spd: 300, hdg: 90, alt: 30000, kind: 'flight' })),
+      fc(point(1, 2, { baseLat: 2, baseLng: 1, spd: 300, hdg: 90, alt: 30000, ts: 1700000000, kind: 'flight' })),
       null,
       fc(point(3, 4, { baseLat: 4, baseLng: 3, kind: 'ship' })),
     ]);
@@ -61,9 +61,28 @@ describe('highlightCollection', () => {
       spd: 300,
       hdg: 90,
       alt: 30000,
+      ts: 1700000000,
       kind: 'flight',
     });
     expect(merged?.features[1].geometry).toEqual({ type: 'Point', coordinates: [3, 4] });
+  });
+
+  it('places the ring where the icon is drawn when the report is older than the fetch', () => {
+    const props = { baseLat: 10, baseLng: 20, spd: 450, hdg: 90, alt: 30000, ts: 1700000000, kind: 'flight' };
+    const icon = fc(point(20, 10, props));
+    const ring = highlightCollection([icon]);
+    const nowMs = 1700000000_000 + 90_000;
+    const layers = (collection: GeoJSON.FeatureCollection | null) =>
+      ({ filterMatches: { revision: 1, bounds: null, geojson: collection } }) as never;
+    const drawn = applyDynamicLayerInterp(layers(ring), 2, nowMs) as unknown as {
+      filterMatches: { geojson: GeoJSON.FeatureCollection };
+    };
+    const iconDrawn = applyDynamicLayerInterp(layers(icon), 2, nowMs) as unknown as {
+      filterMatches: { geojson: GeoJSON.FeatureCollection };
+    };
+    expect(drawn.filterMatches.geojson.features[0].geometry).toEqual(
+      iconDrawn.filterMatches.geojson.features[0].geometry,
+    );
   });
 
   it('is null when no layer has matches', () => {

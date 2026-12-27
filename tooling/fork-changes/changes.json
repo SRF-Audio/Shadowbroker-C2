@@ -191,6 +191,13 @@
     {"title": "Mirror pinned base images into ghcr and build from the mirror", "kind": "unclassified", "pr": 465, "fork_issues": []},
     {"title": "Fix backend crash loop: remove duplicate memory_profile_log job", "kind": "unclassified", "pr": 469, "fork_issues": []},
     {"title": "Fix the sync preview failing on a missing branch for real", "kind": "unclassified", "pr": 472, "fork_issues": []},
-    {"title": "Fix image builds: drop setup-python from the build jobs", "kind": "unclassified", "pr": 471, "fork_issues": []}
+    {"title": "Fix image builds: drop setup-python from the build jobs", "kind": "unclassified", "pr": 471, "fork_issues": []},
+    {"title": "Make BRAA line and velocity vectors dotted and subtler", "kind": "unclassified", "pr": 476, "fork_issues": []},
+    {"title": "Keep an epic in Todo when its closed sub-issues are not planned", "kind": "unclassified", "pr": 477, "fork_issues": []},
+    {"title": "Mark issue cards Done- Fork Only when they touch only fork paths", "kind": "unclassified", "pr": 478, "fork_issues": []},
+    {"title": "Fix filter zoom ring lagging behind the aircraft icon", "kind": "unclassified", "pr": 486, "fork_issues": []},
+    {"title": "Select a secondary track on a shift click", "kind": "unclassified", "pr": 482, "fork_issues": []},
+    {"title": "Keep the other globe tracks pickable while one is selected", "kind": "unclassified", "pr": 481, "fork_issues": []},
+    {"title": "Flag aircraft that are off their scheduled route", "kind": "unclassified", "pr": 480, "fork_issues": [64]}
   ]
 }

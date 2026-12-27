@@ -41,12 +41,15 @@ class Meta(unittest.TestCase):
         other = importlib.util.spec_from_file_location("collect", HERE / "collect.py")
         Meta.other_collect = importlib.util.module_from_spec(other)
         other.loader.exec_module(Meta.other_collect)
-        self.saved = (snapshot.collect.images_touched, snapshot.collect.load_classify)
+        self.saved = (snapshot.collect.images_touched, snapshot.collect.load_classify, snapshot.collect.pr_files, snapshot.collect.load_fork_only)
+        self.files = {5: ["frontend/a.tsx"], 6: [".github/workflows/x.yml"]}
         snapshot.collect.images_touched = lambda client, repo, number, classify: ["frontend"]
         snapshot.collect.load_classify = lambda: None
+        snapshot.collect.pr_files = lambda client, repo, number: self.files[number]
+        snapshot.collect.load_fork_only = lambda: (lambda files: bool(files) and all(name.startswith(".github/") for name in files))
 
     def tearDown(self):
-        snapshot.collect.images_touched, snapshot.collect.load_classify = self.saved
+        snapshot.collect.images_touched, snapshot.collect.load_classify, snapshot.collect.pr_files, snapshot.collect.load_fork_only = self.saved
 
     def test_a_missing_branch_is_recognised_when_the_client_comes_from_another_copy_of_the_module(self):
         self.assertIsNot(self.other_collect.HttpError, snapshot.collect.HttpError)
@@ -56,7 +59,14 @@ class Meta(unittest.TestCase):
     def test_a_deleted_head_branch_gives_the_merged_head_and_not_clean(self):
         client = self.Client(missing=("branches/fix/a", "branches/fix/a-upstream"))
         meta = snapshot.pr_meta(client, CONFIG, 5, {"head_ref": "fix/a", "head_sha": "merged-head"}, {})
-        self.assertEqual(meta, {"images_touched": ["frontend"], "upstream_head_sha": "merged-head", "upstream_clean": None})
+        self.assertEqual(meta, {"images_touched": ["frontend"], "upstream_head_sha": "merged-head", "upstream_clean": None, "only_fork_paths": False})
+
+    def test_fork_only_paths_hold_only_when_every_pr_of_the_issue_is_fork_only(self):
+        client = self.Client(missing=("branches/fix/b",))
+        pr = {"head_ref": "fix/b", "head_sha": "x"}
+        self.assertFalse(snapshot.pr_meta(client, CONFIG, 5, pr, {})["only_fork_paths"])
+        self.assertTrue(snapshot.pr_meta(client, CONFIG, 6, pr, {})["only_fork_paths"])
+        self.assertFalse(snapshot.pr_meta(client, CONFIG, 6, pr, {}, [5])["only_fork_paths"])
 
     def test_an_existing_clean_branch_is_still_compared(self):
         client = self.Client(missing=("branches/fix/b",))
@@ -88,7 +98,7 @@ class Build(unittest.TestCase):
         collect.submission_runs = lambda client, fork, forks, heads: {"by_pr": {}, "unmapped": []}
         self.light = snapshot.light_meta
         self.meta = snapshot.pr_meta
-        snapshot.pr_meta = lambda client, config, number, pr, upstream: {"images_touched": [], "upstream_head_sha": "h", "upstream_clean": True}
+        snapshot.pr_meta = lambda client, config, number, pr, upstream, *rest: {"images_touched": [], "upstream_head_sha": "h", "upstream_clean": True}
         snapshot.label_events = lambda client, repo, number: []
 
     def tearDown(self):

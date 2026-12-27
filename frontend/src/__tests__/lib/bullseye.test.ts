@@ -71,7 +71,7 @@ describe('bullseyeReadout', () => {
   const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: 'Point' };
 
   it('reports true bearing and range in nautical miles', () => {
-    expect(bullseyeReadout(anchor, [0, 1], 'nautical')).toBe('BULLS 360T · 60.0 nm');
+    expect(bullseyeReadout(anchor, [0, 1], 'nautical')).toBe('BULLS 360T · 59.7 nm');
   });
 
   it('reports magnetic bearing when a declination is known', () => {

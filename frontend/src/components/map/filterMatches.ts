@@ -34,13 +34,13 @@ export function highlightCollection(
   for (const collection of collections) {
     for (const feature of collection?.features ?? []) {
       if (feature.geometry?.type !== 'Point') continue;
-      const { baseLat, baseLng, spd, hdg, alt, kind } = (feature.properties ?? {}) as Record<
+      const { baseLat, baseLng, spd, hdg, alt, ts, kind } = (feature.properties ?? {}) as Record<
         string,
         unknown
       >;
       features.push({
         type: 'Feature',
-        properties: { baseLat, baseLng, spd, hdg, alt, kind },
+        properties: { baseLat, baseLng, spd, hdg, alt, ts, kind },
         geometry: feature.geometry,
       });
     }
