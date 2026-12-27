@@ -1,0 +1,59 @@
+name: Chart Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.run_attempt > 1 && format('chart-publish-rerun-{0}', github.run_id) || github.event.pull_request.number && format('chart-publish-pr-{0}', github.event.pull_request.number) || 'chart-publish-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+
+jobs:
+  changes:
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 10
+    outputs:
+      helm: ${{ steps.paths.outputs.helm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install the pinned YAML reader
+        run: python3 -m pip install --require-hashes --no-deps -r tooling/ci/requirements.txt
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}" --before "$BEFORE"
+
+  publish:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.helm != 'false' }}
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/toolchain
+        with:
+          tools: helm
+      - name: Package the chart, and push it when not a pull request
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: ${{ github.event_name == 'pull_request' && 'dry' || 'push' }}
+        run: bash tooling/ci/chart-publish "$MODE"

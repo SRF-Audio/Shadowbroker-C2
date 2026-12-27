@@ -73,6 +73,7 @@
       "tooling/bin/setup",
       "tooling/versions.env",
       ".github/workflows/tooling.yml",
+      ".github/workflows/chart-publish.yml",
       "tooling/ci/**"
     ],
     "toolchain": [
@@ -97,6 +98,10 @@
       "docs": ["docs"],
       "status-image-smoke": [],
       "toolchain-image": ["toolchain"]
+    },
+    ".github/workflows/chart-publish.yml": {
+      "changes": [],
+      "publish": ["helm"]
     },
     ".github/workflows/docker-publish.yml": {
       "changes": [],

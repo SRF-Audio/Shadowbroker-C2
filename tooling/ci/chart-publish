@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+mode="${1:?mode: dry or push}"
+chart="$root/helm/chart"
+registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+
+[ "$(git -C "$root" rev-parse --is-shallow-repository)" = false ] || { echo "full history required to number chart versions" >&2; exit 1; }
+
+base="$(sed -n 's/^version: //p' "$chart/Chart.yaml")"
+count="$(git -C "$root" rev-list --count HEAD -- helm/chart)"
+version="${base}-fork.${count}"
+ref="${registry}/shadowbroker"
+
+if [ "$mode" = push ] && python3 -I "$root/tooling/ci/registry.py" exists "${ref}:${version}"; then
+  echo "${ref}:${version} is already published"
+  exit 0
+fi
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+cp -r "$chart" "$tmp/chart"
+helm dependency build "$tmp/chart"
+helm package "$tmp/chart" --version "$version" --destination "$tmp"
+package="$tmp/shadowbroker-${version}.tgz"
+[ -f "$package" ] || { echo "helm did not produce $package" >&2; exit 1; }
+
+if [ "$mode" != push ]; then
+  echo "packaged shadowbroker-${version}.tgz, not pushed"
+  exit 0
+fi
+
+export HELM_REGISTRY_CONFIG="$tmp/registry.json"
+printf '%s' "$REGISTRY_TOKEN" | helm registry login ghcr.io --username "$REGISTRY_USER" --password-stdin
+helm push "$package" "oci://${registry}"
+python3 -I "$root/tooling/ci/registry.py" tag "${ref}:${version}" latest
+echo "${ref}:${version}"

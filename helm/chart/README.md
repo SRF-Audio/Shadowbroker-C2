@@ -24,6 +24,17 @@ helm repo add bjw-s-labs https://bjw-s-labs.github.io/helm-charts/
 helm repo update
 ```
 
+### Install from the registry
+
+Every change to `helm/chart` on the fork's `main` is published as an OCI chart to `ghcr.io/srf-audio/charts/shadowbroker`. Versions look like `0.9.82-fork.15`, where the number counts the commits that changed the chart. The tag `latest` points at the newest one.
+
+```bash
+helm install shadowbroker oci://ghcr.io/srf-audio/charts/shadowbroker \
+  --version 0.9.82-fork.15 --namespace shadowbroker --create-namespace
+```
+
+The default images are still upstream's (`ghcr.io/bigbodycobain/shadowbroker-backend` and `-frontend`). To run the fork's images, set `shadowbroker.controllers.backend.containers.main.image.repository` and the frontend equivalent to `ghcr.io/srf-audio/shadowbroker-c2-backend` and `ghcr.io/srf-audio/shadowbroker-c2-frontend`.
+
 ### Install the chart
 
 ```bash
