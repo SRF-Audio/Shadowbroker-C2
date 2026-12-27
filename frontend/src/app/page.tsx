@@ -55,6 +55,8 @@ import { findNewsArticle } from '@/lib/newsArticles';
 import { useDataPolling, LAYER_TOGGLE_EVENT } from '@/hooks/useDataPolling';
 import { useBackendStatus, useDataKey, useDataKeys } from '@/hooks/useDataStore';
 import { useReverseGeocode } from '@/hooks/useReverseGeocode';
+import BullseyeStatusCell from '@/components/BullseyeStatusCell';
+import { useBullseyes } from '@/lib/bullseye';
 import { useOperatorSession } from '@/hooks/useOperatorSession';
 import { useRegionDossier } from '@/hooks/useRegionDossier';
 import { useGtDossier } from '@/hooks/useGtDossier';
@@ -106,6 +108,7 @@ export default function Dashboard() {
   // Non-map widgets can warm up after this; first paint needs flights, ships, and intel first.
   useDataPolling();
   const { mouseCoords, locationLabel, handleMouseCoords } = useReverseGeocode();
+  const [bullseyes] = useBullseyes();
   const { primary: selectedEntity, secondary: secondaryEntity } = useTrackSelection();
   const restorableTracks = useDataKeys([
     'bootstrap_ready',
@@ -1082,6 +1085,13 @@ export default function Dashboard() {
                     </ErrorBoundary>
                   )}
                 </div>
+
+                {(bullseyes.primary || bullseyes.secondary) && (
+                  <div className="sb-panel px-6 py-2 flex items-center justify-center gap-6">
+                    <BullseyeStatusCell slot="primary" anchor={bullseyes.primary} cursor={mouseCoords} />
+                    <BullseyeStatusCell slot="secondary" anchor={bullseyes.secondary} cursor={mouseCoords} />
+                  </div>
+                )}
 
                 <div className="sb-panel sb-statusbar px-6 py-2 flex items-center gap-6">
                   {/* Coordinates */}

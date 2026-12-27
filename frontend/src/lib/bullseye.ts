@@ -5,7 +5,22 @@ import { formatHeading } from '@/lib/trackReadout';
 import type { BearingReference } from '@/lib/bearingReference';
 import { formatRange, type UnitSystem } from '@/lib/unitSystem';
 
-export const BULLSEYE_STORAGE_KEY = 'sb.bullseye';
+export const BULLSEYE_STORAGE_KEY = 'sb.bullseyes';
+
+export const LEGACY_BULLSEYE_STORAGE_KEY = 'sb.bullseye';
+
+export type BullseyeSlot = 'primary' | 'secondary';
+
+export type Bullseyes = { primary: BullseyeAnchor | null; secondary: BullseyeAnchor | null };
+
+export const NO_BULLSEYES: Bullseyes = { primary: null, secondary: null };
+
+export const BULLSEYE_COLORS: Record<BullseyeSlot, string> = {
+  primary: '#ff5252',
+  secondary: '#60a5fa',
+};
+
+export const BULLSEYE_SLOT_LETTER: Record<BullseyeSlot, string> = { primary: 'P', secondary: 'S' };
 
 export const BULLSEYE_PIN_LAYER_ID = 'ai-intel-pin-layer';
 
@@ -69,7 +84,7 @@ export function parseBullseye(raw: string | null): BullseyeAnchor | null {
   }
 }
 
-export function bullseyeReadout(
+export function bullseyeBearingRange(
   anchor: BullseyeAnchor,
   target: [number, number],
   system: UnitSystem,
@@ -82,31 +97,64 @@ export function bullseyeReadout(
   );
   const useMagnetic = reference === 'magnetic' && declinationDeg !== null;
   const shown = useMagnetic ? trueToMagnetic(bearingDeg, declinationDeg) : bearingDeg;
-  return `BULLS ${formatHeading(shown)}${useMagnetic ? 'M' : 'T'} · ${formatRange(rangeM, system, 100)}`;
+  return `${formatHeading(shown)}${useMagnetic ? 'M' : 'T'} · ${formatRange(rangeM, system, 100)}`;
+}
+
+export function bullseyeReadout(
+  anchor: BullseyeAnchor,
+  target: [number, number],
+  system: UnitSystem,
+  reference: BearingReference = 'true',
+  declinationDeg: number | null = null,
+): string {
+  return `BULLS ${bullseyeBearingRange(anchor, target, system, reference, declinationDeg)}`;
+}
+
+export function parseBullseyes(raw: string | null, legacyRaw: string | null = null): Bullseyes {
+  if (raw) {
+    try {
+      const value = JSON.parse(raw) as Partial<Record<BullseyeSlot, unknown>> | null;
+      if (value && typeof value === 'object') {
+        return {
+          primary: parseBullseye(JSON.stringify(value.primary ?? null)),
+          secondary: parseBullseye(JSON.stringify(value.secondary ?? null)),
+        };
+      }
+    } catch {
+      return NO_BULLSEYES;
+    }
+    return NO_BULLSEYES;
+  }
+  const legacy = parseBullseye(legacyRaw);
+  return legacy ? { primary: legacy, secondary: null } : NO_BULLSEYES;
 }
 
 const listeners = new Set<() => void>();
-let cachedRaw: string | null | undefined;
-let cachedValue: BullseyeAnchor | null = null;
+let cachedKey: string | undefined;
+let cachedValue: Bullseyes = NO_BULLSEYES;
 
-export function readBullseye(): BullseyeAnchor | null {
+export function readBullseyes(): Bullseyes {
   let raw: string | null = null;
+  let legacyRaw: string | null = null;
   try {
     raw = window.localStorage.getItem(BULLSEYE_STORAGE_KEY);
+    legacyRaw = window.localStorage.getItem(LEGACY_BULLSEYE_STORAGE_KEY);
   } catch {
-    return null;
+    return NO_BULLSEYES;
   }
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedValue = parseBullseye(raw);
+  const key = `${raw}|${legacyRaw}`;
+  if (key !== cachedKey) {
+    cachedKey = key;
+    cachedValue = parseBullseyes(raw, legacyRaw);
   }
   return cachedValue;
 }
 
-export function writeBullseye(anchor: BullseyeAnchor | null): void {
+export function writeBullseye(slot: BullseyeSlot, anchor: BullseyeAnchor | null): void {
+  const next = { ...readBullseyes(), [slot]: anchor };
   try {
-    if (anchor) window.localStorage.setItem(BULLSEYE_STORAGE_KEY, JSON.stringify(anchor));
-    else window.localStorage.removeItem(BULLSEYE_STORAGE_KEY);
+    window.localStorage.setItem(BULLSEYE_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.removeItem(LEGACY_BULLSEYE_STORAGE_KEY);
   } catch {
     return;
   } finally {
@@ -117,7 +165,7 @@ export function writeBullseye(anchor: BullseyeAnchor | null): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === BULLSEYE_STORAGE_KEY) listener();
+    if (event.key === BULLSEYE_STORAGE_KEY || event.key === LEGACY_BULLSEYE_STORAGE_KEY) listener();
   };
   window.addEventListener('storage', onStorage);
   return () => {
@@ -126,8 +174,8 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function useBullseye(): [BullseyeAnchor | null, (anchor: BullseyeAnchor | null) => void] {
-  const anchor = useSyncExternalStore(subscribe, readBullseye, () => null);
-  const set = useCallback((next: BullseyeAnchor | null) => writeBullseye(next), []);
-  return [anchor, set];
+export function useBullseyes(): [Bullseyes, (slot: BullseyeSlot, anchor: BullseyeAnchor | null) => void] {
+  const bullseyes = useSyncExternalStore(subscribe, readBullseyes, () => NO_BULLSEYES);
+  const set = useCallback((slot: BullseyeSlot, anchor: BullseyeAnchor | null) => writeBullseye(slot, anchor), []);
+  return [bullseyes, set];
 }

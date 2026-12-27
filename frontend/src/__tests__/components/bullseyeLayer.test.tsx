@@ -7,42 +7,89 @@ vi.mock('react-map-gl/maplibre', () => ({
 }));
 
 import BullseyeLayer from '@/components/map/BullseyeLayer';
+import BullseyeStatusCell from '@/components/BullseyeStatusCell';
 import MapContextMenu from '@/components/map/MapContextMenu';
-import type { BullseyeAnchor } from '@/lib/bullseye';
+import { NO_BULLSEYES, type BullseyeAnchor } from '@/lib/bullseye';
 
-const anchor: BullseyeAnchor = { kind: 'pin', lng: 0, lat: 0, label: 'Alpha' };
-const format = (target: [number, number]) => `T${target[0]},${target[1]}`;
+const alpha: BullseyeAnchor = { kind: 'pin', lng: 0, lat: 0, label: 'Alpha' };
+const bravo: BullseyeAnchor = { kind: 'point', lng: 1, lat: 1, label: 'Bravo' };
+const fmtP = (t: [number, number]) => `P>${t[0]},${t[1]}`;
+const fmtS = (t: [number, number]) => `S>${t[0]},${t[1]}`;
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
+function layer(props: Partial<React.ComponentProps<typeof BullseyeLayer>>) {
+  return render(
+    <BullseyeLayer
+      bullseyes={NO_BULLSEYES}
+      formatPrimary={fmtP}
+      formatSecondary={fmtS}
+      primary={null}
+      secondary={null}
+      onClear={vi.fn()}
+      {...props}
+    />,
+  );
+}
+
 describe('BullseyeLayer', () => {
-  it('renders nothing without an anchor', () => {
-    render(<BullseyeLayer anchor={null} format={format} primary={[1, 1]} secondary={null} onClear={vi.fn()} />);
+  it('draws nothing without bullseyes or selection', () => {
+    layer({});
+    expect(screen.queryByTestId('bullseye-readout')).toBeNull();
+    expect(screen.queryByTestId('bullseye-marker-primary')).toBeNull();
+  });
+
+  it('keeps the rings on the map without any selected track and hides the box', () => {
+    layer({ bullseyes: { primary: alpha, secondary: bravo } });
+    expect(screen.getByTestId('bullseye-marker-primary')).toBeTruthy();
+    expect(screen.getByTestId('bullseye-marker-secondary')).toBeTruthy();
     expect(screen.queryByTestId('bullseye-readout')).toBeNull();
   });
 
-  it('shows a row per selected track and the anchor label', () => {
-    render(<BullseyeLayer anchor={anchor} format={format} primary={[1, 2]} secondary={[3, 4]} onClear={vi.fn()} />);
-    const readout = screen.getByTestId('bullseye-readout').textContent ?? '';
-    expect(readout).toContain('BULLSEYE Alpha');
-    expect(readout).toContain('PRI T1,2');
-    expect(readout).toContain('SEC T3,4');
-    expect(screen.getByTestId('bullseye-marker')).toBeTruthy();
+  it('lists each bullseye with a row per selected track', () => {
+    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: [1, 2], secondary: [3, 4] });
+    const first = screen.getByTestId('bullseye-readout-primary').textContent ?? '';
+    const second = screen.getByTestId('bullseye-readout-secondary').textContent ?? '';
+    expect(first).toContain('BULLSEYE P Alpha');
+    expect(first).toContain('PRI P>1,2');
+    expect(first).toContain('SEC P>3,4');
+    expect(second).toContain('BULLSEYE S Bravo');
+    expect(second).toContain('PRI S>1,2');
   });
 
-  it('omits rows for tracks that are not selected', () => {
-    render(<BullseyeLayer anchor={anchor} format={format} primary={null} secondary={[3, 4]} onClear={vi.fn()} />);
-    const readout = screen.getByTestId('bullseye-readout').textContent ?? '';
-    expect(readout).not.toContain('PRI');
-    expect(readout).toContain('SEC');
+  it('shows only the bullseye that is set', () => {
+    layer({ bullseyes: { primary: null, secondary: bravo }, secondary: [3, 4] });
+    expect(screen.queryByTestId('bullseye-readout-primary')).toBeNull();
+    const second = screen.getByTestId('bullseye-readout-secondary').textContent ?? '';
+    expect(second).not.toContain('PRI');
+    expect(second).toContain('SEC S>3,4');
   });
 
-  it('clears the bullseye from the readout', () => {
+  it('clears the chosen bullseye', () => {
     const onClear = vi.fn();
-    render(<BullseyeLayer anchor={anchor} format={format} primary={null} secondary={null} onClear={onClear} />);
-    fireEvent.click(screen.getByTestId('bullseye-clear'));
-    expect(onClear).toHaveBeenCalledOnce();
+    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: [1, 2], onClear });
+    fireEvent.click(screen.getByTestId('bullseye-clear-secondary'));
+    expect(onClear).toHaveBeenCalledWith('secondary');
+  });
+});
+
+describe('BullseyeStatusCell', () => {
+  it('renders nothing when the bullseye is not set', () => {
+    render(<BullseyeStatusCell slot="primary" anchor={null} cursor={{ lat: 1, lng: 1 }} />);
+    expect(screen.queryByTestId('bullseye-cell-primary')).toBeNull();
+  });
+
+  it('labels the slot and shows bearing and range to the cursor', () => {
+    render(<BullseyeStatusCell slot="secondary" anchor={{ ...alpha, label: 'Alpha' }} cursor={{ lat: 1, lng: 0 }} />);
+    const text = screen.getByTestId('bullseye-cell-secondary').textContent ?? '';
+    expect(text).toContain('BULLSEYE S · Alpha');
+    expect(text).toContain('360T · 60.0 nm');
+  });
+
+  it('shows a dash while the cursor is off the map', () => {
+    render(<BullseyeStatusCell slot="primary" anchor={alpha} cursor={null} />);
+    expect(screen.getByTestId('bullseye-cell-primary').textContent).toContain('—');
   });
 });
 
