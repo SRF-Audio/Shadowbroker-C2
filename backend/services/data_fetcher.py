@@ -1035,6 +1035,7 @@ def start_scheduler():
     )
 
     from services.fetchers.aircraft_database import refresh_aircraft_database
+    from services.fetchers.aircraft_type_articles import refresh_type_articles
     from services.fetchers.aircraft_types import refresh_aircraft_types
 
     _scheduler.add_job(
@@ -1050,6 +1051,14 @@ def start_scheduler():
         "interval",
         days=1,
         id="aircraft_types",
+        max_instances=1,
+        misfire_grace_time=3600,
+    )
+    _scheduler.add_job(
+        lambda: _run_task_with_health(refresh_type_articles, "refresh_type_articles"),
+        "interval",
+        days=1,
+        id="aircraft_type_articles",
         max_instances=1,
         misfire_grace_time=3600,
     )
