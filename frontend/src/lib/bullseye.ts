@@ -67,7 +67,11 @@ export function resolveBullseyeAnchor(
       return { kind: 'track', lng: coords[0], lat: coords[1], label };
     }
   }
-  return { kind: 'point', lng: clicked.lng, lat: clicked.lat, label: 'Point' };
+  return { kind: 'point', lng: clicked.lng, lat: clicked.lat, label: '' };
+}
+
+export function bullseyeName(anchor: BullseyeAnchor): string {
+  return anchor.kind === 'point' ? '' : anchor.label;
 }
 
 export function parseBullseye(raw: string | null): BullseyeAnchor | null {
@@ -148,6 +152,17 @@ export function readBullseyes(): Bullseyes {
     cachedValue = parseBullseyes(raw, legacyRaw);
   }
   return cachedValue;
+}
+
+export function clearBullseyes(): void {
+  try {
+    window.localStorage.setItem(BULLSEYE_STORAGE_KEY, JSON.stringify(NO_BULLSEYES));
+    window.localStorage.removeItem(LEGACY_BULLSEYE_STORAGE_KEY);
+  } catch {
+    return;
+  } finally {
+    listeners.forEach((listener) => listener());
+  }
 }
 
 export function writeBullseye(slot: BullseyeSlot, anchor: BullseyeAnchor | null): void {

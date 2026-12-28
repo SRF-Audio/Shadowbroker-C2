@@ -23,7 +23,7 @@ describe('resolveBullseyeAnchor', () => {
       kind: 'point',
       lng: 4,
       lat: 52,
-      label: 'Point',
+      label: '',
     });
   });
 
@@ -68,7 +68,7 @@ describe('resolveBullseyeAnchor', () => {
 });
 
 describe('bullseyeReadout', () => {
-  const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: 'Point' };
+  const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: '' };
 
   it('reports true bearing and range in nautical miles', () => {
     expect(bullseyeReadout(anchor, [0, 1], 'nautical')).toBe('BULLS 360T · 59.7 nm');
@@ -89,7 +89,7 @@ describe('bullseyeReadout', () => {
 
 describe('persistence', () => {
   const pin: BullseyeAnchor = { kind: 'pin', lng: 4, lat: 52, label: 'A' };
-  const point: BullseyeAnchor = { kind: 'point', lng: 5, lat: 53, label: 'Point' };
+  const point: BullseyeAnchor = { kind: 'point', lng: 5, lat: 53, label: '' };
 
   it('keeps primary and secondary separately', () => {
     writeBullseye('primary', pin);
@@ -122,7 +122,7 @@ describe('persistence', () => {
 
 describe('bullseyeBearingRange', () => {
   it('omits the BULLS prefix used by the tooltip', () => {
-    const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: 'Point' };
+    const anchor: BullseyeAnchor = { kind: 'point', lng: 0, lat: 0, label: '' };
     expect(bullseyeBearingRange(anchor, [0, 1], 'nautical')).toBe('360T · 59.7 nm');
   });
 });

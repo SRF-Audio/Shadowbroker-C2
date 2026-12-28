@@ -210,12 +210,14 @@ import { useBullseyeFormatter } from '@/hooks/useBullseyeFormatter';
 import MapContextMenu from '@/components/map/MapContextMenu';
 import {
   BULLSEYE_SLOT_LETTER,
+  clearBullseyes,
   resolveBullseyeAnchor,
   useBullseyes,
   type BullseyeSlot,
 } from '@/lib/bullseye';
 import { entityFromAltitudePick } from '@/lib/entityFromAltitudePick';
 import { entityFromFeature, sameTrack } from '@/lib/trackSelection';
+import { trackLabel } from '@/lib/trackLabel';
 import {
   hitRadiusFor,
   isBlankMapClick,
@@ -2758,6 +2760,24 @@ const MaplibreViewer = ({
     if (!selectedEntity) return null;
     return getSelectedEntityLiveCoords(findSelectedEntity(selectedEntity, data));
   }, [selectedEntity, data, getSelectedEntityLiveCoords, interpTick]);
+
+  const bullseyePrimary = useMemo(
+    () =>
+      selectedEntity && primaryPosition
+        ? {
+            position: primaryPosition,
+            label: trackLabel(selectedEntity, findSelectedEntity(selectedEntity, data)),
+          }
+        : null,
+    [selectedEntity, primaryPosition, data],
+  );
+  const bullseyeSecondary = useMemo(
+    () =>
+      secondaryEntity && secondaryPosition
+        ? { position: secondaryPosition, label: trackLabel(secondaryEntity, secondaryTrack) }
+        : null,
+    [secondaryEntity, secondaryPosition, secondaryTrack],
+  );
 
   const [vectorMinutes] = useVectorMinutes();
 
@@ -5785,8 +5805,8 @@ const MaplibreViewer = ({
           bullseyes={bullseyes}
           formatPrimary={formatBullseyePrimary}
           formatSecondary={formatBullseyeSecondary}
-          primary={primaryPosition}
-          secondary={secondaryPosition}
+          primary={bullseyePrimary}
+          secondary={bullseyeSecondary}
           onClear={(slot) => setBullseye(slot, null)}
         />
         <SecondaryTrackMarker
@@ -8211,6 +8231,9 @@ const MaplibreViewer = ({
                 label: `Clear ${slot} bullseye`,
                 onSelect: () => setBullseye(slot, null),
               })),
+            ...(bullseyes.primary && bullseyes.secondary
+              ? [{ key: 'clear-both', label: 'Clear both bullseyes', onSelect: clearBullseyes }]
+              : []),
             {
               key: 'dossier',
               label: 'Region dossier',
