@@ -32,7 +32,7 @@ def row(**over):
         "in_upstream": None,
         "upstream_pr": None,
         "upstream_state": None,
-        "next_owner": "Agent",
+        "upstream_owner": "Agent",
     }
     base.update(over)
     return base
@@ -75,8 +75,8 @@ class Mapping(unittest.TestCase):
 
     def test_upstream_pr_states(self):
         self.assertEqual(status(upstream_pr=5, upstream_state="merged", fork_merged=True), "Done- Upstream Merged")
-        self.assertEqual(status(upstream_pr=5, upstream_state="approved", next_owner="Maintainer"), "Upstream Review")
-        self.assertEqual(status(upstream_pr=5, upstream_state="changes requested", next_owner="Agent"), "Upstream Needs Update")
+        self.assertEqual(status(upstream_pr=5, upstream_state="approved", upstream_owner="Maintainer"), "Upstream Review")
+        self.assertEqual(status(upstream_pr=5, upstream_state="changes requested", upstream_owner="Agent"), "Upstream Needs Update")
         self.assertIsNone(status(upstream_pr=5, upstream_state="closed"))
 
     def test_draft_upstream_pr_is_check_live_until_verified(self):
@@ -107,7 +107,7 @@ class Mapping(unittest.TestCase):
         self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Fork In Progress")
 
     def test_every_pr_of_a_change_and_its_upstream_pr_share_the_status(self):
-        rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", next_owner="Maintainer")]
+        rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", upstream_owner="Maintainer")]
         goals = sync.targets(rows, CONFIG)
         for k in ("o/fork#issue1", "o/fork#pr10", "o/fork#pr11", "u/repo#pr5"):
             self.assertEqual(goals[k][0], "Upstream Review")
@@ -117,6 +117,19 @@ class Decide(unittest.TestCase):
     def test_hand_set_values_are_never_overridden(self):
         for held in ("On Hold", "Done- Fork Only", "Won't Do"):
             self.assertEqual(sync.decide(held, "Todo", True), "keep")
+
+    def test_on_hold_is_never_moved_even_when_the_sync_wrote_it(self):
+        self.assertEqual(sync.decide("On Hold", "Todo", False, synced="On Hold"), "keep")
+
+    def test_a_status_the_sync_wrote_itself_can_move_on(self):
+        for owned in ("Won't Do", "Done- Fork Only"):
+            self.assertEqual(sync.decide(owned, "Todo", False, synced=owned), "write")
+            self.assertEqual(sync.decide(owned, "Todo", False, synced=None), "keep")
+            self.assertEqual(sync.decide(owned, "Todo", False, synced="Todo"), "keep")
+
+    def test_the_sync_never_targets_on_hold_or_upstream_ready(self):
+        for r in ROWS:
+            self.assertNotIn(sync.status_for(r)[0], ("On Hold", "Upstream Ready"))
 
     def test_upstream_ready_holds_until_an_upstream_pr_exists(self):
         self.assertEqual(sync.decide("Upstream Ready", "Fork Check Live", False), "keep")
@@ -135,15 +148,15 @@ class Decide(unittest.TestCase):
 
 def fields(missing=()):
     options = {name: f"o{n}" for n, name in enumerate(sync.OPTIONS) if name not in missing}
-    return {"Status": {"id": "F_status", "type": "SINGLE_SELECT", "options": options}, "Last synced": {"id": "F_sync", "type": "TEXT", "options": {}}, "Upstream run": {"id": "F_run", "type": "TEXT", "options": {}}, "Upstream run link": {"id": "F_link", "type": "TEXT", "options": {}}}
+    return {"Status": {"id": "F_status", "type": "SINGLE_SELECT", "options": options}, "Last synced": {"id": "F_sync", "type": "TEXT", "options": {}}, "Synced status": {"id": "F_synced", "type": "TEXT", "options": {}}, "Upstream run": {"id": "F_run", "type": "TEXT", "options": {}}, "Upstream run link": {"id": "F_link", "type": "TEXT", "options": {}}}
 
 
 def project(items=(), missing=()):
     return {"id": "PRJ", "fields": fields(missing), "items": {i["id"]: i for i in items}}
 
 
-def item(item_id, repo, kind, number, status=None, run_state=None, run_link=None):
-    return {"id": item_id, "repo": repo, "kind": kind, "number": number, "status": status, "run_state": run_state, "run_link": run_link}
+def item(item_id, repo, kind, number, status=None, run_state=None, run_link=None, synced=None):
+    return {"id": item_id, "repo": repo, "kind": kind, "number": number, "status": status, "synced": synced, "run_state": run_state, "run_link": run_link}
 
 
 def snapshot():
@@ -188,15 +201,49 @@ class Plan(unittest.TestCase):
     def test_last_synced_is_created_when_missing(self):
         proj = project()
         del proj["fields"]["Last synced"]
+        del proj["fields"]["Synced status"]
         del proj["fields"]["Upstream run"]
         del proj["fields"]["Upstream run link"]
-        self.assertEqual([f["name"] for f in self.plan(proj)["create_fields"]], ["Last synced", "Upstream run", "Upstream run link"])
+        self.assertEqual([f["name"] for f in self.plan(proj)["create_fields"]], ["Last synced", "Synced status", "Upstream run", "Upstream run link"])
 
     def test_wrongly_named_done_items_are_corrected_and_hand_set_ones_kept(self):
         items = [item("a", "O/Fork", "issue", 1, "Done- Upstream Merged"), item("b", "O/Fork", "issue", 2, "On Hold"), item("c", "O/Fork", "issue", 3, "Done- Upstream Merged")]
         change = self.plan(project(items))
         self.assertEqual({w["key"]: w["to"] for w in change["set_status"] if w["item_id"]}, {"o/fork#issue1": "Todo"})
         self.assertEqual(change["counts"]["On Hold"], 1)
+
+
+class ClosedPullRequests(unittest.TestCase):
+    def snap(self, state="closed", merged=False, issues=()):
+        snap = snapshot()
+        snap["fork_prs"] = {40: {"state": state, "merged": merged, "issues": list(issues), "node_id": "P_40", "head_ref": "x", "author_type": "User"}}
+        return snap
+
+    def plan(self, items, snap):
+        return sync.plan(snap, ROWS, project(items), CONFIG, NOW)
+
+    def test_a_closed_unmerged_standalone_pr_goes_to_wont_do_and_records_it(self):
+        change = self.plan([item("p", "O/Fork", "pr", 40, "Fork In Progress")], self.snap())
+        self.assertIn({"key": "o/fork#pr40", "item_id": "p", "from": "Fork In Progress", "to": "Won't Do"}, change["set_status"])
+
+    def test_a_card_stephen_set_to_wont_do_stays(self):
+        change = self.plan([item("p", "O/Fork", "pr", 40, "Won't Do")], self.snap())
+        self.assertNotIn("o/fork#pr40", [w["key"] for w in change["set_status"]])
+
+    def test_a_reopened_pr_leaves_the_wont_do_the_sync_wrote(self):
+        snap = self.snap(state="open")
+        rows = ROWS + [row(issue=None, kind="change", fork_prs=[40], has_open_fork_pr=True)]
+        change = sync.plan(snap, rows, project([item("p", "O/Fork", "pr", 40, "Won't Do", synced="Won't Do")]), CONFIG, NOW)
+        self.assertIn({"key": "o/fork#pr40", "item_id": "p", "from": "Won't Do", "to": "Fork In Progress"}, change["set_status"])
+
+    def test_the_first_run_after_rollout_moves_no_hand_protected_card(self):
+        items = [item("a", "O/Fork", "issue", 1, "Won't Do"), item("b", "O/Fork", "issue", 2, "Done- Fork Only"), item("c", "O/Fork", "issue", 3, "On Hold")]
+        change = self.plan(items, snapshot())
+        self.assertEqual([w for w in change["set_status"] if w["item_id"]], [])
+
+    def test_a_pr_linked_to_an_issue_is_left_to_the_issue(self):
+        change = self.plan([item("p", "O/Fork", "pr", 40, "Fork In Progress")], self.snap(issues=[1]))
+        self.assertNotIn("o/fork#pr40", [w["key"] for w in change["set_status"]])
 
 
 RUN = {"state": "Waiting for approval", "url": "https://github.com/o/fork/actions/runs/9", "run": 9}
@@ -288,7 +335,7 @@ class Apply(unittest.TestCase):
         self.assertEqual(done, {"added": 5, "set": 5, "cleared": 0, "runs_set": 0, "runs_cleared": 0})
         self.assertEqual(self.kinds(client), ["addProjectV2ItemById", "updateProjectV2ItemFieldValue", "updateProjectV2"])
         values = client.calls[1][1]
-        self.assertEqual(len(values), 10)
+        self.assertEqual(len(values), 15)
         self.assertEqual(values["i0"]["value"], {"singleSelectOptionId": "o0"})
         self.assertEqual(values["i1"]["value"], {"text": "2026-12-23 11:00 UTC"})
         self.assertIn("0 without status", client.calls[-1][1]["i0"]["shortDescription"])

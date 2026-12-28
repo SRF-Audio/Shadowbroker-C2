@@ -258,6 +258,13 @@ class KubernetesClient(unittest.TestCase):
         row = only(table.build_rows(snapshot(upstream_prs={816: up}), is_ancestor, "owner", NOW))
         return row["next_owner"], row["next"]
 
+    def test_a_priority_problem_does_not_change_who_the_upstream_pr_waits_on(self):
+        up = {"state": "open", "draft": False, "merged": False, "head_ref": "fix/x", "head_sha": "m1", "review": "", "issues": [], "review_stale": False}
+        snap = snapshot(issues={1: issue(priority=None)}, fork_prs={10: pr((1,), head="fix/x")}, upstream_prs={816: up})
+        row = only(table.build_rows(snap, is_ancestor, "owner", NOW))
+        self.assertEqual((row["next_owner"], row["next"]), ("Agent", "open issue has no priority"))
+        self.assertEqual(row["upstream_owner"], "Maintainer")
+
     def test_upstream_pr_without_review_waits_on_maintainer(self):
         self.assertEqual(self.upstream_row(), ("Maintainer", "review"))
 
