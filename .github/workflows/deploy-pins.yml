@@ -1,0 +1,42 @@
+name: Deploy Pins
+
+on:
+  workflow_run:
+    workflows: ["Docker Publish", "Status Image"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Commit on main whose images to deploy; the head of main when empty
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+concurrency:
+  group: deploy-pins
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    if: ${{ vars.DEPLOY_HOLD != 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) }}
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 10
+    environment: deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Commit the new image tags to utility-scripts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.event.inputs.source_sha || github.sha }}
+          SOURCE_URL: ${{ github.event.workflow_run.html_url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+        run: python3 tooling/ci/deploy_pins.py --sha "$SOURCE_SHA" --run-url "$SOURCE_URL"

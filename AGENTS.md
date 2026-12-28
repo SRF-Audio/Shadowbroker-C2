@@ -65,6 +65,15 @@ The workflow authenticates with a classic personal access token with only the `p
 - The build runner is for trusted triggers only. Never point a `pull_request` job at `rainsong-shadowbroker-build`; pull request image builds use a hosted runner.
 - `status-image-smoke` starts a container, so it stays on a hosted runner; the build runner has no container runtime to run one.
 
+## Deploy
+
+- A merge to `main` deploys itself. After Docker Publish or Status Image finishes on `main`, the Deploy Pins workflow runs `tooling/ci/deploy_pins.py`, which commits `sha-<12>@sha256:<digest>` for each rebuilt component straight to `main` of `SRF-Audio/utility-scripts` (`argocd/apps/apps/shadowbroker.yml` for frontend and backend, `k8s/shadowbroker_status/deployment.yml` for the status service). Argo CD syncs that repository, so the commit is the deploy and `git revert` of it is the rollback. Never open a pin pull request by hand.
+- A component is pinned only when all of these hold: a Docker Publish run for that exact commit concluded success on `main` (its CI gate passed), the `sha-<12>` image for that commit exists in ghcr and its digest is read from the registry, GitHub's compare API says the commit is ahead of the one currently pinned, and that digest never appeared before in the history of the file. The last rule is what makes a revert stick: a reverted image is never pinned again, and nothing re-pins "latest" because nothing watches the registry. The next merge builds a new image and deploys it, so a revert holds until the next merge unless `DEPLOY_HOLD` is set.
+- The repository variable `DEPLOY_HOLD` set to `true` stops every automatic deploy until it is removed. Run the workflow by hand with `source_sha` to deploy a specific commit on `main`.
+- Writing to utility-scripts uses the `DEPLOY_SSH_KEY` secret of the `deploy` environment, the private half of a write deploy key on `SRF-Audio/utility-scripts` only. The environment accepts deployments from `main` only. The clone goes over `ssh.github.com:443` and trusts only the ed25519 host key GitHub publishes at `api.github.com/meta`, read over TLS at run time, so no key material is committed.
+- The workflow is fork-only like every workflow: it lives under `.github/workflows/`, which `tooling/upstream/fork_paths.txt` keeps off upstream-bound branches.
+- Timings measured on 2026-12-28 from Docker Publish runs on `main`: a frontend-only change took 33 minutes from merge to image. The largest parts were waiting for a runner (up to 9 minutes before the first job, and a whole earlier run ahead in the single `main` queue another time), the frontend suite re-run on `main` (7 minutes), and the arm64 build waiting for the amd64 build because of `max-parallel: 1` (about 8 minutes).
+
 ## Generated privacy core wasm
 
 - `frontend/src/mesh/privacyCoreWasm/` is build output from `privacy-core/` and is never committed. Build it with `npm run build:privacy-core-wasm` from `frontend/`. `build`, `dev:frontend` and `test:ci` fail with that instruction when it is missing.
