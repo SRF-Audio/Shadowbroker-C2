@@ -30,6 +30,11 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
+### Open pull requests
+
+- [#524](https://github.com/SRF-Audio/ShadowBroker-C2/pull/524) Deploy merged images by committing their tags to utility-scripts (ready for review)
+- [#525](https://github.com/SRF-Audio/ShadowBroker-C2/pull/525) Build both architectures at once and skip the main CI re-run on an identical tree (ready for review)
+
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
