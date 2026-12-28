@@ -32,7 +32,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 ### Open pull requests
 
-- [#524](https://github.com/SRF-Audio/ShadowBroker-C2/pull/524) Deploy merged images by committing their tags to utility-scripts (ready for review)
 - [#525](https://github.com/SRF-Audio/ShadowBroker-C2/pull/525) Build both architectures at once and skip the main CI re-run on an identical tree (ready for review)
 
 ### Epics
@@ -213,7 +212,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 212 changes, 23 of which are integrated upstream.
+This variant adds 213 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -425,6 +424,7 @@ Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCoba
 | Show an upstream PR as in review when only the fork issue lacks a priority | [#517](https://github.com/SRF-Audio/ShadowBroker-C2/pull/517) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1da3abb56255fe2a14fc6891834294585bb244c8...8bf628750b5a0313c92a433cb4f44c9754571c70) | Fork only |
 | Name bullseye readout rows by track and add clear-both menus | [#522](https://github.com/SRF-Audio/ShadowBroker-C2/pull/522) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/456eac49c19b84bb4edd7f1def7e901b5d0f7c4f...f37eabb5d3556c8a86313ba3b4aa179aac1e11dc) | Fork only |
 | Render the advanced filter dialog at page level (upstream branch) | [#520](https://github.com/SRF-Audio/ShadowBroker-C2/pull/520) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/94d8ff51807c76b08324594d11c6d2115689fe92...ec79462e06505711622fbf9759414d4bb71ff0ba) | Fork only |
+| Deploy merged images by committing their tags to utility-scripts | [#524](https://github.com/SRF-Audio/ShadowBroker-C2/pull/524) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/fd8987996585ac4a20b38a00bc8c3bcf061f9df6...907c80fe6f7086f038475502864bacd6d11771f6) | Fork only |
 
 </details>
 
