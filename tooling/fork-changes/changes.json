@@ -1,6 +1,6 @@
 {
   "ignore": {
-    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191, 249, 374],
+    "prs": [3, 32, 38, 39, 80, 85, 87, 93, 102, 131, 134, 157, 165, 185, 191, 249, 374, 530],
     "commits": ["26a71c4", "17b3052"]
   },
   "changes": [
@@ -216,6 +216,8 @@
     {"title": "Show an upstream PR as in review when only the fork issue lacks a priority", "kind": "unclassified", "pr": 517, "fork_issues": []},
     {"title": "Name bullseye readout rows by track and add clear-both menus", "kind": "unclassified", "pr": 522, "fork_issues": []},
     {"title": "Render the advanced filter dialog at page level (upstream branch)", "kind": "unclassified", "pr": 520, "fork_issues": []},
-    {"title": "Deploy merged images by committing their tags to utility-scripts", "kind": "unclassified", "pr": 524, "fork_issues": []}
+    {"title": "Deploy merged images by committing their tags to utility-scripts", "kind": "unclassified", "pr": 524, "fork_issues": []},
+    {"title": "Show why a deploy pin step failed", "kind": "unclassified", "pr": 527, "fork_issues": []},
+    {"title": "Build both architectures at once and skip the main CI re-run on an identical tree", "kind": "unclassified", "pr": 525, "fork_issues": []}
   ]
 }

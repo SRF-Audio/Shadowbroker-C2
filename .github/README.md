@@ -30,10 +30,6 @@ In practice these are some of the major areas of focus:
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
 
-### Open pull requests
-
-- [#525](https://github.com/SRF-Audio/ShadowBroker-C2/pull/525) Build both architectures at once and skip the main CI re-run on an identical tree (ready for review)
-
 ### Epics
 
 - [#20](https://github.com/SRF-Audio/ShadowBroker-C2/issues/20) Epic: redesign the Meshtastic flow with a state machine, message store and transport layer
@@ -212,7 +208,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 213 changes, 23 of which are integrated upstream.
+This variant adds 215 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -425,6 +421,8 @@ Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCoba
 | Name bullseye readout rows by track and add clear-both menus | [#522](https://github.com/SRF-Audio/ShadowBroker-C2/pull/522) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/456eac49c19b84bb4edd7f1def7e901b5d0f7c4f...f37eabb5d3556c8a86313ba3b4aa179aac1e11dc) | Fork only |
 | Render the advanced filter dialog at page level (upstream branch) | [#520](https://github.com/SRF-Audio/ShadowBroker-C2/pull/520) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/94d8ff51807c76b08324594d11c6d2115689fe92...ec79462e06505711622fbf9759414d4bb71ff0ba) | Fork only |
 | Deploy merged images by committing their tags to utility-scripts | [#524](https://github.com/SRF-Audio/ShadowBroker-C2/pull/524) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/fd8987996585ac4a20b38a00bc8c3bcf061f9df6...907c80fe6f7086f038475502864bacd6d11771f6) | Fork only |
+| Show why a deploy pin step failed | [#527](https://github.com/SRF-Audio/ShadowBroker-C2/pull/527) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/409948f6baddc598bbcb1884567fd69fb7ff3928...a786d527063d12a8065be07a4ec9e227c22f95c6) | Fork only |
+| Build both architectures at once and skip the main CI re-run on an identical tree | [#525](https://github.com/SRF-Audio/ShadowBroker-C2/pull/525) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/fd8987996585ac4a20b38a00bc8c3bcf061f9df6...05153b845d319c9f2ddf66e9cca24aca59a481bd) | Fork only |
 
 </details>
 
