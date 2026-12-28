@@ -48,6 +48,9 @@ class Decisions(unittest.TestCase):
     def test_newer_commit_is_pinned(self):
         self.assertEqual(deploy_pins.decide("a", "b", "ahead", False)[0], "pin")
 
+    def test_same_digest_under_another_commit_is_already_deployed(self):
+        self.assertEqual(deploy_pins.decide("a", "b", "ahead", True, "sha256:x", "sha256:x"), ("keep", "already deployed"))
+
     def test_same_commit_is_kept(self):
         self.assertEqual(deploy_pins.decide("a", "a", "identical", False)[0], "keep")
 

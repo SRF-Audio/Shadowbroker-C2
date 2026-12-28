@@ -48,8 +48,8 @@ def write_pin(text, component, short, digest):
     return re.sub(COMPONENTS[component]["pattern"], lambda m: f"{m[1]}sha-{short}@{digest}", text, count=1)
 
 
-def decide(current_short, candidate_short, ordering, previously_deployed):
-    if current_short == candidate_short:
+def decide(current_short, candidate_short, ordering, previously_deployed, current_digest=None, candidate_digest=None):
+    if current_short == candidate_short or (current_digest is not None and current_digest == candidate_digest):
         return "keep", "already deployed"
     if previously_deployed:
         return "keep", "this image was deployed before and has since been replaced or reverted"
@@ -119,19 +119,22 @@ def plan(repository, sha, checkout, token):
         return [], f"No successful Docker Publish run for {short} on main, so nothing deploys."
     for component, spec in COMPONENTS.items():
         path = checkout / spec["file"]
-        current_short, _ = read_pin(path.read_text(encoding="utf-8"), component)
+        current_short, current_digest = read_pin(path.read_text(encoding="utf-8"), component)
         digest = image_digest(repository, component, short)
         if digest is None:
             rows.append((component, "keep", f"no image built for {short}", current_short, None))
             continue
         ordering = "identical" if current_short == short else compare_status(repository, current_short, sha, token)
-        action, reason = decide(current_short, short, ordering, deployed_before(checkout, spec["file"], digest))
+        action, reason = decide(current_short, short, ordering, deployed_before(checkout, spec["file"], digest), current_digest, digest)
         rows.append((component, action, reason, current_short, digest))
     return rows, None
 
 
 def run(*args, env=None, cwd=None):
-    return subprocess.run(args, check=True, capture_output=True, text=True, env=env, cwd=cwd).stdout
+    done = subprocess.run(args, capture_output=True, text=True, env=env, cwd=cwd)
+    if done.returncode != 0:
+        raise SystemExit(f"{' '.join(args[:3])} failed with {done.returncode}: {done.stderr.strip()}")
+    return done.stdout
 
 
 def summary(lines):
@@ -150,7 +153,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     repository = os.environ["GITHUB_REPOSITORY"]
     token = os.environ["GITHUB_TOKEN"]
-    key = os.environ["DEPLOY_SSH_KEY"]
+    key = os.environ.get("DEPLOY_SSH_KEY", "")
+    if not key.strip():
+        raise SystemExit("DEPLOY_SSH_KEY is empty: add it as a secret of the deploy environment")
     work = Path(tempfile.mkdtemp(prefix="deploy-pins-"))
     try:
         key_file = work / "key"
