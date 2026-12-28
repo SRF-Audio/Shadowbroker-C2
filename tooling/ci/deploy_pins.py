@@ -131,7 +131,10 @@ def plan(repository, sha, checkout, token):
 
 
 def run(*args, env=None, cwd=None):
-    return subprocess.run(args, check=True, capture_output=True, text=True, env=env, cwd=cwd).stdout
+    done = subprocess.run(args, capture_output=True, text=True, env=env, cwd=cwd)
+    if done.returncode != 0:
+        raise SystemExit(f"{' '.join(args[:3])} failed with {done.returncode}: {done.stderr.strip()}")
+    return done.stdout
 
 
 def summary(lines):
@@ -150,7 +153,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     repository = os.environ["GITHUB_REPOSITORY"]
     token = os.environ["GITHUB_TOKEN"]
-    key = os.environ["DEPLOY_SSH_KEY"]
+    key = os.environ.get("DEPLOY_SSH_KEY", "")
+    if not key.strip():
+        raise SystemExit("DEPLOY_SSH_KEY is empty: add it as a secret of the deploy environment")
     work = Path(tempfile.mkdtemp(prefix="deploy-pins-"))
     try:
         key_file = work / "key"
