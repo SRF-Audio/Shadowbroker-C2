@@ -11,6 +11,7 @@ PAUSE = 1.0
 GENERATED_BRANCHES = ("docs/register-generated", "bot/register-upstream-pr-")
 STATUS = "Status"
 STAMP = "Last synced"
+SYNCED = "Synced status"
 RUN_STATE = "Upstream run"
 RUN_LINK = "Upstream run link"
 RUN_FIELDS = (RUN_STATE, RUN_LINK)
@@ -50,6 +51,7 @@ query($login:String!,$number:Int!,$after:String){
         ... on PullRequest{number repository{nameWithOwner}}
       }
       status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+      synced:fieldValueByName(name:"Synced status"){... on ProjectV2ItemFieldTextValue{text}}
       runState:fieldValueByName(name:"Upstream run"){... on ProjectV2ItemFieldTextValue{text}}
       runLink:fieldValueByName(name:"Upstream run link"){... on ProjectV2ItemFieldTextValue{text}}
     }}}}}
@@ -78,6 +80,7 @@ def read_project(client, login, number):
             "number": content["number"],
             "repo": content["repository"]["nameWithOwner"],
             "status": (node.get("status") or {}).get("name"),
+            "synced": (node.get("synced") or {}).get("text"),
             "run_state": (node.get("runState") or {}).get("text"),
             "run_link": (node.get("runLink") or {}).get("text"),
         }
@@ -145,8 +148,20 @@ def targets(rows, config, upstream_issues=()):
     return found
 
 
-def decide(current, target, has_upstream_pr, transient=False):
-    if current in HAND_SET:
+def closed_goals(snapshot, config, index):
+    goals = {}
+    for number, pr in snapshot["fork_prs"].items():
+        standalone = not any(n in snapshot["issues"] for n in pr["issues"])
+        k = key(config["fork"], "pr", number)
+        if standalone and pr["state"] == "closed" and not pr["merged"] and k not in index:
+            goals[k] = (WONT_DO, None)
+    return goals
+
+
+def decide(current, target, has_upstream_pr, transient=False, synced=None):
+    if current == ON_HOLD:
+        return "keep"
+    if current in HAND_SET and synced != current:
         return "keep"
     if current == UPSTREAM_READY and not has_upstream_pr:
         return "keep"
@@ -228,7 +243,7 @@ def plan(snapshot, rows, project, config, now):
         if missing:
             problems.append(f"Status options missing in the Project: {', '.join(missing)}")
     creates = []
-    for name in (STAMP, *RUN_FIELDS):
+    for name in (STAMP, SYNCED, *RUN_FIELDS):
         if name not in project["fields"]:
             creates.append({"name": name, "type": "TEXT"})
         elif project["fields"][name]["type"] != "TEXT":
@@ -238,12 +253,14 @@ def plan(snapshot, rows, project, config, now):
     adds = [{"key": k, "node_id": node} for k, node in sorted(wanted.items()) if k not in present]
     index = row_index(rows, config)
     goals = targets(rows, config, snapshot.get("upstream_open_issues", {}))
+    goals.update(closed_goals(snapshot, config, index))
     writes, clears, unsorted, final = [], [], [], {}
     for k in sorted(set(present) | set(wanted)):
         current = present[k]["status"] if k in present else None
         target, reason = goals.get(k, (None, "no row for this item" if k not in index else None))
         row = index.get(k)
-        action = decide(current, target, bool(row and row["upstream_pr"] is not None), reason == "cluster facts unavailable")
+        synced = present[k]["synced"] if k in present else None
+        action = decide(current, target, bool(row and row["upstream_pr"] is not None), reason == "cluster facts unavailable", synced)
         outcome = current
         if action == "write":
             writes.append({"key": k, "item_id": present[k]["id"] if k in present else None, "from": current, "to": target})
@@ -312,6 +329,7 @@ def apply(client, project, change, sleep=time.sleep):
             raise RuntimeError(f"no project item for {write['key']}")
         inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": status["id"], "value": {"singleSelectOptionId": status["options"][write["to"]]}})
         inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[STAMP]["id"], "value": {"text": change["at"]}})
+        inputs.append({"projectId": project["id"], "itemId": item_id, "fieldId": fields[SYNCED]["id"], "value": {"text": write["to"]}})
     mutate(client, "updateProjectV2ItemFieldValue", "UpdateProjectV2ItemFieldValueInput", "projectV2Item{id}", inputs, sleep=sleep)
     cleared = [{"projectId": project["id"], "itemId": clear["item_id"], "fieldId": status["id"]} for clear in change["clear_status"]]
     run_inputs = []
