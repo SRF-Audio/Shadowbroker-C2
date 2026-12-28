@@ -5,10 +5,13 @@ import { Marker } from 'react-map-gl/maplibre';
 import {
   BULLSEYE_COLORS,
   BULLSEYE_SLOT_LETTER,
+  bullseyeName,
   type BullseyeAnchor,
   type BullseyeSlot,
   type Bullseyes,
 } from '@/lib/bullseye';
+
+export type SelectedRef = { position: [number, number]; label: string };
 
 export type BullseyeFormatter = (target: [number, number]) => string | null;
 
@@ -16,8 +19,8 @@ type Props = {
   bullseyes: Bullseyes;
   formatPrimary: BullseyeFormatter;
   formatSecondary: BullseyeFormatter;
-  primary: [number, number] | null;
-  secondary: [number, number] | null;
+  primary: SelectedRef | null;
+  secondary: SelectedRef | null;
   onClear: (slot: BullseyeSlot) => void;
 };
 
@@ -66,35 +69,40 @@ function BullseyeLayer({
       {hasSelection && (
         <div
           data-testid="bullseye-readout"
-          className="sb-bullseye-readout absolute z-20 flex flex-col gap-1 rounded border px-2 py-1 font-mono text-[10px] leading-tight"
+          className="sb-bullseye-readout absolute z-20 flex max-w-[16rem] flex-col gap-1 rounded border px-2 py-1 font-mono text-[10px] leading-tight"
           style={{ background: 'rgba(0, 0, 0, 0.55)', borderColor: 'rgba(255, 255, 255, 0.25)' }}
         >
           {SLOTS.map((slot) => {
             const anchor = bullseyes[slot];
             if (!anchor) return null;
             const rows = [
-              { key: 'primary', name: 'PRI', text: primary ? formats[slot](primary) : null },
-              { key: 'secondary', name: 'SEC', text: secondary ? formats[slot](secondary) : null },
-            ].filter((row) => row.text);
+              { key: 'primary', selected: primary },
+              { key: 'secondary', selected: secondary },
+            ].flatMap((row) => {
+              if (!row.selected) return [];
+              const text = formats[slot](row.selected.position);
+              return text ? [{ key: row.key, label: row.selected.label, text }] : [];
+            });
             return (
               <div key={slot} data-testid={`bullseye-readout-${slot}`} style={{ color: BULLSEYE_COLORS[slot] }}>
                 <div className="flex items-center gap-2">
-                  <span>
-                    BULLSEYE {BULLSEYE_SLOT_LETTER[slot]} {anchor.label}
+                  <span className="min-w-0 truncate">
+                    BULLSEYE {BULLSEYE_SLOT_LETTER[slot]} {bullseyeName(anchor)}
                   </span>
                   <button
                     type="button"
                     data-testid={`bullseye-clear-${slot}`}
                     title={`Clear ${slot} bullseye`}
                     onClick={() => onClear(slot)}
-                    className="opacity-70 hover:opacity-100"
+                    className="ml-auto shrink-0 opacity-70 hover:opacity-100"
                   >
                     ✕
                   </button>
                 </div>
                 {rows.map((row) => (
-                  <div key={row.key}>
-                    {row.name} {row.text}
+                  <div key={row.key} className="flex gap-1.5" title={row.label}>
+                    <span className="min-w-0 max-w-[9rem] truncate">{row.label}</span>
+                    <span className="shrink-0">{row.text}</span>
                   </div>
                 ))}
               </div>

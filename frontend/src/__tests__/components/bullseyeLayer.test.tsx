@@ -9,15 +9,17 @@ vi.mock('react-map-gl/maplibre', () => ({
 import BullseyeLayer from '@/components/map/BullseyeLayer';
 import BullseyeStatusCell from '@/components/BullseyeStatusCell';
 import MapContextMenu from '@/components/map/MapContextMenu';
-import { NO_BULLSEYES, type BullseyeAnchor } from '@/lib/bullseye';
+import { NO_BULLSEYES, readBullseyes, writeBullseye, type BullseyeAnchor } from '@/lib/bullseye';
 
 const alpha: BullseyeAnchor = { kind: 'pin', lng: 0, lat: 0, label: 'Alpha' };
-const bravo: BullseyeAnchor = { kind: 'point', lng: 1, lat: 1, label: 'Bravo' };
+const bravo: BullseyeAnchor = { kind: 'point', lng: 1, lat: 1, label: '' };
 const fmtP = (t: [number, number]) => `P>${t[0]},${t[1]}`;
 const fmtS = (t: [number, number]) => `S>${t[0]},${t[1]}`;
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
+
+const ref = (position: [number, number], label: string) => ({ position, label });
 
 function layer(props: Partial<React.ComponentProps<typeof BullseyeLayer>>) {
   return render(
@@ -48,27 +50,29 @@ describe('BullseyeLayer', () => {
   });
 
   it('lists each bullseye with a row per selected track', () => {
-    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: [1, 2], secondary: [3, 4] });
+    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: ref([1, 2], 'KLM1234'), secondary: ref([3, 4], 'PH-ABC'),
+    });
     const first = screen.getByTestId('bullseye-readout-primary').textContent ?? '';
     const second = screen.getByTestId('bullseye-readout-secondary').textContent ?? '';
     expect(first).toContain('BULLSEYE P Alpha');
-    expect(first).toContain('PRI P>1,2');
-    expect(first).toContain('SEC P>3,4');
-    expect(second).toContain('BULLSEYE S Bravo');
-    expect(second).toContain('PRI S>1,2');
+    expect(first).toContain('KLM1234P>1,2');
+    expect(first).toContain('PH-ABCP>3,4');
+    expect(first).not.toContain('PRI');
+    expect(second).toContain('BULLSEYE S');
+    expect(second).not.toContain('Point');
+    expect(second).toContain('KLM1234S>1,2');
   });
 
   it('shows only the bullseye that is set', () => {
-    layer({ bullseyes: { primary: null, secondary: bravo }, secondary: [3, 4] });
+    layer({ bullseyes: { primary: null, secondary: bravo }, secondary: ref([3, 4], 'PH-ABC') });
     expect(screen.queryByTestId('bullseye-readout-primary')).toBeNull();
     const second = screen.getByTestId('bullseye-readout-secondary').textContent ?? '';
-    expect(second).not.toContain('PRI');
-    expect(second).toContain('SEC S>3,4');
+    expect(second).toContain('PH-ABCS>3,4');
   });
 
   it('clears the chosen bullseye', () => {
     const onClear = vi.fn();
-    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: [1, 2], onClear });
+    layer({ bullseyes: { primary: alpha, secondary: bravo }, primary: ref([1, 2], 'KLM1234'), onClear });
     fireEvent.click(screen.getByTestId('bullseye-clear-secondary'));
     expect(onClear).toHaveBeenCalledWith('secondary');
   });
@@ -103,6 +107,40 @@ describe('BullseyeStatusCell', () => {
   it('shows a dash while the cursor is off the map', () => {
     render(<BullseyeStatusCell bullseyes={{ primary: alpha, secondary: null }} cursor={null} />);
     expect(screen.getByTestId('bullseye-line-primary').textContent).toContain('—');
+  });
+});
+
+describe('BullseyeStatusCell context menu', () => {
+  const both = { primary: alpha, secondary: bravo };
+
+  it('offers the right clear options on the primary chip', () => {
+    writeBullseye('primary', alpha);
+    writeBullseye('secondary', bravo);
+    render(<BullseyeStatusCell bullseyes={both} cursor={{ lat: 1, lng: 0 }} />);
+    fireEvent.contextMenu(screen.getByTestId('bullseye-chip-primary'));
+    expect(screen.getByRole('menuitem', { name: 'Clear primary bullseye' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Clear secondary bullseye' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear primary bullseye' }));
+    expect(readBullseyes().primary).toBeNull();
+    expect(readBullseyes().secondary).not.toBeNull();
+  });
+
+  it('clears both from the secondary cell', () => {
+    writeBullseye('primary', alpha);
+    writeBullseye('secondary', bravo);
+    render(<BullseyeStatusCell bullseyes={both} cursor={{ lat: 1, lng: 0 }} />);
+    fireEvent.contextMenu(screen.getByTestId('bullseye-line-secondary'));
+    expect(screen.getByRole('menuitem', { name: 'Clear secondary bullseye' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear both bullseyes' }));
+    expect(readBullseyes()).toEqual(NO_BULLSEYES);
+  });
+
+  it('hides the clear both option when only one is set', () => {
+    render(
+      <BullseyeStatusCell bullseyes={{ primary: alpha, secondary: null }} cursor={{ lat: 1, lng: 0 }} />,
+    );
+    fireEvent.contextMenu(screen.getByTestId('bullseye-line-primary'));
+    expect(screen.queryByRole('menuitem', { name: 'Clear both bullseyes' })).toBeNull();
   });
 });
 

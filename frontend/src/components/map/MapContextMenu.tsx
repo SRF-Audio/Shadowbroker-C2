@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 export type MapContextMenuItem = { key: string; label: string; onSelect: () => void };
 
@@ -9,9 +10,12 @@ type Props = {
   y: number;
   items: MapContextMenuItem[];
   onClose: () => void;
+  fixed?: boolean;
 };
 
-export default function MapContextMenu({ x, y, items, onClose }: Props) {
+export default function MapContextMenu({ x, y, items, onClose, fixed = false }: Props) {
+  const position = fixed ? 'fixed' : 'absolute';
+  const layer = fixed ? ['z-[400]', 'z-[410]'] : ['z-30', 'z-40'];
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -19,10 +23,10 @@ export default function MapContextMenu({ x, y, items, onClose }: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  const content = (
     <>
       <div
-        className="absolute inset-0 z-30"
+        className={`${position} inset-0 ${layer[0]}`}
         data-testid="map-context-backdrop"
         onMouseDown={onClose}
         onContextMenu={(event) => {
@@ -33,7 +37,7 @@ export default function MapContextMenu({ x, y, items, onClose }: Props) {
       <div
         role="menu"
         data-testid="map-context-menu"
-        className="absolute z-40 min-w-[180px] rounded border border-cyan-500/40 bg-black/90 py-1 font-mono text-[11px] text-cyan-100 shadow-lg"
+        className={`${position} ${layer[1]} min-w-[180px] rounded border border-cyan-500/40 bg-black/90 py-1 font-mono text-[11px] text-cyan-100 shadow-lg`}
         style={{ left: x, top: y }}
       >
         {items.map((item) => (
@@ -53,4 +57,5 @@ export default function MapContextMenu({ x, y, items, onClose }: Props) {
       </div>
     </>
   );
+  return fixed ? createPortal(content, document.body) : content;
 }
