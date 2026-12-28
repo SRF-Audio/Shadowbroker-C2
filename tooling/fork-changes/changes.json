@@ -213,6 +213,8 @@
     {"title": "Keep selection labels from overlapping", "kind": "unclassified", "pr": 500, "fork_issues": []},
     {"title": "Fit the toolbar between the side panels, move Swap above it, fix filter dialogs", "kind": "unclassified", "pr": 513, "fork_issues": []},
     {"title": "Fit the bottom toolbar between the side panels (upstream branch)", "kind": "unclassified", "pr": 519, "fork_issues": []},
-    {"title": "Show an upstream PR as in review when only the fork issue lacks a priority", "kind": "unclassified", "pr": 517, "fork_issues": []}
+    {"title": "Show an upstream PR as in review when only the fork issue lacks a priority", "kind": "unclassified", "pr": 517, "fork_issues": []},
+    {"title": "Name bullseye readout rows by track and add clear-both menus", "kind": "unclassified", "pr": 522, "fork_issues": []},
+    {"title": "Render the advanced filter dialog at page level (upstream branch)", "kind": "unclassified", "pr": 520, "fork_issues": []}
   ]
 }
