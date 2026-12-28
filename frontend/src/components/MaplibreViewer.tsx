@@ -520,7 +520,6 @@ const MaplibreViewer = ({
   secondaryEntity,
   onSecondaryEntityClick,
   onSecondaryClear,
-  onSwapSelection,
   onMouseCoords,
   onRightClick,
   regionDossier,
@@ -5794,8 +5793,6 @@ const MaplibreViewer = ({
           position={secondaryPosition}
           label={secondaryLabel}
           labelSide={selectionLayout?.secondaryLabelSide}
-          canSwap={Boolean(selectedEntity && secondaryEntity)}
-          onSwap={onSwapSelection}
         />
 
         {/* GDELT & LiveUA — ground-level incidents, rendered below flights */}

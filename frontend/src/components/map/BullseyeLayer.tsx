@@ -66,7 +66,7 @@ function BullseyeLayer({
       {hasSelection && (
         <div
           data-testid="bullseye-readout"
-          className="absolute bottom-24 left-4 z-20 flex flex-col gap-1 rounded border px-2 py-1 font-mono text-[10px] leading-tight"
+          className="sb-bullseye-readout absolute z-20 flex flex-col gap-1 rounded border px-2 py-1 font-mono text-[10px] leading-tight"
           style={{ background: 'rgba(0, 0, 0, 0.55)', borderColor: 'rgba(255, 255, 255, 0.25)' }}
         >
           {SLOTS.map((slot) => {

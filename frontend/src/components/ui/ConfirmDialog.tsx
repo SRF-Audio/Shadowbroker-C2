@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 interface Props {
   open: boolean;
@@ -52,7 +53,7 @@ const ConfirmDialog: React.FC<Props> = ({
 
   const accentColor = danger ? '#ef4444' : '#8b5cf6';
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 flex items-center justify-center"
       style={{ zIndex: 99999, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }}
@@ -110,7 +111,8 @@ const ConfirmDialog: React.FC<Props> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

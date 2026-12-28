@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface Props {
   open: boolean;
@@ -42,7 +43,7 @@ const KiwiSdrConsentDialog: React.FC<Props> = ({
   const accent = '#ec4899';
   const isEdit = mode === 'edit';
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 flex items-center justify-center"
       style={{ zIndex: 99999, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(2px)' }}
@@ -128,7 +129,8 @@ const KiwiSdrConsentDialog: React.FC<Props> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

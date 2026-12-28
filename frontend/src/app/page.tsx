@@ -745,7 +745,6 @@ export default function Dashboard() {
             secondaryEntity={secondaryEntity}
             onSecondaryEntityClick={trackSelectionActions.toggleSecondary}
             onSecondaryClear={() => trackSelectionActions.setSecondary(null)}
-            onSwapSelection={trackSelectionActions.swap}
             flyToLocation={flyToLocation}
             pinSelectRequest={pinSelectRequest}
             pinsVersion={pinsVersion}
@@ -1067,23 +1066,36 @@ export default function Dashboard() {
                 onAnimationComplete={() => {
                   dockIntroDone.current = true;
                 }}
-                className="sb-dock absolute bottom-[60px] left-1/2 -translate-x-1/2 z-[200] pointer-events-auto flex flex-col items-center gap-2 hud-zone"
+                className="sb-dock absolute bottom-[60px] z-[200] pointer-events-auto flex flex-col items-center gap-2 hud-zone"
               >
+                {selectedEntity && secondaryEntity && (
+                  <button
+                    type="button"
+                    data-testid="swap-selection"
+                    onClick={trackSelectionActions.swap}
+                    title="Swap primary and secondary (X)"
+                    className="sb-chip absolute bottom-full right-2 mb-2 whitespace-nowrap px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-fuchsia-300"
+                  >
+                    Swap 1 / 2
+                  </button>
+                )}
                 {/* LOCATE BAR + VOICE MIC — flex row wrap (§5.1) */}
                 <div className="relative flex items-center gap-2 self-stretch">
                   {(bullseyes.primary || bullseyes.secondary) && (
-                    <div className="flex items-center gap-2 min-[1760px]:ml-[max(0px,calc(960px-50vw))]">
-                      <BullseyeStatusCell bullseyes={bullseyes} cursor={mouseCoords} />
+                    <div className="flex items-center gap-2">
+                      <BullseyeStatusCell bullseyes={bullseyes} cursor={mouseCoords} compact={locateBarOpen} />
                     </div>
                   )}
-                  <div className="mx-auto flex items-center gap-2">
+                  <div className="mx-auto flex min-w-0 items-center gap-2">
                   <LocateBar
                     onLocate={(lat, lng, bounds) => setFlyToLocation({ lat, lng, bounds, ts: Date.now() })}
                     onOpenChange={setLocateBarOpen}
                   />
-                  <ErrorBoundary name="VoiceMicButton">
-                    <VoiceMicButton />
-                  </ErrorBoundary>
+                  <div className={locateBarOpen ? 'max-[1759px]:hidden' : ''}>
+                    <ErrorBoundary name="VoiceMicButton">
+                      <VoiceMicButton />
+                    </ErrorBoundary>
+                  </div>
                   <button type="button" aria-label="Open mission workspace" className="sb-chip flex items-center gap-2 px-5 py-2 text-[11px] font-mono tracking-[0.15em] uppercase text-cyan-300 hover:text-cyan-100" onClick={() => { voice.missions.setOpen(true); voice.openPanel(); }}><Target size={12} aria-hidden="true" />Missions</button>
                   </div>
                   {voice.state.panelOpen && (
@@ -1093,7 +1105,7 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                <div className="sb-panel sb-statusbar px-4 py-2 flex items-center gap-3 min-[1760px]:px-6 min-[1760px]:gap-6">
+                <div className="sb-panel sb-statusbar px-4 py-2 flex max-w-full items-center gap-3 min-[1760px]:px-6 min-[1760px]:gap-6">
                   {/* Coordinates */}
                   <div className="flex flex-col items-center min-w-[126px] min-[1760px]:min-w-[140px]">
                     <div className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em]">
@@ -1128,7 +1140,7 @@ export default function Dashboard() {
                     onClick={cycleStyle}
                     title={`Switch basemap to ${activeStyle === 'DEFAULT' ? 'SATELLITE' : activeStyle === 'SATELLITE' ? 'OSM' : 'MAP'} (also under VIEW)`}
                     aria-label={`Basemap: ${activeStyle === 'DEFAULT' ? 'map' : activeStyle.toLowerCase()}. Click to switch.`}
-                    className="sb-style-cell sb-wide-only group flex flex-col items-center w-[104px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                    className="sb-style-cell sb-wide-only group flex shrink-0 flex-col items-center w-[104px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                   >
                     <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em] group-hover:text-cyan-300">
                       {t('controls.style')} ⇄
@@ -1144,7 +1156,7 @@ export default function Dashboard() {
                     title={`Switch to ${mapProjection === 'GLOBE' ? 'the flat map' : 'the 3D globe'} (also under VIEW)`}
                     aria-label={`Map view: ${mapProjection === 'GLOBE' ? 'globe' : 'flat'}. Click to switch.`}
                     aria-pressed={mapProjection === 'GLOBE'}
-                    className="sb-style-cell sb-wide-only group flex flex-col items-center w-[84px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                    className="sb-style-cell sb-wide-only group flex shrink-0 flex-col items-center w-[84px] -my-1 py-1 rounded-lg border border-transparent hover:border-cyan-500/40 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                   >
                     <span className="text-[11px] text-[var(--text-muted)] font-mono tracking-[0.14em] group-hover:text-cyan-300">
                       {t('controls.projection')} ⇄

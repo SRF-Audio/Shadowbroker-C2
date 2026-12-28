@@ -9,11 +9,9 @@ type Props = {
   position: [number, number] | null;
   label: string;
   labelSide?: 'left' | 'right';
-  canSwap: boolean;
-  onSwap?: () => void;
 };
 
-function SecondaryTrackMarker({ position, label, labelSide = 'right', canSwap, onSwap }: Props) {
+function SecondaryTrackMarker({ position, label, labelSide = 'right' }: Props) {
   return (
     <>
       {position && (
@@ -33,22 +31,6 @@ function SecondaryTrackMarker({ position, label, labelSide = 'right', canSwap, o
             </span>
           </div>
         </Marker>
-      )}
-      {canSwap && (
-        <button
-          type="button"
-          data-testid="swap-selection"
-          onClick={onSwap}
-          title="Swap primary and secondary (X)"
-          className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded border px-2 py-1 font-mono text-[10px] uppercase tracking-wider"
-          style={{
-            background: 'rgba(0, 0, 0, 0.6)',
-            borderColor: SECONDARY_OVERLAY_COLOR,
-            color: SECONDARY_OVERLAY_COLOR,
-          }}
-        >
-          Swap 1 / 2
-        </button>
       )}
     </>
   );
