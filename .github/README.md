@@ -208,7 +208,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 210 changes, 23 of which are integrated upstream.
+This variant adds 212 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -418,6 +418,8 @@ Compared against upstream `0.9.86` at [`8c1a191`](https://github.com/BigBodyCoba
 | Fit the toolbar between the side panels, move Swap above it, fix filter dialogs | [#513](https://github.com/SRF-Audio/ShadowBroker-C2/pull/513) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/341d4dd9da3650152542e1c4944633faac71cc92...cfced14f6bd298b92f6622981d8b12eacbeb9785) | Fork only |
 | Fit the bottom toolbar between the side panels (upstream branch) | [#519](https://github.com/SRF-Audio/ShadowBroker-C2/pull/519) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/94d8ff51807c76b08324594d11c6d2115689fe92...d67f63d4b53b68b600f5f4f3fc796adf8feef0a4) | Fork only |
 | Show an upstream PR as in review when only the fork issue lacks a priority | [#517](https://github.com/SRF-Audio/ShadowBroker-C2/pull/517) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/1da3abb56255fe2a14fc6891834294585bb244c8...8bf628750b5a0313c92a433cb4f44c9754571c70) | Fork only |
+| Name bullseye readout rows by track and add clear-both menus | [#522](https://github.com/SRF-Audio/ShadowBroker-C2/pull/522) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/456eac49c19b84bb4edd7f1def7e901b5d0f7c4f...f37eabb5d3556c8a86313ba3b4aa179aac1e11dc) | Fork only |
+| Render the advanced filter dialog at page level (upstream branch) | [#520](https://github.com/SRF-Audio/ShadowBroker-C2/pull/520) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/94d8ff51807c76b08324594d11c6d2115689fe92...ec79462e06505711622fbf9759414d4bb71ff0ba) | Fork only |
 
 </details>
 
