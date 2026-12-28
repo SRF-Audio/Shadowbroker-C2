@@ -210,6 +210,7 @@
     {"title": "Link the aircraft type to Wikipedia where the code gives one article", "kind": "fix", "pr": 509, "fork_issues": [508]},
     {"title": "Show primary and secondary bullseyes in the toolbar", "kind": "unclassified", "pr": 483, "fork_issues": []},
     {"title": "Publish the Helm chart to ghcr as an OCI chart", "kind": "unclassified", "pr": 515, "fork_issues": []},
-    {"title": "Keep selection labels from overlapping", "kind": "unclassified", "pr": 500, "fork_issues": []}
+    {"title": "Keep selection labels from overlapping", "kind": "unclassified", "pr": 500, "fork_issues": []},
+    {"title": "Fit the toolbar between the side panels, move Swap above it, fix filter dialogs", "kind": "unclassified", "pr": 513, "fork_issues": []}
   ]
 }
