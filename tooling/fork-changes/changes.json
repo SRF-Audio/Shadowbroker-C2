@@ -211,6 +211,8 @@
     {"title": "Show primary and secondary bullseyes in the toolbar", "kind": "unclassified", "pr": 483, "fork_issues": []},
     {"title": "Publish the Helm chart to ghcr as an OCI chart", "kind": "unclassified", "pr": 515, "fork_issues": []},
     {"title": "Keep selection labels from overlapping", "kind": "unclassified", "pr": 500, "fork_issues": []},
-    {"title": "Fit the toolbar between the side panels, move Swap above it, fix filter dialogs", "kind": "unclassified", "pr": 513, "fork_issues": []}
+    {"title": "Fit the toolbar between the side panels, move Swap above it, fix filter dialogs", "kind": "unclassified", "pr": 513, "fork_issues": []},
+    {"title": "Fit the bottom toolbar between the side panels (upstream branch)", "kind": "unclassified", "pr": 519, "fork_issues": []},
+    {"title": "Show an upstream PR as in review when only the fork issue lacks a priority", "kind": "unclassified", "pr": 517, "fork_issues": []}
   ]
 }
