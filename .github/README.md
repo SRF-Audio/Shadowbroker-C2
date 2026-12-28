@@ -26,6 +26,10 @@ In practice these are some of the major areas of focus:
 2. **Architectural improvements.** Performance tuning, memory efficiency, bug fixes, and optimizations
 3. **Production deployment** Kubernetes and Helm as the primary deployment path, plus the tooling to build, lint and verify changes consistently, observability features, and eventually scaling for multiple users
 
+## Deploying this fork
+
+A merge to `main` goes live on its own: CI and the image build run, then the Deploy Pins workflow commits the new image tag and digest to the cluster's GitOps repository and Argo CD rolls it out. Each deploy is one commit, so rolling back is reverting that commit. How it decides, how to set it up (the `deploy` environment and its `DEPLOY_SSH_KEY` secret), how to pause it with `DEPLOY_HOLD`, and how to roll back are in the Deploy section of [AGENTS.md](../AGENTS.md#deploy).
+
 ## Roadmap
 
 This is the roadmap for ShadowBroker-C2: its open issues and open pull requests, generated from GitHub.
