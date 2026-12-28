@@ -32,7 +32,7 @@ def row(**over):
         "in_upstream": None,
         "upstream_pr": None,
         "upstream_state": None,
-        "next_owner": "Agent",
+        "upstream_owner": "Agent",
     }
     base.update(over)
     return base
@@ -75,8 +75,8 @@ class Mapping(unittest.TestCase):
 
     def test_upstream_pr_states(self):
         self.assertEqual(status(upstream_pr=5, upstream_state="merged", fork_merged=True), "Done- Upstream Merged")
-        self.assertEqual(status(upstream_pr=5, upstream_state="approved", next_owner="Maintainer"), "Upstream Review")
-        self.assertEqual(status(upstream_pr=5, upstream_state="changes requested", next_owner="Agent"), "Upstream Needs Update")
+        self.assertEqual(status(upstream_pr=5, upstream_state="approved", upstream_owner="Maintainer"), "Upstream Review")
+        self.assertEqual(status(upstream_pr=5, upstream_state="changes requested", upstream_owner="Agent"), "Upstream Needs Update")
         self.assertIsNone(status(upstream_pr=5, upstream_state="closed"))
 
     def test_draft_upstream_pr_is_check_live_until_verified(self):
@@ -107,7 +107,7 @@ class Mapping(unittest.TestCase):
         self.assertEqual(sync.targets(rows, CONFIG)["o/fork#issue1"][0], "Fork In Progress")
 
     def test_every_pr_of_a_change_and_its_upstream_pr_share_the_status(self):
-        rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", next_owner="Maintainer")]
+        rows = [row(issue=1, fork_prs=[10, 11], upstream_pr=5, upstream_state="open", upstream_owner="Maintainer")]
         goals = sync.targets(rows, CONFIG)
         for k in ("o/fork#issue1", "o/fork#pr10", "o/fork#pr11", "u/repo#pr5"):
             self.assertEqual(goals[k][0], "Upstream Review")

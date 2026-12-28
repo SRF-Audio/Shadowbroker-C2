@@ -210,6 +210,7 @@ def build_rows(snapshot, is_ancestor, owner, now):
             "upstream_head": upstream["head_sha"] if upstream else None,
         }
         row["next_owner"], row["next"] = next_step(row)
+        row["upstream_owner"] = upstream_next(row)[0] if upstream_number is not None else None
         return row
 
     rows = []

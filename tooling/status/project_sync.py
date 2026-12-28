@@ -95,7 +95,7 @@ def status_for(row):
             return None, "upstream PR was closed without merging"
         if state == "draft":
             return (NEEDS_UPDATE if row["verified"] else CHECK_LIVE), None
-        return (UPSTREAM_REVIEW if row["next_owner"] == "Maintainer" else NEEDS_UPDATE), None
+        return (UPSTREAM_REVIEW if row["upstream_owner"] == "Maintainer" else NEEDS_UPDATE), None
     if row["has_open_fork_pr"]:
         return IN_PROGRESS, None
     if row["fork_merged"]:
