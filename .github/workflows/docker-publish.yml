@@ -59,14 +59,34 @@ jobs:
           --published-frontend "$PUBLISHED_FRONTEND"
           --published-backend "$PUBLISHED_BACKEND"
 
+  tested:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      covered: ${{ steps.tree.outputs.covered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - id: tree
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tooling/ci/tested_tree.py --sha "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
   ci-gate:
     name: CI Gate
-    if: github.event_name != 'pull_request'
+    needs: tested
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.tested.outputs.covered != 'true' }}
     uses: ./.github/workflows/ci.yml
 
   build-frontend:
-    needs: [ci-gate, changes]
-    if: ${{ !cancelled() && needs.changes.outputs.image_frontend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success') }}
+    needs: [tested, ci-gate, changes]
+    if: ${{ !cancelled() && needs.changes.outputs.image_frontend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success' || needs.tested.outputs.covered == 'true') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -74,7 +94,6 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
           - platform: linux/amd64
@@ -125,8 +144,8 @@ jobs:
         run: bash tooling/ci/image-merge frontend
 
   build-backend:
-    needs: [ci-gate, changes]
-    if: ${{ !cancelled() && needs.changes.outputs.image_backend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success') }}
+    needs: [tested, ci-gate, changes]
+    if: ${{ !cancelled() && needs.changes.outputs.image_backend == 'true' && (github.event_name == 'pull_request' || needs.ci-gate.result == 'success' || needs.tested.outputs.covered == 'true') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -134,7 +153,6 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
           - platform: linux/amd64
