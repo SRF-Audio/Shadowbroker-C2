@@ -19,7 +19,6 @@ import registry
 DEPLOY_REPOSITORY = "SRF-Audio/utility-scripts"
 DEPLOY_BRANCH = "main"
 DEPLOY_URL = f"ssh://git@ssh.github.com:443/{DEPLOY_REPOSITORY}.git"
-KNOWN_HOST = "[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n"
 PUBLISH_WORKFLOW = "docker-publish.yml"
 COMPONENTS = {
     "frontend": {
@@ -75,6 +74,13 @@ def api(path, token):
             if attempt == 4:
                 raise
         time.sleep(attempt * 5)
+
+
+def known_hosts(token):
+    keys = [key for key in api("meta", token)["ssh_keys"] if key.startswith("ssh-ed25519 ")]
+    if len(keys) != 1:
+        raise SystemExit(f"expected one ed25519 host key from GitHub, found {len(keys)}")
+    return f"[ssh.github.com]:443 {keys[0]}\n"
 
 
 def publish_passed(repository, sha, token):
@@ -151,7 +157,7 @@ def main(argv=None):
         key_file.write_text(key.rstrip("\n") + "\n", encoding="utf-8")
         key_file.chmod(0o600)
         hosts = work / "known_hosts"
-        hosts.write_text(KNOWN_HOST, encoding="utf-8")
+        hosts.write_text(known_hosts(token), encoding="utf-8")
         env = dict(os.environ)
         env["GIT_SSH_COMMAND"] = f"ssh -i {key_file} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile={hosts}"
         checkout = work / "deploy"
