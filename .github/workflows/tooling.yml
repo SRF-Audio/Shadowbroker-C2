@@ -60,7 +60,7 @@ jobs:
       - name: Path-aware CI tests
         run: python3 -I -m unittest discover -s tooling/ci
       - name: Whole-file check on fork-owned paths
-        run: python3 -I tooling/hooks/no_added_comments.py --whole tooling renovate.json .github/workflows/tooling.yml .github/workflows/upstream-pr.yml .github/ISSUE_TEMPLATE
+        run: python3 -I tooling/hooks/no_added_comments.py --whole tooling renovate.json .github/workflows/tooling.yml .github/workflows/upstream-pr.yml .github/workflows/deploy-pins.yml .github/ISSUE_TEMPLATE
       - name: Added lines in this change
         if: github.event_name == 'pull_request'
         run: python3 -I tooling/hooks/no_added_comments.py --base "origin/${{ github.base_ref }}"
