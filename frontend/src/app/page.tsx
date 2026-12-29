@@ -38,10 +38,12 @@ import {
   getDefaultMapProjection,
   getDefaultMapStyle,
   loadActiveFilters,
+  loadFilterHighlight,
   loadActiveLayers,
   loadMapProjection,
   loadMapStyle,
   saveActiveFilters,
+  saveFilterHighlight,
   saveActiveLayers,
   saveMapProjection,
   saveMapStyle,
@@ -83,6 +85,8 @@ import { useTranslation } from '@/i18n';
 import { LocateBar } from './LocateBar';
 import { SentinelInfoModal } from './SentinelInfoModal';
 import SarAoiEditorModal from '@/components/SarAoiEditorModal';
+import { hasActiveFilter, setLiveDataFilterActive } from '@/lib/liveDataViewport';
+import { VIEWPORT_COMMITTED_EVENT } from '@/components/map/hooks/useViewportBounds';
 
 // Use dynamic loads for Maplibre to avoid SSR window is not defined errors
 const MaplibreViewer = dynamic(() => import('@/components/MaplibreViewer'), { ssr: false });
@@ -245,6 +249,13 @@ export default function Dashboard() {
   const [activeStyle, setActiveStyle] = useState<MapStyle>(getDefaultMapStyle);
   const [mapProjection, setMapProjection] = useState<MapProjection>(getDefaultMapProjection);
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({});
+  const [filterFitRevision, setFilterFitRevision] = useState(0);
+  const [filterHighlight, setFilterHighlight] = useState<boolean | null>(null);
+  const changeActiveFilters = useCallback((next: Record<string, string[]>) => {
+    setLiveDataFilterActive(hasActiveFilter(next));
+    setActiveFilters(next);
+    setFilterFitRevision((revision) => revision + 1);
+  }, []);
   const [layerPrefsHydrated, setLayerPrefsHydrated] = useState(false);
 
   // SSR/hydration cannot read localStorage in useState — load saved UI prefs after mount.
@@ -257,7 +268,10 @@ export default function Dashboard() {
     setActiveLayers(hydratedLayers);
     setActiveStyle(hydratedStyle);
     setMapProjection(loadMapProjection());
-    setActiveFilters(loadActiveFilters());
+    const restoredFilters = loadActiveFilters();
+    setLiveDataFilterActive(hasActiveFilter(restoredFilters));
+    setActiveFilters(restoredFilters);
+    setFilterHighlight(loadFilterHighlight());
     setLayerPrefsHydrated(true);
   }, []);
 
@@ -308,6 +322,18 @@ export default function Dashboard() {
       document.removeEventListener('scroll', update, true);
     };
   }, []);
+
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    saveFilterHighlight(filterHighlight);
+  }, [filterHighlight, layerPrefsHydrated]);
+
+  const filterActive = hasActiveFilter(activeFilters);
+  useEffect(() => {
+    if (!layerPrefsHydrated) return;
+    setLiveDataFilterActive(filterActive);
+    window.dispatchEvent(new CustomEvent(VIEWPORT_COMMITTED_EVENT));
+  }, [filterActive, layerPrefsHydrated]);
 
   useEffect(() => {
     if (!layerPrefsHydrated) return;
@@ -656,7 +682,14 @@ export default function Dashboard() {
       setActiveLayers((l) => ({ ...l, highres_satellite: style === 'SATELLITE' }));
       return style;
     },
-    setFilter: (filterKey, values) => setActiveFilters((prev) => ({ ...prev, [filterKey]: values })),
+    setFilter: (filterKey, values) => {
+      setActiveFilters((prev) => {
+        const next = { ...prev, [filterKey]: values };
+        setLiveDataFilterActive(hasActiveFilter(next));
+        return next;
+      });
+      setFilterFitRevision((revision) => revision + 1);
+    },
     setSelectedEntity,
     // §2.6 selectedEntity regen trigger (U6): page-local selection widened
     // into the hook bindings; only its identity is read.
@@ -688,6 +721,8 @@ export default function Dashboard() {
             activeStyle={activeStyle}
             projection={mapProjection}
             activeFilters={activeFilters}
+            filterFitRevision={filterFitRevision}
+            filterHighlightEnabled={filterHighlight}
             effects={memoizedEffects}
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
@@ -967,7 +1002,9 @@ export default function Dashboard() {
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
-                    setActiveFilters={setActiveFilters}
+                    setActiveFilters={changeActiveFilters}
+                    highlightEnabled={filterHighlight}
+                    onHighlightChange={setFilterHighlight}
                     activeLayers={activeLayers}
                     onEnableLayers={enableLayers}
                   />

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import AdvancedFilterModal from './AdvancedFilterModal';
 import { useDataKeys } from '@/hooks/useDataStore';
+import { useFilterEmphasisConfig } from '@/hooks/useFilterEmphasisConfig';
 import { airlineNames } from '../lib/airlineCodes';
 import { useTranslation } from '@/i18n';
 import { trackedCategories, trackedOperators } from '../lib/trackedData';
@@ -27,6 +28,8 @@ interface FilterPanelProps {
   /** Optional: lets the modal warn when the filtered layer is switched off. */
   activeLayers?: ActiveLayers;
   onEnableLayers?: (keys: LayerKey[]) => void;
+  highlightEnabled?: boolean | null;
+  onHighlightChange?: (enabled: boolean) => void;
 }
 
 type ModalConfig = {
@@ -49,8 +52,11 @@ const FilterPanel = React.memo(function FilterPanel({
   setActiveFilters,
   activeLayers,
   onEnableLayers,
+  highlightEnabled,
+  onHighlightChange,
 }: FilterPanelProps) {
   const { t } = useTranslation();
+  const emphasis = useFilterEmphasisConfig();
   const data = useDataKeys(['commercial_flights', 'private_flights', 'private_jets', 'military_flights', 'tracked_flights', 'ships'] as const);
   const [isMinimized, setIsMinimized] = useState(true);
   const [openModal, setOpenModal] = useState<string | null>(null);
@@ -379,6 +385,17 @@ const FilterPanel = React.memo(function FilterPanel({
                 >
                   {t('filters.clear').toUpperCase()}
                 </button>
+              )}
+
+              {emphasis && onHighlightChange && (
+                <label className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)] font-mono tracking-widest cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={highlightEnabled ?? emphasis.highlight.enabled}
+                    onChange={(e) => onHighlightChange(e.target.checked)}
+                  />
+                  {t('filters.highlightMatches').toUpperCase()}
+                </label>
               )}
 
               {sections.map((section) => {

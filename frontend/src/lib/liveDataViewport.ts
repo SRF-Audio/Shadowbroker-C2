@@ -23,6 +23,15 @@ export interface LiveDataBounds {
 }
 
 let _current: LiveDataBounds | null = null;
+let _filterActive = false;
+
+export function hasActiveFilter(filters: Record<string, string[]>): boolean {
+  return Object.values(filters).some((values) => values.length > 0);
+}
+
+export function setLiveDataFilterActive(active: boolean): void {
+  _filterActive = active;
+}
 
 /** True when lng_span ≥ 300 OR lat_span ≥ 120. Backend treats these as
  *  world-scale and skips filtering — so the frontend doesn't bother sending
@@ -64,14 +73,14 @@ export function setLiveDataBounds(bounds: LiveDataBounds | null): void {
  *  world payload. Reader contract: must tolerate `null` and call without
  *  bbox params in that case. */
 export function getLiveDataBounds(): LiveDataBounds | null {
-  return _current;
+  return _filterActive ? null : _current;
 }
 
 /** Stable cache key for the active bbox-scoped fetch window (1° quantization,
  *  matching appendLiveDataBoundsParams / backend ETag). Returns null when
  *  world-scale fetching is active. */
 export function liveDataBoundsKey(): string | null {
-  const b = _current;
+  const b = getLiveDataBounds();
   if (!b) return null;
   const s = Math.floor(b.south);
   const w = Math.floor(b.west);
@@ -84,7 +93,7 @@ export function liveDataBoundsKey(): string | null {
  *  return the URL unchanged. Centralised so all live-data callers stay in
  *  sync about quantization and the world-scale skip rule. */
 export function appendLiveDataBoundsParams(url: string): string {
-  const b = _current;
+  const b = getLiveDataBounds();
   if (!b) return url;
   const sep = url.includes('?') ? '&' : '?';
   // Match backend ETag quantization (1° floor/ceil) so the client and

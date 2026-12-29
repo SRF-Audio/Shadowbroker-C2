@@ -139,7 +139,8 @@
   "filters": {
     "title": "Data Filters",
     "clear": "Clear",
-    "all": "All"
+    "all": "All",
+    "highlightMatches": "Highlight matches"
   },
   "map": {
     "findLocate": "Find / Locate",

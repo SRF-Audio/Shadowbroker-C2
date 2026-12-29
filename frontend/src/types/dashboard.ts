@@ -1413,6 +1413,8 @@ export interface MaplibreViewerProps {
   /** FLAT (Web Mercator, the default) or GLOBE (3D Earth). */
   projection?: 'FLAT' | 'GLOBE';
   activeFilters?: Record<string, string[]>;
+  filterFitRevision?: number;
+  filterHighlightEnabled?: boolean | null;
   effects?: MapEffects;
   onEntityClick: (entity: SelectedEntity | null) => void;
   flyToLocation: { lat: number; lng: number; zoom?: number; bounds?: [number, number, number, number]; ts?: number } | null;

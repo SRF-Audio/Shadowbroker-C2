@@ -37,6 +37,7 @@ type DashboardPrefsV1 = {
   mapProjection?: string;
   mapProjectionRev?: number;
   filters?: Record<string, string[]>;
+  filterHighlight?: boolean | null;
   layerSectionsExpanded?: Record<string, boolean>;
 };
 
@@ -346,6 +347,15 @@ export function loadActiveFilters(): Record<string, string[]> {
 
 export function saveActiveFilters(filters: Record<string, string[]>): void {
   writeDashboardPrefs({ filters });
+}
+
+export function loadFilterHighlight(): boolean | null {
+  const saved = readDashboardPrefs().filterHighlight;
+  return typeof saved === 'boolean' ? saved : null;
+}
+
+export function saveFilterHighlight(enabled: boolean | null): void {
+  writeDashboardPrefs({ filterHighlight: enabled });
 }
 
 export function getDefaultLayerSectionExpanded(): Record<string, boolean> {

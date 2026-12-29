@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyDynamicLayerInterp } from '@/components/map/applyDynamicLayerInterp';
 import type { DynamicMapLayersResult } from '@/components/map/dynamicMapLayers.worker';
+import { EMPTY_FILTER_MATCHES } from '@/components/map/filterMatches';
 import { MAX_INTERP_SECONDS } from '@/lib/constants';
 
 function pointLayer(
@@ -33,6 +34,7 @@ describe('applyDynamicLayerInterp', () => {
       shipsGeoJSON: null,
       meshtasticGeoJSON: null,
       aprsGeoJSON: null,
+      filterMatches: EMPTY_FILTER_MATCHES,
     };
     expect(applyDynamicLayerInterp(layers, 0)).toBe(layers);
   });
@@ -50,6 +52,7 @@ describe('applyDynamicLayerInterp', () => {
       shipsGeoJSON: null,
       meshtasticGeoJSON: null,
       aprsGeoJSON: null,
+      filterMatches: EMPTY_FILTER_MATCHES,
     };
     const next = applyDynamicLayerInterp(layers, 30);
     const coords = next.commercialFlightsGeoJSON?.features[0].geometry;
@@ -70,6 +73,7 @@ describe('applyDynamicLayerInterp', () => {
       shipsGeoJSON: null,
       meshtasticGeoJSON: null,
       aprsGeoJSON: null,
+      filterMatches: EMPTY_FILTER_MATCHES,
     });
     const lngAt = (dt: number) => {
       const g = applyDynamicLayerInterp(layer(), dt).commercialFlightsGeoJSON?.features[0].geometry;
@@ -96,6 +100,7 @@ describe('applyDynamicLayerInterp', () => {
       shipsGeoJSON: null,
       meshtasticGeoJSON: null,
       aprsGeoJSON: null,
+      filterMatches: EMPTY_FILTER_MATCHES,
     };
     const next = applyDynamicLayerInterp(layers, 30);
     expect(next.commercialFlightsGeoJSON).toBe(layers.commercialFlightsGeoJSON);
