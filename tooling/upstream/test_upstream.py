@@ -17,6 +17,7 @@ def load(name):
 
 clean = load("clean_check")
 body = load("build_body")
+ready = load("ready_check")
 
 ISSUE = """### Problem
 
@@ -353,6 +354,32 @@ class Payload(unittest.TestCase):
         self.assertEqual(data["base"], "main")
         self.assertIs(data["maintainer_can_modify"], False)
         self.assertIs(data["draft"], False)
+
+
+def project_data(pr_status=None, issue_status=None, project=7):
+    def item(status, number=project):
+        return {"project": {"number": number}, "status": {"name": status} if status else None}
+
+    pr_items = [item(pr_status)] if pr_status is not None else []
+    issue_items = [item(issue_status)] if issue_status is not None else [item(None, 3)]
+    return {"data": {"repository": {"pullRequest": {"projectItems": {"nodes": pr_items}, "closingIssuesReferences": {"nodes": [{"number": 5, "projectItems": {"nodes": issue_items}}]}}}}}
+
+
+class ReadyCheck(unittest.TestCase):
+    def test_issue_in_upstream_ready_passes(self):
+        self.assertEqual(ready.verdict(project_data(issue_status="Upstream Ready"), 7), (True, "Status is Upstream Ready"))
+
+    def test_other_statuses_fail_and_are_named(self):
+        self.assertEqual(ready.verdict(project_data(issue_status="Fork Check Live"), 7), (False, "Status is Fork Check Live"))
+
+    def test_item_without_a_status_fails(self):
+        self.assertEqual(ready.verdict(project_data(issue_status=""), 7), (False, "Status is empty"))
+
+    def test_items_of_other_projects_are_ignored(self):
+        self.assertEqual(ready.verdict(project_data(), 7)[0], False)
+
+    def test_the_pr_item_counts_too(self):
+        self.assertTrue(ready.verdict(project_data(pr_status="Upstream Ready"), 7)[0])
 
 
 if __name__ == "__main__":
