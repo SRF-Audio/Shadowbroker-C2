@@ -199,14 +199,14 @@
     {"title": "Select a secondary track on a shift click", "kind": "unclassified", "pr": 482, "fork_issues": []},
     {"title": "Keep the other globe tracks pickable while one is selected", "kind": "unclassified", "pr": 481, "fork_issues": []},
     {"title": "Flag aircraft that are off their scheduled route", "kind": "unclassified", "pr": 480, "fork_issues": [64]},
-    {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484]},
+    {"title": "Measure distance and bearing on the WGS84 ellipsoid", "kind": "unclassified", "pr": 487, "fork_issues": [484], "upstream_branch": "fix/geodesic-distance-upstream", "upstream_pr": 876},
     {"title": "Classify C295, C27J and C212 as cargo", "kind": "unclassified", "pr": 497, "fork_issues": []},
     {"title": "Let a stationary point object be the secondary track", "kind": "unclassified", "pr": 496, "fork_issues": []},
-    {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 492, "fork_issues": [491]},
+    {"title": "Show Meshtastic chat in time order with stable rows", "kind": "fix", "pr": 492, "fork_issues": [491], "upstream_branch": "fix/meshtastic-chat-time-order-upstream", "upstream_pr": 878},
     {"title": "Show the airframe photo for every tracked aircraft", "kind": "fix", "pr": 505, "fork_issues": [503]},
     {"title": "Show non-text Meshtastic packets as labelled rows with a hide toggle", "kind": "fix", "pr": 507, "fork_issues": [506]},
-    {"title": "Pin the Docker base images by digest (upstream clean branch)", "kind": "feature", "pr": 495, "fork_issues": [494]},
-    {"title": "Pin the fake clock origin in the Santa layer test (upstream clean branch)", "kind": "fix", "pr": 490, "fork_issues": [489]},
+    {"title": "Pin the Docker base images by digest (upstream clean branch)", "kind": "feature", "pr": 495, "fork_issues": [494], "upstream_branch": "fix/base-image-digests-upstream", "upstream_pr": 879},
+    {"title": "Pin the fake clock origin in the Santa layer test (upstream clean branch)", "kind": "fix", "pr": 490, "fork_issues": [489], "upstream_branch": "fix/santa-test-clock-origin-upstream", "upstream_pr": 877},
     {"title": "Link the aircraft type to Wikipedia where the code gives one article", "kind": "fix", "pr": 509, "fork_issues": [508]},
     {"title": "Show primary and secondary bullseyes in the toolbar", "kind": "unclassified", "pr": 483, "fork_issues": []},
     {"title": "Publish the Helm chart to ghcr as an OCI chart", "kind": "unclassified", "pr": 515, "fork_issues": []},
@@ -219,6 +219,13 @@
     {"title": "Deploy merged images by committing their tags to utility-scripts", "kind": "unclassified", "pr": 524, "fork_issues": []},
     {"title": "Show why a deploy pin step failed", "kind": "unclassified", "pr": 527, "fork_issues": []},
     {"title": "Build both architectures at once and skip the main CI re-run on an identical tree", "kind": "unclassified", "pr": 525, "fork_issues": []},
-    {"title": "Gate upstream submissions on Status Upstream Ready instead of a tick box", "kind": "unclassified", "pr": 534, "fork_issues": []}
+    {"title": "Gate upstream submissions on Status Upstream Ready instead of a tick box", "kind": "unclassified", "pr": 534, "fork_issues": []},
+    {"title": "Serve intel tags as a list from the live plane-alert-db source", "kind": "feature", "pr": 550, "fork_issues": [423]},
+    {"title": "Add operator memory diagnostics for the backend", "kind": "feature", "pr": 549, "fork_issues": [548]},
+    {"title": "Move flights and ships from their own position time", "kind": "fix", "pr": 547, "fork_issues": [544]},
+    {"title": "Render the confirm and Kiwi SDR consent dialogs at page level", "kind": "fix", "pr": 546, "fork_issues": [543]},
+    {"title": "Clear the remaining eslint warnings in 23 frontend files", "kind": "fix", "pr": 545, "fork_issues": [542]},
+    {"title": "Serve readable satellite mission labels and colors from the backend", "kind": "fix", "pr": 541, "fork_issues": [536]},
+    {"title": "Tag market tickers by asset class and merge quotes instead of overwriting them", "kind": "feature", "pr": 539, "fork_issues": [434, 537]}
   ]
 }
