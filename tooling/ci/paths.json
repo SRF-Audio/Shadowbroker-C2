@@ -7,6 +7,7 @@
     ".github/dependabot.yml",
     ".github/pull_request_template.md",
     ".github/workflows/upstream-pr.yml",
+    ".github/workflows/upstream-start.yml",
     ".github/workflows/fork-release.yml",
     ".github/workflows/deploy-pins.yml",
     ".gitlab-ci.yml",
