@@ -35,6 +35,19 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: python3 -I tooling/ci/changed_paths.py --event "${{ github.event_name }}" --before "$BEFORE"
 
+  upstream-content:
+    runs-on: rainsong-shadowbroker-quick
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Upstream changes are in main by content
+        run: python3 -I tooling/upstream/content_sync.py --main HEAD --upstream origin/upstream-main
+
   no-comments:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
