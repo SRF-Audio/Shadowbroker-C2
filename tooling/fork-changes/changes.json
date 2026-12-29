@@ -212,12 +212,13 @@
     {"title": "Publish the Helm chart to ghcr as an OCI chart", "kind": "unclassified", "pr": 515, "fork_issues": []},
     {"title": "Keep selection labels from overlapping", "kind": "unclassified", "pr": 500, "fork_issues": []},
     {"title": "Fit the toolbar between the side panels, move Swap above it, fix filter dialogs", "kind": "unclassified", "pr": 513, "fork_issues": []},
-    {"title": "Fit the bottom toolbar between the side panels (upstream branch)", "kind": "unclassified", "pr": 519, "fork_issues": []},
+    {"title": "Fit the bottom toolbar between the side panels (upstream branch)", "kind": "fix", "pr": 519, "fork_issues": [], "upstream_branch": "fix/toolbar-fit-upstream", "upstream_pr": 872},
     {"title": "Show an upstream PR as in review when only the fork issue lacks a priority", "kind": "unclassified", "pr": 517, "fork_issues": []},
     {"title": "Name bullseye readout rows by track and add clear-both menus", "kind": "unclassified", "pr": 522, "fork_issues": []},
-    {"title": "Render the advanced filter dialog at page level (upstream branch)", "kind": "unclassified", "pr": 520, "fork_issues": []},
+    {"title": "Render the advanced filter dialog at page level (upstream branch)", "kind": "fix", "pr": 520, "fork_issues": [], "upstream_branch": "fix/filter-dialog-portal-upstream", "upstream_pr": 873},
     {"title": "Deploy merged images by committing their tags to utility-scripts", "kind": "unclassified", "pr": 524, "fork_issues": []},
     {"title": "Show why a deploy pin step failed", "kind": "unclassified", "pr": 527, "fork_issues": []},
-    {"title": "Build both architectures at once and skip the main CI re-run on an identical tree", "kind": "unclassified", "pr": 525, "fork_issues": []}
+    {"title": "Build both architectures at once and skip the main CI re-run on an identical tree", "kind": "unclassified", "pr": 525, "fork_issues": []},
+    {"title": "Gate upstream submissions on Status Upstream Ready instead of a tick box", "kind": "unclassified", "pr": 534, "fork_issues": []}
   ]
 }
