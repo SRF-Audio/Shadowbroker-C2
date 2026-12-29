@@ -186,11 +186,14 @@ import {
 import { makeSatSvg, makeISSSvg, makeTrainSvg } from '@/components/map/icons/SatelliteIcons';
 import { makeUfoSvg, makeUfoClusterSvg, makeWaterDropSvg, makeWaterDropClusterSvg } from '@/components/map/icons/OverlayIcons';
 import { EMPTY_FC } from '@/components/map/mapConstants';
+import HoverQuickView, { type HoverQuickViewHandle } from '@/components/map/HoverQuickView';
+import { summarizeHover, withModelHit } from '@/components/map/hoverSummary';
 import { useImperativeSource } from '@/components/map/hooks/useImperativeSource';
 import { useDynamicMapLayersWorker } from '@/components/map/hooks/useDynamicMapLayersWorker';
 import { useStaticMapLayersWorker } from '@/components/map/hooks/useStaticMapLayersWorker';
 import { applyDynamicLayerInterp } from '@/components/map/applyDynamicLayerInterp';
 import { filterShipsByActiveFilters } from '@/components/map/shipFilters';
+import { hasHit, hitRadiusFor, maxHitRadius, pickNearestFeature } from '@/components/map/trackPicker';
 import { shipsWithIcons, trackedFlightsWithIcons } from '@/components/map/labelSubjects';
 import {
   ClusterCountLabels,
@@ -2861,19 +2864,83 @@ const MaplibreViewer = ({
   useImperativeSource(mapForHook, 'predictive-path', predictiveGeoJSON, 40);
   useImperativeSource(mapForHook, 'proximity-rings', ringsForMap, 60);
 
+  const hoverQuickViewRef = useRef<HoverQuickViewHandle | null>(null);
+  const hoverSuppressed =
+    isMapInteracting ||
+    Boolean(measureMode) ||
+    pinPlacementMode ||
+    sarAoiDropMode ||
+    Boolean(pendingPin) ||
+    Boolean(openPinDetailId);
+  const hoverSuppressedRef = useRef(hoverSuppressed);
+  useEffect(() => {
+    hoverSuppressedRef.current = hoverSuppressed;
+    if (hoverSuppressed) hoverQuickViewRef.current?.update(null);
+  }, [hoverSuppressed]);
+
+  const interactiveLayerIdsRef = useRef<string[]>([]);
+  useEffect(() => {
+    interactiveLayerIdsRef.current = activeInteractiveLayerIds;
+  });
+  const [hoverCursor, setHoverCursor] = useState<string | undefined>(undefined);
+  const hoverFrameRef = useRef<number | null>(null);
+
+  const pickTrackAt = useCallback((point: { x: number; y: number }) => {
+    const map = mapRef.current?.getMap();
+    if (!map) return null;
+    const layers = interactiveLayerIdsRef.current.filter((id) => map.getLayer(id));
+    if (layers.length === 0) return null;
+    const radius = maxHitRadius(layers);
+    const features = map.queryRenderedFeatures(
+      [
+        [point.x - radius, point.y - radius],
+        [point.x + radius, point.y + radius],
+      ],
+      { layers },
+    );
+    return pickNearestFeature(features, point, (lngLat) => map.project(lngLat))?.feature ?? null;
+  }, []);
+
+  const setHoverRing = useCallback((feature: ReturnType<typeof pickTrackAt>) => {
+    const source = mapRef.current?.getMap().getSource('hover-ring') as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (!source) return;
+    if (!feature || feature.geometry.type !== 'Point') {
+      source.setData(EMPTY_FC);
+      return;
+    }
+    source.setData({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { r: hitRadiusFor(feature.layer?.id) * 0.75 },
+          geometry: feature.geometry,
+        },
+      ],
+    });
+  }, []);
+
   const handleMouseMove = useCallback(
     (evt: MapLayerMouseEvent) => {
       if (onMouseCoords) onMouseCoords({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
-      // 3D satellites and aircraft are not map features, so set the pointer for them here.
-      // Skipped while dragging or animating: no hover to show, and it saves a pick per move.
-      if (isGlobe && !evt.originalEvent.buttons && !evt.target.isMoving()) {
-        const hit = altitudeLayerRef.current?.pick(evt.point.x, evt.point.y);
-        const canvas = evt.target.getCanvas();
-        if (hit) canvas.style.cursor = 'pointer';
-        else if (canvas.style.cursor === 'pointer' && !evt.features?.length) canvas.style.cursor = '';
-      }
+      const idle = !evt.originalEvent.buttons && !evt.target.isMoving();
+      const modelHit = isGlobe && idle ? altitudeLayerRef.current?.pick(evt.point.x, evt.point.y) : null;
+      const summary = hoverSuppressedRef.current
+        ? null
+        : summarizeHover(withModelHit(evt.features, modelHit?.props));
+      hoverQuickViewRef.current?.update(summary ? { x: evt.point.x, y: evt.point.y, summary } : null);
+      if (hoverFrameRef.current !== null) cancelAnimationFrame(hoverFrameRef.current);
+      const point = evt.point;
+      hoverFrameRef.current = requestAnimationFrame(() => {
+        hoverFrameRef.current = null;
+        const picked = idle ? pickTrackAt(point) : null;
+        setHoverRing(picked);
+        setHoverCursor(picked || modelHit ? 'pointer' : undefined);
+      });
     },
-    [onMouseCoords, isGlobe],
+    [onMouseCoords, isGlobe, pickTrackAt, setHoverRing],
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2927,6 +2994,8 @@ const MaplibreViewer = ({
           updateBounds();
         }}
         onMouseMove={handleMouseMove}
+        onMouseOut={() => hoverQuickViewRef.current?.update(null)}
+        cursor={hoverCursor}
         onContextMenu={(evt) => {
           evt.preventDefault();
           onRightClick?.({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
@@ -2969,8 +3038,12 @@ const MaplibreViewer = ({
             return;
           }
           // AI Intel pin click → open detail popup (takes precedence over entity selection)
-          if (e.features && e.features.length > 0) {
-            const aiPin = e.features.find(
+          const picked = pickTrackAt(e.point);
+          const hitFeatures = picked
+            ? [picked, ...(e.features ?? []).filter((f) => f !== picked)]
+            : e.features;
+          if (hasHit(hitFeatures)) {
+            const aiPin = hitFeatures.find(
               (f) => f.layer?.id === 'ai-intel-pin-layer' && !(f.properties as Record<string, unknown> | null)?.cluster,
             );
             if (aiPin && aiPin.properties?.id) {
@@ -2991,9 +3064,7 @@ const MaplibreViewer = ({
           const directPick = isGlobe ? altitudeLayerRef.current?.pick(e.point.x, e.point.y, 0, true) : null;
           const altitudePick =
             isGlobe && !groundStory ? altitudeLayerRef.current?.pick(e.point.x, e.point.y) : directPick;
-          if (selectedEntity) {
-            onEntityClick?.(null);
-          } else if (altitudePick) {
+          if (altitudePick) {
             const props = altitudePick.props as Record<string, string | number | undefined>;
             onEntityClick?.({
               id: props.id as string | number,
@@ -3002,18 +3073,18 @@ const MaplibreViewer = ({
               media_url: props.media_url as string | undefined,
               extra: props,
             });
-          } else if (e.features && e.features.length > 0) {
+          } else if (hasHit(hitFeatures)) {
             // SAR AOI fill spans large polygons (often hundreds of km wide)
             // and renders above entity layers. If an entity (flight, ship,
             // SDR receiver, etc.) is also under the cursor, prefer it — the
             // AOI should only win when the user clicks empty space inside it.
-            const nonAoiFeature = e.features.find(
+            const nonAoiFeature = hitFeatures.find(
               (f) => f.layer?.id !== 'sar-aois-fill',
             );
-            const storyFeature = e.features.find(
+            const storyFeature = hitFeatures.find(
               (f) => f.layer?.id === 'news-ground-layer' || f.layer?.id === 'telegram-osint-layer',
             );
-            const feature = storyFeature ?? nonAoiFeature ?? e.features[0];
+            const feature = storyFeature ?? nonAoiFeature ?? hitFeatures[0];
             const props = feature.properties || {};
 
             // If the clicked feature is a cluster, zoom into it instead of selecting an entity
@@ -3061,6 +3132,19 @@ const MaplibreViewer = ({
             aircraft, ships, clusters or any other data layer that mounts later. */}
         <Source id="sb-imagery-anchor" type="geojson" data={EMPTY_FC}>
           <Layer id="sb-imagery-anchor" type="circle" paint={{ 'circle-radius': 0, 'circle-opacity': 0 }} />
+        </Source>
+        <Source id="hover-ring" type="geojson" data={EMPTY_FC}>
+          <Layer
+            id="hover-ring-layer"
+            type="circle"
+            paint={{
+              'circle-radius': ['get', 'r'],
+              'circle-color': 'rgba(0, 0, 0, 0)',
+              'circle-stroke-width': 2,
+              'circle-stroke-color': '#45d8ff',
+              'circle-stroke-opacity': 0.9,
+            }}
+          />
         </Source>
         {/* Esri World Imagery — high-res static satellite (zoom 0-18+) */}
         {activeLayers.highres_satellite && (
@@ -7981,6 +8065,7 @@ const MaplibreViewer = ({
         <SantaSeason map={mapForHook?.getMap() ?? null} clicksPassThrough={Boolean(measureMode || sarAoiDropMode || pinPlacementMode)} />
       </Map>
       )}
+      <HoverQuickView ref={hoverQuickViewRef} />
     </div>
   );
 };
