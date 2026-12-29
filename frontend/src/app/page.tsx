@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target, Clock } from
 import WorldviewLeftPanel from '@/components/WorldviewLeftPanel';
 
 import NewsFeed from '@/components/NewsFeed';
-import MarketsPanel from '@/components/MarketsPanel';
 import FilterPanel from '@/components/FilterPanel';
 import FindLocateBar from '@/components/FindLocateBar';
 import TopRightControls from '@/components/TopRightControls';
@@ -185,7 +184,6 @@ export default function Dashboard() {
   const [legendOpen, setLegendOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [terminalLaunchToken, setTerminalLaunchToken] = useState(0);
   const [infonetOpen, setInfonetOpen] = useState(false);
   const [meshChatLaunchRequest, setMeshChatLaunchRequest] = useState<{
     tab: 'infonet' | 'meshtastic' | 'dms';
@@ -205,13 +203,7 @@ export default function Dashboard() {
   const [sarAoiEditorOpen, setSarAoiEditorOpen] = useState(false);
   const [sarAoiDropMode, setSarAoiDropMode] = useState(false);
   const [sarAoiDroppedCoords, setSarAoiDroppedCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const sarAoiListChangedRef = useRef(0);
   const [sarAoiListVersion, setSarAoiListVersion] = useState(0);
-
-  const openMeshTerminal = useCallback(() => {
-    setTerminalOpen(true);
-    setTerminalLaunchToken((prev) => prev + 1);
-  }, []);
 
   const openInfonet = useCallback(() => {
     setInfonetOpen(true);
@@ -499,9 +491,6 @@ export default function Dashboard() {
     [launchMeshChatTab],
   );
 
-  // Right panel: which panel is "focused" (expanded). null = none focused, all normal.
-  const [rightFocusedPanel, setRightFocusedPanel] = useState<string | null>(null);
-
   // Auto-expand Data Layers when user starts tracking an SDR/Scanner
   useEffect(() => {
     if (trackedSdr || trackedScanner) {
@@ -553,6 +542,9 @@ export default function Dashboard() {
     [effects, activeStyle],
   );
 
+  const [pinsVersion, setPinsVersion] = useState(0);
+  const handlePinsChanged = useCallback(() => setPinsVersion((v) => v + 1), []);
+
   const [flyToLocation, setFlyToLocation] = useState<{
     lat: number;
     lng: number;
@@ -566,6 +558,13 @@ export default function Dashboard() {
       setFlyToLocation({ lat, lng, ...(zoom === undefined ? {} : { zoom }), ts: Date.now() }),
     [],
   );
+
+  const [pinSelectRequest, setPinSelectRequest] = useState<{ id: string; ts: number } | null>(null);
+
+  const handleSelectPin = useCallback((id: string) => {
+    setSelectedEntity(null);
+    setPinSelectRequest({ id, ts: Date.now() });
+  }, []);
 
   const handleExpandEntityGraph = useCallback(() => {
     if (isEntityGraphEligible(selectedEntity)) setShowEntityGraph(true);
@@ -692,6 +691,8 @@ export default function Dashboard() {
             onEntityClick={setSelectedEntity}
             selectedEntity={selectedEntity}
             flyToLocation={flyToLocation}
+            pinSelectRequest={pinSelectRequest}
+            pinsVersion={pinsVersion}
             gibsDate={gibsDate}
             gibsOpacity={gibsOpacity}
             sentinelDate={sentinelDate}
@@ -867,6 +868,8 @@ export default function Dashboard() {
                         <AIIntelPanel
                           embedded
                           onFlyTo={handleFlyTo}
+                          onSelectPin={handleSelectPin}
+                          onPinsChanged={handlePinsChanged}
                           pinPlacementMode={pinPlacementMode}
                           onPinPlacementModeChange={setPinPlacementMode}
                         />
@@ -955,7 +958,7 @@ export default function Dashboard() {
 
               {/* EVENT TIMELINE */}
               {secondaryBootReady && (
-                <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'predictions' ? 'hidden' : ''}`}>
+                <div className="flex-shrink-0">
                   <ErrorBoundary name="TimelinePanel">
                     <TimelinePanel />
                   </ErrorBoundary>
@@ -963,7 +966,7 @@ export default function Dashboard() {
               )}
 
               {/* DATA FILTERS */}
-              <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'filters' ? 'hidden' : ''}`}>
+              <div className="flex-shrink-0">
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
@@ -975,7 +978,7 @@ export default function Dashboard() {
               </div>
 
               {/* BOTTOM RIGHT - NEWS FEED (fills remaining space) */}
-              <div className={`flex-1 min-h-[300px] flex flex-col ${rightFocusedPanel ? 'hidden' : ''}`}>
+              <div className="flex-1 min-h-[300px] flex flex-col">
                 <ErrorBoundary name="NewsFeed">
                   <NewsFeed
                     selectedEntity={selectedEntity}
@@ -1327,7 +1330,6 @@ export default function Dashboard() {
         {/* MESH TERMINAL */}
         <MeshTerminal
           isOpen={terminalOpen}
-          launchToken={terminalLaunchToken}
           onClose={() => setTerminalOpen(false)}
           onDmCount={setDmCount}
           onSettingsClick={() => setSettingsOpen(true)}
