@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DependencyList } from 'react';
+import { useChangeToken, useLatest } from '@/components/map/hooks/useChangeToken';
 import type {
   DynamicMapLayersBuildPayload,
   DynamicMapLayersDataPayload,
@@ -93,6 +94,10 @@ export function useDynamicMapLayersWorker(
   buildDeps: DependencyList,
 ): DynamicMapLayersResult {
   const [result, setResult] = useState<DynamicMapLayersResult>(EMPTY_RESULT);
+  const dataToken = useChangeToken(dataDeps);
+  const buildToken = useChangeToken(buildDeps);
+  const dataPayloadRef = useLatest(dataPayload);
+  const buildPayloadRef = useLatest(buildPayload);
   const [syncVersion, setSyncVersion] = useState(0);
   const syncVersionRef = useRef(0);
   const requestVersionRef = useRef(0);
@@ -107,7 +112,7 @@ export function useDynamicMapLayersWorker(
     callWorker({
       id,
       action: 'sync_and_build_dynamic_layers',
-      payload: { data: dataPayload, build: buildPayload },
+      payload: { data: dataPayloadRef.current, build: buildPayloadRef.current },
     })
       .then((next) => {
         if (!cancelled) {
@@ -127,7 +132,7 @@ export function useDynamicMapLayersWorker(
     return () => {
       cancelled = true;
     };
-  }, dataDeps);
+  }, [dataToken, dataPayloadRef, buildPayloadRef]);
 
   useEffect(() => {
     if (!hasSyncedRef.current) return;
@@ -135,7 +140,7 @@ export function useDynamicMapLayersWorker(
     const requestVersion = ++requestVersionRef.current;
     const id = `mapw_build_${Date.now()}_${reqCounter++}`;
 
-    callWorker({ id, action: 'build_dynamic_layers', payload: buildPayload })
+    callWorker({ id, action: 'build_dynamic_layers', payload: buildPayloadRef.current })
       .then((next) => {
         if (!cancelled && requestVersion === requestVersionRef.current) {
           setResult(next);
@@ -150,7 +155,7 @@ export function useDynamicMapLayersWorker(
     return () => {
       cancelled = true;
     };
-  }, [syncVersion, ...buildDeps]);
+  }, [syncVersion, buildToken, buildPayloadRef]);
 
   return result;
 }

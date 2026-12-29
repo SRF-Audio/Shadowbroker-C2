@@ -37,7 +37,13 @@ export interface FlightBase {
   dest_name?: string;
   trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
   holding?: boolean;
-  emissions?: { fuel_gph: number; co2_kg_per_hour: number };
+  emissions?: {
+    fuel_gph: number;
+    co2_kg_per_hour: number;
+    observed_seconds?: number;
+    fuel_gallons_burned?: number;
+    co2_kg_emitted?: number;
+  };
 }
 
 export interface CommercialFlight extends FlightBase {
@@ -702,6 +708,7 @@ export interface NewsArticle {
   alertKey?: string;
   published?: string;
   articles?: NewsArticle[];
+  cluster_count?: number;
   prediction_odds?: {
     title: string;
     polymarket_pct: number | null;

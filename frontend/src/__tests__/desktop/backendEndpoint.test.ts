@@ -8,7 +8,7 @@
  * - Does NOT hardcode :8000
  */
 
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
 
 describe('getBackendEndpoint', () => {
   const originalWindow = globalThis.window;

@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 
 import { API_BASE } from '@/lib/api';
 import { exportWormholeDmInvite } from '@/mesh/wormholeIdentityClient';
+import ExternalImage from '@/components/ExternalImage';
 
 interface ProfileViewProps {
   onBack: () => void;
@@ -460,7 +461,7 @@ export default function ProfileView({ onBack, persona, isCitizen, nodeId, public
                   QR Invite
                 </div>
                 <div className="flex flex-col items-center gap-3">
-                  <img
+                  <ExternalImage
                     src={dmInviteQrSrc}
                     alt="Signed DM invite QR"
                     className="w-[320px] max-w-full border border-gray-800 bg-black p-3"

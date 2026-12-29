@@ -352,12 +352,18 @@ function dmAddressShortShareText(address: LocalDmAddress): string {
   return String(address.handle || '').trim();
 }
 
-function dmAddressStatusLabel(address: LocalDmAddress): string {
-  return dmAddressShareText(address) ? 'Signed invite ready' : 'Legacy handle only';
+interface DetectedBarcode {
+  rawValue?: string;
 }
 
-function dmAddressDisplayId(address: LocalDmAddress): string {
-  return shortHandle(address.handle || address.trustFingerprint || address.id);
+interface BarcodeDetectorInstance {
+  detect(source: HTMLVideoElement): Promise<DetectedBarcode[]>;
+}
+
+type BarcodeDetectorConstructor = new (options: { formats: string[] }) => BarcodeDetectorInstance;
+
+function dmAddressStatusLabel(address: LocalDmAddress): string {
+  return dmAddressShareText(address) ? 'Signed invite ready' : 'Legacy handle only';
 }
 
 function isLikelyRawDmLookupHandle(value: string): boolean {
@@ -1125,7 +1131,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
       return;
     }
 
-    const DetectorCtor = (window as Window & { BarcodeDetector?: any }).BarcodeDetector;
+    const DetectorCtor = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
     if (!DetectorCtor || !navigator.mediaDevices?.getUserMedia) {
       setInviteScanStatus('QR scan is unavailable in this browser. Paste the signed invite JSON instead.');
       return;
@@ -1337,6 +1343,8 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
     composeRecipient && requiresVerifiedFirstContact(composeRecipientContact),
   );
 
+  const identityNodeId = identity?.nodeId || '';
+
   const buildInboundMail = useCallback(
     async (
       envelope: DmMessageEnvelope,
@@ -1358,7 +1366,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             senderSeal,
             knownContact.dhPubKey,
             knownContact,
-            identity?.nodeId || '',
+            identityNodeId,
             envelope.msg_id,
           );
           if (resolved && shouldPromoteRecoveredSenderForKnownContact(resolved, contactId)) {
@@ -1377,7 +1385,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
                 senderSeal,
                 consent.dh_pub_key,
                 undefined,
-                identity?.nodeId || '',
+                identityNodeId,
                 envelope.msg_id,
               );
               if (resolved && shouldPromoteRecoveredSenderForBootstrap(resolved)) {
@@ -1410,7 +1418,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             kind: 'system',
             direction: 'inbound',
             senderId,
-            recipientId: identity?.nodeId || '',
+            recipientId: identityNodeId,
             subject: 'Encrypted message could not be opened',
             body: 'This message reached your inbox, but the local client could not decrypt it.',
             timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1440,7 +1448,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             kind: 'system',
             direction: 'inbound',
             senderId,
-            recipientId: identity?.nodeId || '',
+            recipientId: identityNodeId,
             subject: 'Shared alias rotated',
             body: `${displayNameForPeer(senderId, getContacts())} rotated the pairwise alias for future mail.`,
             timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1467,7 +1475,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             kind: 'system',
             direction: 'inbound',
             senderId,
-            recipientId: identity?.nodeId || '',
+            recipientId: identityNodeId,
             subject: 'Contact request accepted',
             body: `${displayNameForPeer(senderId, getContacts())} accepted your secure mail request.`,
             timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1486,7 +1494,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
             kind: 'system',
             direction: 'inbound',
             senderId,
-            recipientId: identity?.nodeId || '',
+            recipientId: identityNodeId,
             subject: 'Contact request denied',
             body: `${displayNameForPeer(senderId, getContacts())} declined your secure mail request.`,
             timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1506,7 +1514,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
           kind: 'mail',
           direction: 'inbound',
           senderId,
-          recipientId: identity?.nodeId || '',
+          recipientId: identityNodeId,
           subject: decoded.subject,
           body: decoded.body,
           timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1573,7 +1581,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
           kind: 'system',
           direction: 'inbound',
           senderId,
-          recipientId: identity?.nodeId || '',
+          recipientId: identityNodeId,
           subject: 'Contact request accepted',
           body: `${displayNameForPeer(senderId, getContacts())} accepted your secure mail request.`,
           timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1593,7 +1601,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
           kind: 'system',
           direction: 'inbound',
           senderId: senderId || 'unknown',
-          recipientId: identity?.nodeId || '',
+          recipientId: identityNodeId,
           subject: 'Contact request denied',
           body: `${displayNameForPeer(senderId || 'unknown', getContacts())} declined your secure mail request.`,
           timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1613,7 +1621,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
           kind: 'request',
           direction: 'inbound',
           senderId: senderId || 'sealed:unknown',
-          recipientId: identity?.nodeId || '',
+          recipientId: identityNodeId,
           subject:
             consent?.kind === 'contact_offer'
               ? `Contact request from ${displayNameForPeer(senderId || 'unknown', getContacts())}`
@@ -1649,7 +1657,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
         kind: 'system',
         direction: 'inbound',
         senderId: senderId || 'unknown',
-        recipientId: identity?.nodeId || '',
+        recipientId: identityNodeId,
         subject: 'Encrypted item received',
         body: 'A secure payload reached your mailbox, but it did not match the current mail or contact request formats.',
         timestamp: Number(envelope.timestamp || Math.floor(Date.now() / 1000)),
@@ -1660,7 +1668,7 @@ export default function MessagesView({ onBack, onOpenDeadDrop }: MessagesViewPro
         locked: true,
       };
     },
-    [identity?.nodeId, secureRequired],
+    [identityNodeId, secureRequired],
   );
 
   const pollHasMoreRef = useRef(false);

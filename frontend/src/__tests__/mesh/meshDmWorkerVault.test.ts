@@ -128,7 +128,7 @@ function makeDb(name: string, record: DbRecord): IDBDatabase {
       }
       return {} as IDBObjectStore;
     },
-    transaction(storeName: string | string[]) {
+    transaction() {
       return makeTransaction(record);
     },
     close() {

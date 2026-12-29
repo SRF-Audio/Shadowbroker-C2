@@ -14,7 +14,6 @@ import {
   decryptBrowserGateMessages,
   forgetBrowserGateState,
   getBrowserGateCryptoFailureReason,
-  postBrowserGateMessage,
   syncBrowserGateState,
 } from '@/mesh/meshGateWorkerClient';
 import type { LegacyCompatibilitySnapshot } from '@/mesh/wormholeCompatibility';
@@ -978,7 +977,7 @@ export async function prepareWormholeInteractiveLane(
 }
 
 async function ensureWormholeReadyForGateLifecycle(): Promise<void> {
-  let runtime = await fetchWormholeState(true).catch(() => null);
+  const runtime = await fetchWormholeState(true).catch(() => null);
   if (runtime?.ready && wormholeTransportTierSatisfied(transportTierFromRuntime(runtime), 'private_control_only')) {
     return;
   }

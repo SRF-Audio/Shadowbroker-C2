@@ -154,7 +154,9 @@ function readDashboardPrefs(): DashboardPrefsV1 {
 function writeDashboardPrefs(patch: Omit<DashboardPrefsV1, 'version'>): void {
   if (typeof window === 'undefined') return;
   try {
-    const { version: _version, ...current } = readDashboardPrefs();
+    const current = Object.fromEntries(
+      Object.entries(readDashboardPrefs()).filter(([key]) => key !== 'version'),
+    );
     localStorage.setItem(
       DASHBOARD_PREFS_STORAGE_KEY,
       JSON.stringify({
@@ -288,7 +290,9 @@ export function saveActiveLayers(layers: ActiveLayers): void {
 export function clearActiveLayersPreference(): void {
   if (typeof window === 'undefined') return;
   try {
-    const { version: _version, layers: _layers, ...rest } = readDashboardPrefs();
+    const rest = Object.fromEntries(
+      Object.entries(readDashboardPrefs()).filter(([key]) => key !== 'version' && key !== 'layers'),
+    );
     localStorage.setItem(
       DASHBOARD_PREFS_STORAGE_KEY,
       JSON.stringify({ version: DASHBOARD_PREFS_VERSION, ...rest }),

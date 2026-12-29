@@ -2786,7 +2786,7 @@ export default function MeshTerminal({ isOpen, launchToken = 0, onClose, onDmCou
       });
       try {
         const prepared = await prepareWormholeInteractiveLane({ bootstrapIdentity: true });
-        let runtime = await refreshPrivateLaneRuntime();
+        const runtime = await refreshPrivateLaneRuntime();
         setWormholeSecureRequired(Boolean(prepared.settingsEnabled || runtime.secureRequired));
         setWormholeReadyState(Boolean(runtime.ready || prepared.ready));
 
