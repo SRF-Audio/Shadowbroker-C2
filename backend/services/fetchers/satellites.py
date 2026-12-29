@@ -39,6 +39,7 @@ def _gmst(jd_ut1):
 
 
 _MISSION_LABELS = {
+    "military": "🔴 MILITARY",
     "military_recon": "🔴 MILITARY RECON",
     "military_sar": "🔴 MILITARY SAR",
     "military_comms": "🔴 MILITARY COMMS",
@@ -47,6 +48,11 @@ _MISSION_LABELS = {
     "navigation": "🔵 NAVIGATION",
     "early_warning": "🟣 EARLY WARNING",
     "commercial_imaging": "🟢 COMMERCIAL IMAGING",
+    "commercial_rf": "📡 COMMERCIAL RF",
+    "earth_observation": "🌍 EARTH OBSERVATION",
+    "weather": "🌦️ WEATHER",
+    "science": "🔬 SCIENCE",
+    "general": "⚪ GENERAL",
     "space_station": "🏠 SPACE STATION",
     "starlink": "🌐 STARLINK",
     "constellation": "🌐 CONSTELLATION",
@@ -72,7 +78,7 @@ _MISSION_DEFAULT_COLOR = "#aaaaaa"
 def _apply_mission_display(sats: list[dict]) -> list[dict]:
     for sat in sats:
         mission = sat.get("mission") or "general"
-        sat["mission_label"] = _MISSION_LABELS.get(mission, f"⚪ {mission.upper()}")
+        sat["mission_label"] = _MISSION_LABELS.get(mission, f"⚪ {mission.replace('_', ' ').upper()}")
         sat["color"] = _MISSION_COLORS.get(mission, _MISSION_DEFAULT_COLOR)
     return sats
 
