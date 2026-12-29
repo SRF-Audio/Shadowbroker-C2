@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target } from 'lucid
 import WorldviewLeftPanel from '@/components/WorldviewLeftPanel';
 
 import NewsFeed from '@/components/NewsFeed';
-import MarketsPanel from '@/components/MarketsPanel';
 import FilterPanel from '@/components/FilterPanel';
 import FindLocateBar from '@/components/FindLocateBar';
 import TopRightControls from '@/components/TopRightControls';
@@ -65,6 +64,8 @@ import { useFeedHealth } from '@/hooks/useFeedHealth';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
+import { LayerSyncNotice } from '@/components/LayerSyncNotice';
+import { useLayerSyncNotice } from '@/hooks/useLayerSyncNotice';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
 import { useAlertToasts } from '@/hooks/useAlertToasts';
 import { useWatchlist } from '@/hooks/useWatchlist';
@@ -185,7 +186,6 @@ export default function Dashboard() {
   const [legendOpen, setLegendOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [terminalLaunchToken, setTerminalLaunchToken] = useState(0);
   const [infonetOpen, setInfonetOpen] = useState(false);
   const [meshChatLaunchRequest, setMeshChatLaunchRequest] = useState<{
     tab: 'infonet' | 'meshtastic' | 'dms';
@@ -205,13 +205,7 @@ export default function Dashboard() {
   const [sarAoiEditorOpen, setSarAoiEditorOpen] = useState(false);
   const [sarAoiDropMode, setSarAoiDropMode] = useState(false);
   const [sarAoiDroppedCoords, setSarAoiDroppedCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const sarAoiListChangedRef = useRef(0);
   const [sarAoiListVersion, setSarAoiListVersion] = useState(0);
-
-  const openMeshTerminal = useCallback(() => {
-    setTerminalOpen(true);
-    setTerminalLaunchToken((prev) => prev + 1);
-  }, []);
 
   const openInfonet = useCallback(() => {
     setInfonetOpen(true);
@@ -403,6 +397,11 @@ export default function Dashboard() {
   // After the POST completes, dispatch a custom event so useDataPolling immediately
   // refetches slow-tier data — this makes toggled layers (power plants, GDELT, etc.)
   // appear instantly instead of waiting up to 120 seconds.
+  const {
+    visible: layerSyncNoticeVisible,
+    reportStatus: reportLayerSyncStatus,
+    dismiss: dismissLayerSyncNotice,
+  } = useLayerSyncNotice();
   const layersTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialLayerSyncRef = useRef(false);
   useEffect(() => {
@@ -413,10 +412,9 @@ export default function Dashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ layers: activeLayers }),
       }).then((response) => {
-        // Shared dashboards can view public layers without controlling the
-        // server's fetchers or authenticated integrations.
-        if (response.status === 401 || response.status === 403) return;
-        if (!response.ok) throw new Error(`Layer sync failed (${response.status})`);
+        const outcome = reportLayerSyncStatus(response.status, triggerRefetch);
+        if (outcome === 'refused') return;
+        if (outcome === 'failed') throw new Error(`Layer sync failed (${response.status})`);
         if (triggerRefetch) {
           window.dispatchEvent(new Event(LAYER_TOGGLE_EVENT));
         }
@@ -434,7 +432,7 @@ export default function Dashboard() {
     return () => {
       if (layersTimerRef.current) clearTimeout(layersTimerRef.current);
     };
-  }, [activeLayers, secondaryBootReady, layerPrefsHydrated]);
+  }, [activeLayers, secondaryBootReady, layerPrefsHydrated, reportLayerSyncStatus]);
 
   // Poll for backend layer overrides so an agent can switch an overlay on
   // without the operator reloading. Overrides carry a TTL server-side, so a
@@ -493,9 +491,6 @@ export default function Dashboard() {
     },
     [launchMeshChatTab],
   );
-
-  // Right panel: which panel is "focused" (expanded). null = none focused, all normal.
-  const [rightFocusedPanel, setRightFocusedPanel] = useState<string | null>(null);
 
   // Auto-expand Data Layers when user starts tracking an SDR/Scanner
   useEffect(() => {
@@ -949,7 +944,7 @@ export default function Dashboard() {
 
               {/* EVENT TIMELINE */}
               {secondaryBootReady && (
-                <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'predictions' ? 'hidden' : ''}`}>
+                <div className="flex-shrink-0">
                   <ErrorBoundary name="TimelinePanel">
                     <TimelinePanel />
                   </ErrorBoundary>
@@ -957,7 +952,7 @@ export default function Dashboard() {
               )}
 
               {/* DATA FILTERS */}
-              <div className={`flex-shrink-0 ${rightFocusedPanel && rightFocusedPanel !== 'filters' ? 'hidden' : ''}`}>
+              <div className="flex-shrink-0">
                 <ErrorBoundary name="FilterPanel">
                   <FilterPanel
                     activeFilters={activeFilters}
@@ -969,7 +964,7 @@ export default function Dashboard() {
               </div>
 
               {/* BOTTOM RIGHT - NEWS FEED (fills remaining space) */}
-              <div className={`flex-1 min-h-[300px] flex flex-col ${rightFocusedPanel ? 'hidden' : ''}`}>
+              <div className="flex-1 min-h-[300px] flex flex-col">
                 <ErrorBoundary name="NewsFeed">
                   <NewsFeed
                     selectedEntity={selectedEntity}
@@ -1250,6 +1245,12 @@ export default function Dashboard() {
             ocean isn't their fault. */}
         <AisUpstreamBanner onOpenApiKeys={() => setSettingsOpen(true)} />
 
+        <LayerSyncNotice
+          visible={layerSyncNoticeVisible}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onDismiss={dismissLayerSyncNotice}
+        />
+
         {/* ONBOARDING MODAL */}
         {showOnboarding && (
           <OnboardingModal
@@ -1297,7 +1298,6 @@ export default function Dashboard() {
         {/* MESH TERMINAL */}
         <MeshTerminal
           isOpen={terminalOpen}
-          launchToken={terminalLaunchToken}
           onClose={() => setTerminalOpen(false)}
           onDmCount={setDmCount}
           onSettingsClick={() => setSettingsOpen(true)}

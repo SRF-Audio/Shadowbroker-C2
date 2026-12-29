@@ -113,6 +113,12 @@
   "backend": {
     "offline": "BACKEND OFFLINE — Cannot reach backend server. Check that the backend container is running and BACKEND_URL is correct."
   },
+  "layerSync": {
+    "title": "The server did not accept this layer change",
+    "detail": "Your choice is kept in this browser, but the server did not change what it fetches. To control server-side layers, enter the admin key in Settings.",
+    "openSettings": "Open Settings",
+    "dismiss": "Dismiss"
+  },
   "settings": {
     "title": "Settings",
     "close": "Close",

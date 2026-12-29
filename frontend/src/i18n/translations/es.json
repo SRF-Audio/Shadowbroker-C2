@@ -113,6 +113,12 @@
   "backend": {
     "offline": "BACKEND DESCONECTADO — No se pudo conectar al servidor backend. Verifique que el contenedor backend esté en ejecución y que BACKEND_URL sea correcto."
   },
+  "layerSync": {
+    "title": "El servidor no aceptó este cambio de capa",
+    "detail": "Tu elección se guarda en este navegador, pero el servidor no cambió lo que obtiene. Para controlar las capas del servidor, introduce la clave de administrador en Ajustes.",
+    "openSettings": "Abrir Ajustes",
+    "dismiss": "Cerrar"
+  },
   "settings": {
     "title": "Configuración",
     "close": "Cerrar",
