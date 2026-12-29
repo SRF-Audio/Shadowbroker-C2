@@ -36,6 +36,16 @@ def _tag_asset_class(results: dict) -> dict:
     }
 
 
+def merge_stock_quotes(quotes: dict) -> None:
+    """Add quotes to latest_data["stocks"], tagging asset class and keeping tickers other sources own."""
+    tagged = _tag_asset_class(quotes)
+    with _data_lock:
+        merged = dict(latest_data.get("stocks") or {})
+        merged.update(tagged)
+        latest_data["stocks"] = merged
+    _mark_fresh("stocks")
+
+
 # Ticker priority for high-frequency updates (we update these every tick)
 PRIORITY_SYMBOLS = ["BTC", "ETH", "NVDA", "PLTR"]
 
@@ -44,6 +54,7 @@ _last_fetch_results = {}
 _last_fetch_time = 0.0
 _rotating_index = 0
 _executor = ThreadPoolExecutor(max_workers=10)
+_finnhub_failed_symbols: set[str] = set()
 
 
 def _fetch_finnhub_quote(symbol: str, api_key: str):
@@ -63,7 +74,9 @@ def _fetch_finnhub_quote(symbol: str, api_key: str):
                 "up": bool(change_p >= 0),
             }
     except Exception as e:
-        logger.debug(f"Finnhub error for {symbol}: {e}")
+        if symbol not in _finnhub_failed_symbols:
+            _finnhub_failed_symbols.add(symbol)
+            logger.warning(f"Finnhub quote failed for {symbol}: {e}")
         return symbol, None
 
 
@@ -193,6 +206,5 @@ def fetch_financial_markets():
         return
         
     with _data_lock:
-        latest_data["stocks"] = _tag_asset_class(_last_fetch_results)
         latest_data["financial_source"] = "finnhub" if use_finnhub else "yfinance"
-    _mark_fresh("stocks")
+    merge_stock_quotes(_last_fetch_results)
