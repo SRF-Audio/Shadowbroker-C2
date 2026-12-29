@@ -46,7 +46,7 @@ def pending(base, upstream, main):
     main_tree = git("rev-parse", f"{main}^{{tree}}").stdout.strip()
     if merged.returncode == 0 and tree == main_tree:
         return [], []
-    changed = git("diff", "--name-only", main_tree, tree).stdout.split() if merged.returncode == 0 else []
+    changed = git("diff", "--name-only", main_tree, tree).stdout.split()
     return sorted(set(conflicted) | set(changed)), conflicted
 
 
