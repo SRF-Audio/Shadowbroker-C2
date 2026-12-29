@@ -823,6 +823,18 @@ def start_scheduler():
         misfire_grace_time=30,
     )
 
+    from services.fetchers.plane_alert import refresh_plane_alert_db as _refresh_plane_alert_db
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(_refresh_plane_alert_db, "plane_alert_refresh"),
+        "interval",
+        hours=24,
+        id="plane_alert_refresh",
+        max_instances=1,
+        misfire_grace_time=3600,
+        next_run_time=datetime.utcnow() + timedelta(seconds=20),
+    )
+
     # Slow tier — every 5 minutes
     _scheduler.add_job(
         lambda: _run_task_with_health(update_slow_data, "update_slow_data"),

@@ -3,7 +3,7 @@
 import React, { useDeferredValue, useState, useMemo, useRef, useEffect } from 'react';
 import { Search, Crosshair, Plane, Shield, Star, Ship, X, Database, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from '@/lib/motion';
-import { trackedOperators } from '../lib/trackedData';
+import { useTrackedCatalog } from '@/hooks/useTrackedCatalog';
 import { useDataKeys } from '@/hooks/useDataStore';
 import {
   LAYER_PREFERENCES_CHANGED_EVENT,
@@ -59,6 +59,7 @@ function matchesQuery(query: string, ...values: unknown[]): boolean {
 
 const FindLocateBar = React.memo(function FindLocateBar({ onLocate, onFilter }: FindLocateBarProps) {
   const { t } = useTranslation();
+  const trackedCatalog = useTrackedCatalog();
   const data = useDataKeys([
     'commercial_flights',
     'private_flights',
@@ -202,7 +203,7 @@ const FindLocateBar = React.memo(function FindLocateBar({ onLocate, onFilter }: 
       const operator = f.alert_operator || 'Unknown Operator';
       const category = f.alert_category || 'Tracked';
       const type = f.alert_type || f.model || 'Unknown';
-      const extras = [f.alert_operator, f.alert_tags, f.owner, f.name, f.callsign, f.registration]
+      const extras = [f.alert_operator, f.alert_tags?.join(' '), f.owner, f.name, f.callsign, f.registration]
         .filter(Boolean)
         .join(' ');
       results.push({
@@ -233,7 +234,7 @@ const FindLocateBar = React.memo(function FindLocateBar({ onLocate, onFilter }: 
     }
 
     // Database Records - Tracked Operators
-    for (const op of trackedOperators) {
+    for (const op of trackedCatalog.operators) {
       results.push({
         id: `tracked-db-${op}`,
         label: op,
@@ -247,7 +248,7 @@ const FindLocateBar = React.memo(function FindLocateBar({ onLocate, onFilter }: 
     }
 
     return results;
-  }, [data]);
+  }, [data, trackedCatalog.operators]);
 
   // Filter results based on query. Large/optional datasets are scanned only
   // for a real search (2+ chars), only when their layer is visible, and stop
