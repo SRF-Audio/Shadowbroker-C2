@@ -41,10 +41,6 @@ QUOTE_TICKERS = [
     ("RTX", "RTX"), ("LMT", "LMT"), ("NOC", "NOC"),
     ("GD", "GD"), ("BA", "BA"), ("PLTR", "PLTR"),
 ]
-CRYPTO_TICKERS = [
-    ("BTC", "BINANCE:BTCUSDT"),
-    ("ETH", "BINANCE:ETHUSDT"),
-]
 
 _quote_cache: TTLCache[str, dict[str, Any]] = TTLCache(maxsize=32, ttl=300)
 _congress_cache: TTLCache[str, list[dict[str, Any]]] = TTLCache(maxsize=32, ttl=600)
@@ -157,38 +153,6 @@ def fetch_defense_quotes() -> dict[str, dict[str, Any]]:
             logger.warning(f"Finnhub quote failed for {symbol}")
         except Exception as e:
             logger.warning(f"Finnhub quote error for {symbol}: {e}")
-    # Crypto quotes via /crypto/candle
-    for label, symbol in CRYPTO_TICKERS:
-        cache_key = f"quote:{symbol}"
-        if cache_key in _quote_cache:
-            results[label] = _quote_cache[cache_key]
-            continue
-        try:
-            now = int(time.time())
-            raw = _request("/crypto/candle", {
-                "symbol": symbol,
-                "resolution": "D",
-                "from": now - 172800,  # 2 days back
-                "to": now,
-            })
-            closes = raw.get("c") or []
-            if len(closes) >= 1:
-                current = float(closes[-1])
-                prev = float(closes[-2]) if len(closes) >= 2 else current
-                change_pct = ((current - prev) / prev * 100) if prev else 0
-                if math.isfinite(current) and math.isfinite(change_pct):
-                    entry = {
-                        "price": round(current, 2),
-                        "change_percent": round(change_pct, 2),
-                        "up": change_pct >= 0,
-                        "crypto": True,
-                    }
-                    results[label] = entry
-                    _quote_cache[cache_key] = entry
-        except FinnhubConnectorError:
-            logger.warning(f"Finnhub crypto quote failed for {symbol}")
-        except Exception as e:
-            logger.warning(f"Finnhub crypto quote error for {symbol}: {e}")
 
     return results
 
