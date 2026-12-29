@@ -113,6 +113,12 @@
   "backend": {
     "offline": "后端离线 — 无法连接后端服务器。请检查后端容器是否正在运行以及 BACKEND_URL 是否正确。"
   },
+  "layerSync": {
+    "title": "服务器未接受此图层更改",
+    "detail": "您的选择已保存在此浏览器中，但服务器获取的数据未改变。若要控制服务器端图层，请在设置中输入管理员密钥。",
+    "openSettings": "打开设置",
+    "dismiss": "关闭"
+  },
   "settings": {
     "title": "设置",
     "close": "关闭",

@@ -113,6 +113,12 @@
   "backend": {
     "offline": "BACKEND HORS LIGNE — Impossible de joindre le serveur backend. Vérifiez que le conteneur backend est en cours d'exécution et que BACKEND_URL est correct."
   },
+  "layerSync": {
+    "title": "Le serveur n'a pas accepté ce changement de couche",
+    "detail": "Votre choix est conservé dans ce navigateur, mais le serveur n'a pas modifié ce qu'il récupère. Pour piloter les couches côté serveur, saisissez la clé d'administration dans les Paramètres.",
+    "openSettings": "Ouvrir les Paramètres",
+    "dismiss": "Fermer"
+  },
   "settings": {
     "title": "Paramètres",
     "close": "Fermer",
