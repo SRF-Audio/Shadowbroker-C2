@@ -796,6 +796,18 @@ def get_flight_trail(icao24: str) -> list:
 # upstream (returning 201 with empty body even for unblocked clients).
 
 
+def _stamp_position_times(data: dict) -> list:
+    aircraft = data.get("ac") or []
+    now_ms = data.get("now")
+    if not isinstance(now_ms, (int, float)) or isinstance(now_ms, bool) or now_ms <= 0:
+        return aircraft
+    for a in aircraft:
+        seen_pos = a.get("seen_pos")
+        if isinstance(seen_pos, (int, float)) and not isinstance(seen_pos, bool) and seen_pos >= 0:
+            a["pos_ts"] = round(now_ms / 1000 - seen_pos, 1)
+    return aircraft
+
+
 def _fetch_supplemental_sources(seen_hex: set) -> list:
     """Fetch from adsb.fi (keyless) and airplanes.live (when keyed) for remote & oceanic islands."""
     global last_supplemental_fetch, cached_supplemental_flights
@@ -836,7 +848,7 @@ def _fetch_supplemental_sources(seen_hex: set) -> list:
                         res = fetch_with_curl(url, timeout=10, headers=ap_headers)
                         if res.status_code == 200:
                             data = res.json()
-                            for f in data.get("ac", []):
+                            for f in _stamp_position_times(data):
                                 h = f.get("hex", "").lower().strip()
                                 if h and h not in seen_hex and h not in supplemental_hex:
                                     f["supplemental_source"] = "airplanes.live"
@@ -892,7 +904,7 @@ def _fetch_supplemental_sources(seen_hex: set) -> list:
                         res = fetch_with_curl(url, timeout=10)
                         if res.status_code == 200:
                             data = res.json()
-                            for f in data.get("ac", []):
+                            for f in _stamp_position_times(data):
                                 h = f.get("hex", "").lower().strip()
                                 if h and h not in seen_hex and h not in supplemental_hex:
                                     f["supplemental_source"] = "adsb.fi"
@@ -1717,7 +1729,7 @@ def _fetch_adsb_lol_regions():
             res = fetch_with_curl(url, timeout=10, headers=headers) if headers else fetch_with_curl(url, timeout=10)
             if res.status_code == 200:
                 data = res.json()
-                aircraft = data.get("ac", [])
+                aircraft = _stamp_position_times(data)
                 # Stamp the source at the fetch site so attribution survives
                 # the OpenSky/supplemental dedupe-by-hex merge downstream.
                 # Previously adsb.lol records carried no marker while OpenSky

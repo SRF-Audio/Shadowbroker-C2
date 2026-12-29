@@ -36,6 +36,7 @@ import json
 import logging
 import os
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from services.network_utils import fetch_with_curl
@@ -132,6 +133,19 @@ def _parse_aishub_response(payload: str) -> list[dict]:
     return [row for row in data[1] if isinstance(row, dict)]
 
 
+def _parse_position_time(value: Any) -> float | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if text.upper().endswith("GMT"):
+        text = text[:-3].strip()
+    try:
+        parsed = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=timezone.utc).timestamp()
+
+
 def _normalize_record(row: dict) -> dict | None:
     """Map an AISHub vessel record to our internal vessel schema.
 
@@ -176,6 +190,7 @@ def _normalize_record(row: dict) -> dict | None:
         ais_type = 0
     return {
         "mmsi": mmsi,
+        "pos_ts": _parse_position_time(row.get("TIME")),
         "lat": lat,
         "lng": lng,
         "sog": sog,
@@ -255,6 +270,7 @@ def fetch_aishub_vessels() -> int:
                     "sog": normalized["sog"],
                     "cog": normalized["cog"],
                     "heading": normalized["heading"],
+                    "pos_ts": normalized["pos_ts"],
                     "_updated": now,
                     "source": "aishub",
                 }

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useEffect, useState } from 'react';
 import { interpolatePosition } from '@/utils/positioning';
 import { INTERP_TICK_MS, MAX_INTERP_SECONDS } from '@/lib/constants';
+import { trackAgeSeconds } from '@/lib/trackAge';
 
 /**
  * Custom hook that provides position interpolation for flights, ships, and satellites.
@@ -44,8 +45,9 @@ export function useInterpolation() {
       alt?: number | null;
       true_track?: number;
       heading?: number;
+      pos_ts?: number | null;
     }): [number, number] => {
-      const dt = dtRef.current;
+      const dt = trackAgeSeconds(f.pos_ts, Date.now(), dtRef.current);
       if (!f.speed_knots || f.speed_knots <= 0 || dt <= 0) return [f.lng, f.lat];
       if (f.alt != null && f.alt <= 100) return [f.lng, f.lat];
       if (dt < 1) return [f.lng, f.lat];
@@ -72,8 +74,9 @@ export function useInterpolation() {
       sog?: number;
       cog?: number;
       heading?: number;
+      pos_ts?: number | null;
     }): [number, number] => {
-      const dt = dtRef.current;
+      const dt = trackAgeSeconds(s.pos_ts, Date.now(), dtRef.current);
       if (typeof s.sog !== 'number' || !s.sog || s.sog <= 0 || dt <= 0)
         return [s.lng, s.lat];
       const heading = (typeof s.cog === 'number' ? s.cog : 0) || s.heading || 0;
