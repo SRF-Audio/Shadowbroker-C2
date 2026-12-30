@@ -19,11 +19,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STATUS_CONFIG: '{"owner":"SRF-Audio","fork":"SRF-Audio/ShadowBroker-C2","fork_name":"ShadowBroker-C2","upstream":"BigBodyCobain/Shadowbroker","project":7,"namespace":"apps-shadowbroker"}'
+  STATUS_CONFIG: "${{ format('{{\"owner\":\"{0}\",\"fork\":\"{1}\",\"fork_name\":\"{2}\",\"upstream\":\"{3}\",\"project\":{4},\"namespace\":\"{5}\"}}', github.repository_owner, github.repository, github.event.repository.name, vars.UPSTREAM_REPO, vars.BOARD_PROJECT, vars.STATUS_NAMESPACE) }}"
 
 jobs:
   regenerate:
-    runs-on: rainsong-shadowbroker
+    runs-on: ${{ vars.RUNNER_FULL || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

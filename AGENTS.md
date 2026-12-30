@@ -58,9 +58,14 @@ The workflow authenticates with a classic personal access token with only the `p
 - Test jobs gate with `!cancelled() && outputs.x != 'false'`, never `== 'true'`. If `changes` fails, its outputs are empty, the suites run, and a broken path detector cannot turn required checks into skipped, which the ruleset counts as passing.
 - Pinned doc tooling lives in `tooling/ci/docs` (hash-locked); bump versions there.
 
+## Repository variables
+
+- Nothing that names a maintainer, an upstream repository or a runner is written into a workflow. Set these repository variables for the workflows to run: `UPSTREAM_REPO` (owner/name of the upstream repository), `BOARD_PROJECT` (number of the status Project), `STATUS_NAMESPACE` (Kubernetes namespace the status service reads).
+- `RUNNER_QUICK`, `RUNNER_FULL` and `RUNNER_BUILD` choose the runner label for short jobs, regular jobs and image builds. Unset, every job runs on `ubuntu-24.04`.
+
 ## Self-hosted runners
 
-- Jobs run on the `rainsong-shadowbroker` scale set: ephemeral Linux x64 pods, no Docker daemon, no sudo, no access to private networks, at most six at once. Short jobs (change detection, secret scan, comment and upstream-clean checks, helm lint, docs check) run on `rainsong-shadowbroker-quick`, a separate pool with a warm runner, so they never queue behind the frontend and backend suites. Jobs that need Docker, Windows or arm64 are the exceptions and are listed in the pull request that moved CI.
+- The maintainer's setting is `RUNNER_FULL=rainsong-shadowbroker`, `RUNNER_QUICK=rainsong-shadowbroker-quick` and `RUNNER_BUILD=rainsong-shadowbroker-build`. Jobs then run on the `rainsong-shadowbroker` scale set: ephemeral Linux x64 pods, no Docker daemon, no sudo, no access to private networks, at most six at once. Short jobs (change detection, secret scan, comment and upstream-clean checks, helm lint, docs check) run on `rainsong-shadowbroker-quick`, a separate pool with a warm runner, so they never queue behind the frontend and backend suites. Jobs that need Docker, Windows or arm64 are the exceptions and are listed in the pull request that moved CI.
 - The runner image has no hosted toolset. Runtimes come from `actions/setup-python` and `actions/setup-node`; every other tool is a pinned, SHA256-checked download in `tooling/versions.env` installed by `tooling/bin/setup`, wired into jobs through `.github/actions/toolchain`. Never use `sudo` or `apt-get`.
 - Only GitHub-owned actions are allowed by the repository's Actions policy. Do not add third-party actions; install the tool through `tooling/bin/setup` instead.
 - Never use `pull_request_target` or `workflow_run` with a checkout of untrusted code.

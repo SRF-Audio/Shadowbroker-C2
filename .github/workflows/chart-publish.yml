@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     outputs:
       helm: ${{ steps.paths.outputs.helm }}
@@ -36,7 +36,7 @@ jobs:
   publish:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.helm != 'false' }}
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
