@@ -229,6 +229,45 @@ class MultiCommit(unittest.TestCase):
         self.assertNotEqual(landed, "")
 
 
+class Decomposition(unittest.TestCase):
+    def test_pr_with_extra_commits_is_partly_in_the_open_upstream_pr(self):
+        repo, _ = setup()
+
+        def edit():
+            replace_line(repo, "app/a.py", 3, "shared fix")
+            repo.commit("shared")
+            replace_line(repo, "app/a.py", 9, "fork only extra")
+            repo.commit("extra")
+            replace_line(repo, "app/a.py", 9, "fork only extra v2")
+
+        merge = repo.pr("p1", edit)
+        repo.branch("pr920", "upstream")
+        replace_line(repo, "app/a.py", 3, "shared fix")
+        replace_line(repo, "app/a.py", 9, "someone else's line")
+        repo.commit("pr 920")
+        state = judge(repo, merge, repo.head("upstream"), {920: repo.head("pr920")})
+        self.assertEqual((state.name, state.prs), (engine.OPEN_PARTIAL, (920,)))
+
+
+    def test_commits_already_in_main_do_not_make_every_pr_partial(self):
+        repo, _ = setup()
+
+        def edit():
+            replace_line(repo, "app/a.py", 3, "shared fix")
+            repo.commit("shared")
+            replace_line(repo, "app/a.py", 9, "fork only extra")
+
+        merge = repo.pr("p1", edit)
+        repo.branch("pr921", "upstream")
+        replace_line(repo, "app/a.py", 9, "someone else's line")
+        repo.commit("unrelated pr")
+        repo.checkout("upstream")
+        replace_line(repo, "app/a.py", 3, "shared fix")
+        repo.commit("shared landed upstream")
+        state = judge(repo, merge, repo.head("upstream"), {921: repo.head("pr921")})
+        self.assertNotEqual(state.name, engine.OPEN_PARTIAL)
+
+
 class Linking(unittest.TestCase):
     def test_merged_pr_built_from_our_commits_is_linked_by_ancestry(self):
         repo, _ = setup()
