@@ -229,6 +229,7 @@
     {"title": "Tag market tickers by asset class and merge quotes instead of overwriting them", "kind": "feature", "pr": 539, "fork_issues": [434, 537]},
     {"title": "Show hover quick-view and pick the nearest track in one click", "kind": "feature", "pr": 552, "fork_issues": [41, 42]},
     {"title": "Start upstream runs from Upstream Ready board cards", "kind": "unclassified", "pr": 556, "fork_issues": []},
-    {"title": "Add the parity engine that decides from git merges whether upstream holds each fork change", "kind": "unclassified", "pr": 561, "fork_issues": []}
+    {"title": "Add the parity engine that decides from git merges whether upstream holds each fork change", "kind": "unclassified", "pr": 561, "fork_issues": []},
+    {"title": "Read names and runners from repository variables", "kind": "unclassified", "pr": 564, "fork_issues": []}
   ]
 }
