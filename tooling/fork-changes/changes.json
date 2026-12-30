@@ -227,6 +227,7 @@
     {"title": "Clear the remaining eslint warnings in 23 frontend files", "kind": "fix", "pr": 545, "fork_issues": [542]},
     {"title": "Serve readable satellite mission labels and colors from the backend", "kind": "fix", "pr": 541, "fork_issues": [536]},
     {"title": "Tag market tickers by asset class and merge quotes instead of overwriting them", "kind": "feature", "pr": 539, "fork_issues": [434, 537]},
-    {"title": "Show hover quick-view and pick the nearest track in one click", "kind": "feature", "pr": 552, "fork_issues": [41, 42]}
+    {"title": "Show hover quick-view and pick the nearest track in one click", "kind": "feature", "pr": 552, "fork_issues": [41, 42]},
+    {"title": "Start upstream runs from Upstream Ready board cards", "kind": "unclassified", "pr": 556, "fork_issues": []}
   ]
 }

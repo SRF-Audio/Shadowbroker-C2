@@ -38,7 +38,6 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 
 - [#551](https://github.com/SRF-Audio/ShadowBroker-C2/pull/551) Open the pin popup from an AI Intel pin row and drag pins between layers (ready for review)
 - [#554](https://github.com/SRF-Audio/ShadowBroker-C2/pull/554) Zoom to and highlight tracks that match Intel Overlay data filters (ready for review)
-- [#556](https://github.com/SRF-Audio/ShadowBroker-C2/pull/556) Start upstream runs from Upstream Ready board cards (ready for review)
 - [#557](https://github.com/SRF-Audio/ShadowBroker-C2/pull/557) Check by content that upstream changes are in main (ready for review)
 - [#558](https://github.com/SRF-Audio/ShadowBroker-C2/pull/558) Tell the visitor when the server refuses a layer switch (ready for review)
 
@@ -230,7 +229,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 <details>
 <summary><h2>Features that differ from ShadowBroker</h2></summary>
 
-This variant adds 224 changes, 23 of which are integrated upstream.
+This variant adds 225 changes, 23 of which are integrated upstream.
 
 Compared against upstream `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
@@ -454,6 +453,7 @@ Compared against upstream `0.9.86` at [`e4cda06`](https://github.com/BigBodyCoba
 | Show why a deploy pin step failed | [#527](https://github.com/SRF-Audio/ShadowBroker-C2/pull/527) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/409948f6baddc598bbcb1884567fd69fb7ff3928...a786d527063d12a8065be07a4ec9e227c22f95c6) | Fork only |
 | Build both architectures at once and skip the main CI re-run on an identical tree | [#525](https://github.com/SRF-Audio/ShadowBroker-C2/pull/525) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/fd8987996585ac4a20b38a00bc8c3bcf061f9df6...05153b845d319c9f2ddf66e9cca24aca59a481bd) | Fork only |
 | Gate upstream submissions on Status Upstream Ready instead of a tick box | [#534](https://github.com/SRF-Audio/ShadowBroker-C2/pull/534) | none | `0.9.86` at [`8c1a191`](https://github.com/BigBodyCobain/Shadowbroker/commit/8c1a19102d7aa22f13ed412a41f2975f20596523) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/3da4786acf335fd63e58de11d1273b7d991e1533...153403120669f5941d9041dbdc85153ebd94d953) | Fork only |
+| Start upstream runs from Upstream Ready board cards | [#556](https://github.com/SRF-Audio/ShadowBroker-C2/pull/556) | none | `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/3d72c2ddb54b6e489a72094129b1dbc5fda4c6f7...253c86d0e70524e4cd208200b1c88a83de1b3814) | Fork only |
 
 </details>
 
