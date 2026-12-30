@@ -24,6 +24,7 @@ MERGED_UPSTREAM = "merged upstream"
 OPEN_UPSTREAM = "open upstream"
 CONTENT_CHANGED = "merged, content changed"
 PARTIALLY_UPSTREAM = "partially upstream"
+OPEN_PARTIAL = "partly in open upstream"
 WAITING = "waiting"
 READY = "ready to submit"
 RECUT = "needs a re-cut"
@@ -57,6 +58,7 @@ class Change:
     files: tuple
     commits: tuple = ()
     in_history: bool = False
+    each: tuple = ()
 
 
 @dataclass
@@ -66,6 +68,8 @@ class Verdict:
     missing_lines: int = 0
     change_lines: int = 0
     reason: str = ""
+    by_commit: bool = False
+    present: tuple = ()
 
 
 @dataclass
@@ -138,7 +142,7 @@ def define_change(git, merge_sha, is_fork_path, upstream=None):
             steps.append((parent[0], overlay(git, parent[0], entries)))
             files.update(entry[3] for entry in entries)
             own.append(commit)
-    return Change(merge_sha, compose(git, steps), tuple(sorted(files)), tuple(own), in_history and not steps)
+    return Change(merge_sha, compose(git, steps), tuple(sorted(files)), tuple(own), in_history and not steps, tuple(steps))
 
 
 def compose(git, steps):
@@ -188,7 +192,7 @@ def test_target(git, change, target):
         change_lines += lines
         tree = merged_tree(git, base, current, theirs)
         if tree is None:
-            return Verdict(CONFLICT, reason="merge conflict", change_lines=change_lines)
+            return by_commit(git, change, target, target_tree)
         current = git.out("commit-tree", tree, "-p", current, "-m", "step", env=SIGNATURE)
     final_tree = git.out("rev-parse", f"{current}^{{tree}}")
     if final_tree == target_tree:
@@ -197,6 +201,37 @@ def test_target(git, change, target):
     missing_lines, missing_files = numstat(git, target_tree, final_tree)
     kind = ABSENT if missing_lines >= total else PARTIAL
     return Verdict(kind, missing_files=missing_files, missing_lines=missing_lines, change_lines=total)
+
+
+def by_commit(git, change, target, target_tree):
+    if len(change.each) < 2:
+        return Verdict(CONFLICT, reason="merge conflict")
+    present = []
+    missing_files = set()
+    missing_lines = 0
+    total = 0
+    for index, (base, theirs) in enumerate(change.each):
+        lines, files = numstat(git, base, theirs)
+        total += lines
+        tree = merged_tree(git, base, target, theirs)
+        if tree is not None and tree == target_tree:
+            present.append(index)
+        else:
+            missing_files.update(files)
+            missing_lines += lines
+    if not present:
+        return Verdict(CONFLICT, reason="merge conflict", change_lines=total)
+    return Verdict(PARTIAL, missing_files=tuple(sorted(missing_files)), missing_lines=missing_lines, change_lines=total, reason="some commits present", by_commit=True, present=tuple(present))
+
+
+def commits_present(git, change, target):
+    target_tree = git.out("rev-parse", f"{target}^{{tree}}")
+    found = set()
+    for index, (base, theirs) in enumerate(change.each):
+        tree = merged_tree(git, base, target, theirs)
+        if tree is not None and tree == target_tree:
+            found.add(index)
+    return found
 
 
 def combined(git, tip, head):
@@ -211,7 +246,7 @@ class Cache:
         self.path = Path(path) if path else None
         self.items = {}
         if self.path and self.path.exists():
-            self.items = {key: Verdict(**{**value, "missing_files": tuple(value["missing_files"])}) for key, value in json.loads(self.path.read_text()).items()}
+            self.items = {key: Verdict(**{**value, "missing_files": tuple(value["missing_files"]), "present": tuple(value.get("present", ()))}) for key, value in json.loads(self.path.read_text()).items()}
 
     def key(self, change, target):
         return f"{change.merge_sha}:{target}"
@@ -242,6 +277,19 @@ def tested(git, cache, change, target, key=None):
 
 
 def head_verdict(git, cache, change, tip, head):
+    verdict = raw_head_verdict(git, cache, change, tip, head)
+    if not verdict.by_commit:
+        return verdict
+    try:
+        already = commits_present(git, change, tip)
+    except GitError as error:
+        return Verdict(UNKNOWN, reason=str(error))
+    if set(verdict.present) <= already:
+        return Verdict(CONFLICT, reason="only commits already in upstream main")
+    return verdict
+
+
+def raw_head_verdict(git, cache, change, tip, head):
     try:
         target = combined(git, tip, head)
     except GitError as error:
@@ -273,6 +321,9 @@ def decide(facts):
     holders = tuple(sorted(number for number, v in facts.heads.items() if v.kind == CONTAINED))
     if holders:
         return State(OPEN_UPSTREAM, prs=holders)
+    partial_heads = tuple(sorted(number for number, v in facts.heads.items() if v.by_commit))
+    if partial_heads and not facts.linked_merged:
+        return State(OPEN_PARTIAL, "some commits of the change are in the PR", prs=partial_heads, files=min((facts.heads[n].missing_files for n in partial_heads), key=len))
     if facts.linked_merged:
         return State(CONTENT_CHANGED, "upstream PR merged but the change is not in its tip", prs=tuple(sorted(facts.linked_merged)), files=facts.tip.missing_files)
     if facts.tip.kind == PARTIAL:
