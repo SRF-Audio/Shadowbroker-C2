@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   start:
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -39,9 +39,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PROJECT_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
+          UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO }}
+          BOARD_PROJECT: ${{ vars.BOARD_PROJECT }}
         run: |
           set -euo pipefail
-          args=(--repo "$GH_REPO" --upstream BigBodyCobain/Shadowbroker --project 7)
+          args=(--repo "$GH_REPO" --upstream "$UPSTREAM_REPO" --project "$BOARD_PROJECT")
           if [ -n "$ISSUE" ]; then
             args+=(--issue "$ISSUE")
           fi

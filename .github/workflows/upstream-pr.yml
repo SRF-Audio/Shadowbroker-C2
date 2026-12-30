@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   guard:
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -26,7 +26,8 @@ jobs:
     outputs:
       proceed: ${{ steps.state.outputs.proceed }}
     env:
-      UPSTREAM_REPO: BigBodyCobain/Shadowbroker
+      UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO }}
+      BOARD_PROJECT: ${{ vars.BOARD_PROJECT }}
       FORK_PR: ${{ inputs.fork_pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -66,19 +67,20 @@ jobs:
         if: steps.state.outputs.proceed == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
-        run: python3 -I tooling/upstream/ready_check.py --repo "$GITHUB_REPOSITORY" --pr "$FORK_PR" --project 7
+        run: python3 -I tooling/upstream/ready_check.py --repo "$GITHUB_REPOSITORY" --pr "$FORK_PR" --project "$BOARD_PROJECT"
 
   open:
     needs: guard
     if: needs.guard.outputs.proceed == 'true'
-    runs-on: rainsong-shadowbroker
+    runs-on: ${{ vars.RUNNER_FULL || 'ubuntu-24.04' }}
     timeout-minutes: 30
     environment: upstream
     permissions:
       contents: read
       issues: write
     env:
-      UPSTREAM_REPO: BigBodyCobain/Shadowbroker
+      UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO }}
+      BOARD_PROJECT: ${{ vars.BOARD_PROJECT }}
       FORK_PR: ${{ inputs.fork_pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

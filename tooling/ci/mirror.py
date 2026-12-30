@@ -25,7 +25,7 @@ FROM = re.compile(r"^(FROM\s+(?:--\S+\s+)*)(\S+)(.*)$")
 
 
 def default_mirror():
-    owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "srf-audio").lower()
+    owner = os.environ["GITHUB_REPOSITORY_OWNER"].lower()
     return f"ghcr.io/{owner}/mirror"
 
 
