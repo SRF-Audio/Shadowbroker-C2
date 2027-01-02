@@ -463,13 +463,62 @@ const FIRE_ICON_BY_INTENSITY: Record<string, string> = {
   MODERATE: 'fire-orange',
 };
 
-export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
+export interface FireProperties {
+  lat: number;
+  lng: number;
+  frp: number;
+  fresh: 0 | 1;
+  burning: 0 | 1;
+  confidence: string;
+  acq_date: string;
+  acq_time: string;
+  earlier_days?: number;
+  satellite?: string;
+  live?: boolean;
+  first_date?: string;
+  first_time?: string;
+}
+
+function fireTime(date = '', time = ''): number {
+  const hhmm = String(time).padStart(4, '0');
+  return Date.parse(`${date}T${hhmm.slice(0, 2)}:${hhmm.slice(2)}:00Z`);
+}
+
+export function formatFireAge(date: string, time: string, now = Date.now()): string {
+  const minutes = Math.max(0, Math.round((now - fireTime(date, time)) / 60_000));
+  if (Number.isNaN(minutes)) return 'unknown';
+  return minutes < 120 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
+}
+
+export function formatFireTime(date: string, time: string): string {
+  const at = fireTime(date, time);
+  if (Number.isNaN(at)) return 'unknown';
+  return new Date(at).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+}
+
+export const ROUTINE_HEAT_DAYS = 3;
+const BURNING_MS = 3 * 3_600_000;
+
+export function buildFirmsGeoJSON(fires?: FireHotspot[], now = Date.now()): FC {
   if (!fires?.length) return null;
   return {
     type: 'FeatureCollection' as const,
     features: fires.map((f, i) => {
       const frp = f.frp || 0;
-      const iconId = FIRE_ICON_BY_INTENSITY[f.intensity] ?? 'fire-yellow';
+      const routine = (f.earlier_days ?? 0) >= ROUTINE_HEAT_DAYS;
+      const burning =
+        !routine && f.earlier_days !== undefined && now - fireTime(f.acq_date, f.acq_time) <= BURNING_MS;
+      const iconId = routine
+        ? 'fire-routine'
+        : burning
+          ? 'fire-burning'
+          : (FIRE_ICON_BY_INTENSITY[f.intensity] ?? 'fire-yellow');
       return {
         type: 'Feature' as const,
         properties: {
@@ -479,13 +528,20 @@ export function buildFirmsGeoJSON(fires?: FireHotspot[]): FC {
           frp,
           intensity: f.intensity || '',
           iconId,
+          fresh: routine ? 0 : 1,
+          burning: burning ? 1 : 0,
+          lat: f.lat,
+          lng: f.lng,
+          earlier_days: f.earlier_days,
+          satellite: f.satellite,
+          live: f.live,
+          first_date: f.first_date,
+          first_time: f.first_time,
           brightness: f.brightness || 0,
           confidence: f.confidence || '',
           daynight: f.daynight === 'D' ? 'Day' : 'Night',
           acq_date: f.acq_date || '',
           acq_time: f.acq_time || '',
-          lat: f.lat,
-          lng: f.lng,
         },
         geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
       };

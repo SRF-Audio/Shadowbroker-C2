@@ -3224,7 +3224,7 @@ async def private_plane_http_exception_handler(request: Request, exc: StarletteH
 
 from fastapi.middleware.gzip import GZipMiddleware
 
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=4)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_build_cors_origins(),

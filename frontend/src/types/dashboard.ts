@@ -273,6 +273,11 @@ export interface FireHotspot {
   daynight: string;
   acq_date: string;
   acq_time: string;
+  earlier_days?: number;
+  satellite?: string;
+  live?: boolean;
+  first_date?: string;
+  first_time?: string;
 }
 
 // ─── TRAINS ────────────────────────────────────────────────────────────
