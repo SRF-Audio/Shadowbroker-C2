@@ -40,7 +40,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#554](https://github.com/SRF-Audio/Shadowbroker-C2/pull/554) Zoom to and highlight tracks that match Intel Overlay data filters (ready for review)
 - [#557](https://github.com/SRF-Audio/Shadowbroker-C2/pull/557) Check by content that upstream changes are in main (ready for review)
 - [#558](https://github.com/SRF-Audio/Shadowbroker-C2/pull/558) Tell the visitor when the server refuses a layer switch (ready for review)
-- [#570](https://github.com/SRF-Audio/Shadowbroker-C2/pull/570) Sync fork files with upstream e4cda06 (ready for review)
+- [#570](https://github.com/SRF-Audio/Shadowbroker-C2/pull/570) Sync fork files with upstream 102a2bf (ready for review)
 
 ### Epics
 
