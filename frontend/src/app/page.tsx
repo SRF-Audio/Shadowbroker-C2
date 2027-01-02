@@ -69,6 +69,8 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { restoreTrackSelection, trackSelectionActions, useTrackSelection } from '@/lib/trackSelection';
 import KeyboardShortcutsOverlay from '@/components/KeyboardShortcutsOverlay';
 import AlertToast from '@/components/AlertToast';
+import { LayerSyncNotice } from '@/components/LayerSyncNotice';
+import { useLayerSyncNotice } from '@/hooks/useLayerSyncNotice';
 import AisUpstreamBanner from '@/components/AisUpstreamBanner';
 import { useAlertToasts } from '@/hooks/useAlertToasts';
 import { useWatchlist } from '@/hooks/useWatchlist';
@@ -449,6 +451,11 @@ export default function Dashboard() {
   // After the POST completes, dispatch a custom event so useDataPolling immediately
   // refetches slow-tier data — this makes toggled layers (power plants, GDELT, etc.)
   // appear instantly instead of waiting up to 120 seconds.
+  const {
+    visible: layerSyncNoticeVisible,
+    reportStatus: reportLayerSyncStatus,
+    dismiss: dismissLayerSyncNotice,
+  } = useLayerSyncNotice();
   const layersTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialLayerSyncRef = useRef(false);
   useEffect(() => {
@@ -459,10 +466,9 @@ export default function Dashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ layers: activeLayers }),
       }).then((response) => {
-        // Shared dashboards can view public layers without controlling the
-        // server's fetchers or authenticated integrations.
-        if (response.status === 401 || response.status === 403) return;
-        if (!response.ok) throw new Error(`Layer sync failed (${response.status})`);
+        const outcome = reportLayerSyncStatus(response.status, triggerRefetch);
+        if (outcome === 'refused') return;
+        if (outcome === 'failed') throw new Error(`Layer sync failed (${response.status})`);
         if (triggerRefetch) {
           window.dispatchEvent(new Event(LAYER_TOGGLE_EVENT));
         }
@@ -480,7 +486,7 @@ export default function Dashboard() {
     return () => {
       if (layersTimerRef.current) clearTimeout(layersTimerRef.current);
     };
-  }, [activeLayers, secondaryBootReady, layerPrefsHydrated]);
+  }, [activeLayers, secondaryBootReady, layerPrefsHydrated, reportLayerSyncStatus]);
 
   // Poll for backend layer overrides so an agent can switch an overlay on
   // without the operator reloading. Overrides carry a TTL server-side, so a
@@ -539,8 +545,6 @@ export default function Dashboard() {
     },
     [launchMeshChatTab],
   );
-
-  // Right panel: which panel is "focused" (expanded). null = none focused, all normal.
 
   // Auto-expand Data Layers when user starts tracking an SDR/Scanner
   useEffect(() => {
@@ -1369,6 +1373,12 @@ export default function Dashboard() {
             but the WebSocket upstream is unreachable. Tells users the empty
             ocean isn't their fault. */}
         <AisUpstreamBanner onOpenApiKeys={() => setSettingsOpen(true)} />
+
+        <LayerSyncNotice
+          visible={layerSyncNoticeVisible}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onDismiss={dismissLayerSyncNotice}
+        />
 
         {/* ONBOARDING MODAL */}
         {showOnboarding && (
