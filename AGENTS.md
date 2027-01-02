@@ -25,7 +25,7 @@ Every change follows the same steps. Nothing is opened on upstream by hand and n
 9. If the Upstream PR run failed, start it again the same way. It is safe to repeat: an existing upstream PR for the branch is reused and the link comment is not duplicated. A `guard` job reads the upstream PR list from the API first; when the fork PR is already submitted, the run ends there without asking for approval. Do not use Re-run, which replays the old workflow file.
 
 10. Upstream PR bodies disclose AI assistance. The workflow adds the disclosure line, so do not write one by hand in the fork PR.
-11. When upstream merges, fast-forward `upstream-main` and merge `upstream-main` into `main`. The Register workflow picks the change up on its next run.
+11. When upstream merges, fast-forward `upstream-main` and merge `upstream-main` into `main`. `tooling/upstream/content_sync.py` compares by content, not history: it merges `upstream-main` into `main` with `tooling/upstream/content_synced.txt` as the base and fails while upstream changes are missing from `main`'s files. After a sync, set that file to the upstream commit just merged. Never record a clean branch built on a newer upstream commit than `upstream-main` into `main` with a merge that keeps `main`'s tree: it makes git treat those upstream commits as merged and a later sync drops them. The Register workflow picks the change up on its next run.
 
 ### Upstream Start
 
