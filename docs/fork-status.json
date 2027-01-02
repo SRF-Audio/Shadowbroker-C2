@@ -994,17 +994,5 @@
     "upstream_issues": [],
     "upstream_pr": 873,
     "upstream_pr_state": "merged"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 558,
-    "fork_pr_state": "open",
-    "issue": 555,
-    "issue_state": "open",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": null,
-    "upstream_pr_state": "not opened"
   }
 ]
