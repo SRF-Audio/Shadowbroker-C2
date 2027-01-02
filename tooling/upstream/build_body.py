@@ -3,12 +3,11 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-FORK = "SRF-Audio/ShadowBroker-C2"
-UPSTREAM = "BigBodyCobain/Shadowbroker"
 DISCLOSURE = (
     "AI assistance: this change was written with Claude Code (Anthropic) and reviewed "
     "and verified by the author on a live deployment before submission."
@@ -44,9 +43,9 @@ def upstream_issue(value):
     return int(match.group(1)) if match else None
 
 
-def qualify_fork_refs(text):
+def qualify_fork_refs(text, fork):
     text = CLOSING.sub(lambda m: f"Refs #{m.group(1)}", text)
-    return re.sub(r"(?<![\w/])#(\d+)\b", rf"{FORK}#\1", text)
+    return re.sub(r"(?<![\w/])#(\d+)\b", rf"{fork}#\1", text)
 
 
 def hardening_section(pr_sections):
@@ -56,7 +55,7 @@ def hardening_section(pr_sections):
     return None
 
 
-def build(issue_body, pr_title, pr_body):
+def build(issue_body, pr_title, pr_body, fork, upstream):
     issue = split_sections(issue_body, "###")
     pr = split_sections(pr_body, "##")
     parts = []
@@ -76,9 +75,9 @@ def build(issue_body, pr_title, pr_body):
         parts.append(f"## {hardening[0]}\n\n{hardening[1]}")
     linked = upstream_issue(issue.get("Upstream issue", ""))
     if linked:
-        parts.append(f"Fixes {UPSTREAM}#{linked}")
+        parts.append(f"Fixes {upstream}#{linked}")
     parts.append(DISCLOSURE)
-    return pr_title.strip(), qualify_fork_refs("\n\n".join(parts)) + "\n"
+    return pr_title.strip(), qualify_fork_refs("\n\n".join(parts), fork) + "\n"
 
 
 def payload(title, body, owner, branch):
@@ -97,15 +96,20 @@ def main():
     parser.add_argument("--pr-json", required=True)
     parser.add_argument("--issue-json")
     parser.add_argument("--branch")
-    parser.add_argument("--head-owner", default=FORK.split("/")[0])
+    parser.add_argument("--fork", default=os.environ.get("GITHUB_REPOSITORY"))
+    parser.add_argument("--upstream", default=os.environ.get("UPSTREAM_REPO"))
+    parser.add_argument("--head-owner")
     parser.add_argument("--out")
     args = parser.parse_args()
+    if not (args.fork and args.upstream):
+        parser.error("--fork and --upstream, or GITHUB_REPOSITORY and UPSTREAM_REPO, are required")
+    head_owner = args.head_owner or args.fork.split("/")[0]
     pr = json.loads(Path(args.pr_json).read_text())
     if not (args.issue_json and args.branch and args.out):
         parser.error("--issue-json, --branch and --out are required to build a body")
     issue = json.loads(Path(args.issue_json).read_text())
-    title, body = build(issue.get("body") or "", pr["title"], pr.get("body") or "")
-    Path(args.out).write_text(json.dumps(payload(title, body, args.head_owner, args.branch)))
+    title, body = build(issue.get("body") or "", pr["title"], pr.get("body") or "", args.fork, args.upstream)
+    Path(args.out).write_text(json.dumps(payload(title, body, head_owner, args.branch)))
     return 0
 
 

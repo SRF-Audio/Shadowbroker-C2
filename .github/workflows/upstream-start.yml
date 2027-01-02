@@ -1,0 +1,50 @@
+name: Upstream Start
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Number of a fork issue whose card is Upstream Ready, to start only that one and retry a finished attempt
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-start
+  cancel-in-progress: false
+
+jobs:
+  start:
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ inputs.issue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Start Upstream PR for every card set to Upstream Ready
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROJECT_TOKEN: ${{ secrets.STATUS_READ_TOKEN }}
+          UPSTREAM_REPO: ${{ vars.UPSTREAM_REPO }}
+          BOARD_PROJECT: ${{ vars.BOARD_PROJECT }}
+        run: |
+          set -euo pipefail
+          args=(--repo "$GH_REPO" --upstream "$UPSTREAM_REPO" --project "$BOARD_PROJECT")
+          if [ -n "$ISSUE" ]; then
+            args+=(--issue "$ISSUE")
+          fi
+          python3 -I tooling/upstream/start_ready.py "${args[@]}"

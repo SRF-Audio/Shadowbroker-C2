@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
 
   tested:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -97,7 +97,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'rainsong-shadowbroker-build' }}
+            runner: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || vars.RUNNER_BUILD || 'ubuntu-24.04' }}
             engine: ${{ github.event_name == 'pull_request' && 'docker' || 'buildah' }}
             name: amd64
           - platform: linux/arm64
@@ -122,7 +122,7 @@ jobs:
   merge-frontend:
     if: github.event_name != 'pull_request'
     needs: build-frontend
-    runs-on: rainsong-shadowbroker
+    runs-on: ${{ vars.RUNNER_FULL || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -156,7 +156,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'rainsong-shadowbroker-build' }}
+            runner: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || vars.RUNNER_BUILD || 'ubuntu-24.04' }}
             engine: ${{ github.event_name == 'pull_request' && 'docker' || 'buildah' }}
             name: amd64
           - platform: linux/arm64
@@ -181,7 +181,7 @@ jobs:
   merge-backend:
     if: github.event_name != 'pull_request'
     needs: build-backend
-    runs-on: rainsong-shadowbroker
+    runs-on: ${{ vars.RUNNER_FULL || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: read

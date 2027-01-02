@@ -23,7 +23,7 @@ concurrency:
 jobs:
   pin:
     if: ${{ vars.DEPLOY_HOLD != 'true' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) }}
-    runs-on: rainsong-shadowbroker-quick
+    runs-on: ${{ vars.RUNNER_QUICK || 'ubuntu-24.04' }}
     timeout-minutes: 10
     environment: deploy
     steps:

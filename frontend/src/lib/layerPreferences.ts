@@ -11,6 +11,7 @@ export type MapStyle = (typeof MAP_STYLES)[number];
 
 export const MAP_PROJECTIONS = ['FLAT', 'GLOBE'] as const;
 export type MapProjection = (typeof MAP_PROJECTIONS)[number];
+export const MAP_PROJECTION_DEFAULT_REV = 2;
 
 export const LAYER_SECTION_IDS = [
   'aircraft',
@@ -32,6 +33,7 @@ type DashboardPrefsV1 = {
   layers?: Partial<ActiveLayers>;
   mapStyle?: string;
   mapProjection?: string;
+  mapProjectionRev?: number;
   filters?: Record<string, string[]>;
   filterHighlight?: boolean | null;
   layerSectionsExpanded?: Record<string, boolean>;
@@ -318,11 +320,15 @@ export function saveMapStyle(style: string): void {
 }
 
 export function getDefaultMapProjection(): MapProjection {
-  return 'FLAT';
+  return 'GLOBE';
 }
 
 export function loadMapProjection(): MapProjection {
-  const saved = readDashboardPrefs().mapProjection;
+  const prefs = readDashboardPrefs();
+  if (prefs.mapProjectionRev !== MAP_PROJECTION_DEFAULT_REV) {
+    return getDefaultMapProjection();
+  }
+  const saved = prefs.mapProjection;
   return MAP_PROJECTIONS.includes(saved as MapProjection)
     ? (saved as MapProjection)
     : getDefaultMapProjection();
@@ -330,7 +336,10 @@ export function loadMapProjection(): MapProjection {
 
 export function saveMapProjection(projection: string): void {
   if (!MAP_PROJECTIONS.includes(projection as MapProjection)) return;
-  writeDashboardPrefs({ mapProjection: projection });
+  writeDashboardPrefs({
+    mapProjection: projection,
+    mapProjectionRev: MAP_PROJECTION_DEFAULT_REV,
+  });
 }
 
 export function loadActiveFilters(): Record<string, string[]> {

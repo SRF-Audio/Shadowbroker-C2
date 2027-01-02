@@ -17,6 +17,8 @@ def load(name):
 
 clean = load("clean_check")
 body = load("build_body")
+FORK = "example/fork"
+UPSTREAM = "example/upstream"
 ready = load("ready_check")
 
 ISSUE = """### Problem
@@ -308,7 +310,7 @@ class MergedPullRequests(GitFixture):
 
 class Body(unittest.TestCase):
     def test_builds_full_description_with_disclosure_and_issue_link(self):
-        title, text = body.build(ISSUE, "Let Tools tabs shrink", PR)
+        title, text = body.build(ISSUE, "Let Tools tabs shrink", PR, FORK, UPSTREAM)
         self.assertEqual(title, "Let Tools tabs shrink")
         for needle in (
             "## Problem",
@@ -319,25 +321,25 @@ class Body(unittest.TestCase):
             "## Fix",
             "## Test plan",
             "## Production hardening",
-            "Fixes BigBodyCobain/Shadowbroker#782",
+            "Fixes example/upstream#782",
             body.DISCLOSURE,
         ):
             self.assertIn(needle, text)
 
     def test_fork_issue_numbers_never_resolve_against_upstream(self):
-        _, text = body.build(ISSUE, "t", PR)
+        _, text = body.build(ISSUE, "t", PR, FORK, UPSTREAM)
         self.assertNotIn("Fixes #22", text)
-        self.assertNotIn("Fixes SRF-Audio", text)
-        self.assertIn("Refs SRF-Audio/ShadowBroker-C2#22", text)
-        self.assertIn("SRF-Audio/ShadowBroker-C2#22", text)
+        self.assertNotIn("Fixes example/fork", text)
+        self.assertIn("Refs example/fork#22", text)
+        self.assertIn("example/fork#22", text)
 
     def test_missing_upstream_issue_omits_closing_line(self):
-        _, text = body.build(ISSUE.replace("https://github.com/BigBodyCobain/Shadowbroker/issues/782", "_No response_"), "t", PR)
-        self.assertNotIn("Fixes BigBodyCobain", text)
+        _, text = body.build(ISSUE.replace("https://github.com/BigBodyCobain/Shadowbroker/issues/782", "_No response_"), "t", PR, FORK, UPSTREAM)
+        self.assertNotIn("Fixes example/upstream", text)
 
     def test_missing_summary_is_an_error(self):
         with self.assertRaises(SystemExit):
-            body.build(ISSUE, "t", "## Test plan\n\nx")
+            body.build(ISSUE, "t", "## Test plan\n\nx", FORK, UPSTREAM)
 
     def test_upstream_issue_forms(self):
         self.assertEqual(body.upstream_issue("782"), 782)
