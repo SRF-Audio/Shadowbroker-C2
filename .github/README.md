@@ -40,6 +40,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#554](https://github.com/SRF-Audio/Shadowbroker-C2/pull/554) Zoom to and highlight tracks that match Intel Overlay data filters (ready for review)
 - [#557](https://github.com/SRF-Audio/Shadowbroker-C2/pull/557) Check by content that upstream changes are in main (ready for review)
 - [#558](https://github.com/SRF-Audio/Shadowbroker-C2/pull/558) Tell the visitor when the server refuses a layer switch (ready for review)
+- [#570](https://github.com/SRF-Audio/Shadowbroker-C2/pull/570) Sync fork files with upstream e4cda06 (ready for review)
 
 ### Epics
 
@@ -128,6 +129,7 @@ This is the roadmap for ShadowBroker-C2: its open issues and open pull requests,
 - [#532](https://github.com/SRF-Audio/Shadowbroker-C2/issues/532) [Fix]: Bottom toolbar runs under the side panels
 - [#533](https://github.com/SRF-Audio/Shadowbroker-C2/issues/533) [Fix]: Data filter dialog buttons are covered by the bottom toolbar
 - [#555](https://github.com/SRF-Audio/Shadowbroker-C2/issues/555) [Fix]: Tell the visitor when the server refuses a layer switch
+- [#569](https://github.com/SRF-Audio/Shadowbroker-C2/issues/569) Bring the fork files up to upstream e4cda06
 
 <details>
 <summary><h2>Work status</h2></summary>
@@ -191,20 +193,14 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#65](https://github.com/SRF-Audio/Shadowbroker-C2/issues/65) | open | none | none | none | not opened | none | none |
 |  | [#66](https://github.com/SRF-Audio/Shadowbroker-C2/issues/66) | open | none | none | none | not opened | none | none |
 |  | [#103](https://github.com/SRF-Audio/Shadowbroker-C2/issues/103) | open | none | none | none | not opened | none | none |
-|  | [#150](https://github.com/SRF-Audio/Shadowbroker-C2/issues/150) | closed | [#152](https://github.com/SRF-Audio/Shadowbroker-C2/issues/152) merged | none | [#813](https://github.com/BigBodyCobain/Shadowbroker/issues/813) | approved | none | none |
-|  | [#180](https://github.com/SRF-Audio/Shadowbroker-C2/issues/180) | closed | [#182](https://github.com/SRF-Audio/Shadowbroker-C2/issues/182) merged | none | [#816](https://github.com/BigBodyCobain/Shadowbroker/issues/816) | approved | none | none |
-|  | [#261](https://github.com/SRF-Audio/Shadowbroker-C2/issues/261) | closed | [#262](https://github.com/SRF-Audio/Shadowbroker-C2/issues/262) merged | none | [#852](https://github.com/BigBodyCobain/Shadowbroker/issues/852) | open | none | none |
-|  | [#273](https://github.com/SRF-Audio/Shadowbroker-C2/issues/273) | closed | [#274](https://github.com/SRF-Audio/Shadowbroker-C2/issues/274) merged | none | [#853](https://github.com/BigBodyCobain/Shadowbroker/issues/853) | open | none | none |
-|  | [#276](https://github.com/SRF-Audio/Shadowbroker-C2/issues/276) | closed | [#277](https://github.com/SRF-Audio/Shadowbroker-C2/issues/277) merged | none | [#857](https://github.com/BigBodyCobain/Shadowbroker/issues/857) | open | none | none |
+|  | [#261](https://github.com/SRF-Audio/Shadowbroker-C2/issues/261) | closed | [#262](https://github.com/SRF-Audio/Shadowbroker-C2/issues/262) merged | none | [#852](https://github.com/BigBodyCobain/Shadowbroker/issues/852) | changes requested | none | none |
+|  | [#273](https://github.com/SRF-Audio/Shadowbroker-C2/issues/273) | closed | [#274](https://github.com/SRF-Audio/Shadowbroker-C2/issues/274) merged | none | [#853](https://github.com/BigBodyCobain/Shadowbroker/issues/853) | changes requested | none | none |
 |  | [#292](https://github.com/SRF-Audio/Shadowbroker-C2/issues/292) | open | none | none | none | not opened | none | none |
 |  | [#293](https://github.com/SRF-Audio/Shadowbroker-C2/issues/293) | open | none | none | none | not opened | none | none |
 |  | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297) | open | none | none | none | not opened | none | none |
 |  | [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298) | open | none | none | none | not opened | none | none |
 |  | [#335](https://github.com/SRF-Audio/Shadowbroker-C2/issues/335) | open | none | none | none | not opened | [#66](https://github.com/SRF-Audio/Shadowbroker-C2/issues/66) | none |
-|  | [#345](https://github.com/SRF-Audio/Shadowbroker-C2/issues/345) | open | [#324](https://github.com/SRF-Audio/Shadowbroker-C2/issues/324) merged | none | [#851](https://github.com/BigBodyCobain/Shadowbroker/issues/851) | open | none | none |
-|  | [#349](https://github.com/SRF-Audio/Shadowbroker-C2/issues/349) | closed | [#350](https://github.com/SRF-Audio/Shadowbroker-C2/issues/350) merged | none | [#855](https://github.com/BigBodyCobain/Shadowbroker/issues/855) | open | none | none |
-|  | [#366](https://github.com/SRF-Audio/Shadowbroker-C2/issues/366) | closed | [#377](https://github.com/SRF-Audio/Shadowbroker-C2/issues/377) merged | none | [#861](https://github.com/BigBodyCobain/Shadowbroker/issues/861) | open | none | none |
-|  | [#373](https://github.com/SRF-Audio/Shadowbroker-C2/issues/373) | closed | [#374](https://github.com/SRF-Audio/Shadowbroker-C2/issues/374) merged | none | [#856](https://github.com/BigBodyCobain/Shadowbroker/issues/856) | open | none | none |
+|  | [#345](https://github.com/SRF-Audio/Shadowbroker-C2/issues/345) | open | [#324](https://github.com/SRF-Audio/Shadowbroker-C2/issues/324) merged | none | [#851](https://github.com/BigBodyCobain/Shadowbroker/issues/851) | merged | none | none |
 |  | [#384](https://github.com/SRF-Audio/Shadowbroker-C2/issues/384) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298) | none |
 |  | [#390](https://github.com/SRF-Audio/Shadowbroker-C2/issues/390) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298) | none |
 |  | [#391](https://github.com/SRF-Audio/Shadowbroker-C2/issues/391) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298), [#390](https://github.com/SRF-Audio/Shadowbroker-C2/issues/390) | none |
@@ -212,17 +208,15 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 |  | [#393](https://github.com/SRF-Audio/Shadowbroker-C2/issues/393) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298) | none |
 |  | [#394](https://github.com/SRF-Audio/Shadowbroker-C2/issues/394) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298) | none |
 |  | [#395](https://github.com/SRF-Audio/Shadowbroker-C2/issues/395) | open | none | none | none | not opened | [#297](https://github.com/SRF-Audio/Shadowbroker-C2/issues/297), [#298](https://github.com/SRF-Audio/Shadowbroker-C2/issues/298), [#390](https://github.com/SRF-Audio/Shadowbroker-C2/issues/390), [#392](https://github.com/SRF-Audio/Shadowbroker-C2/issues/392), [#393](https://github.com/SRF-Audio/Shadowbroker-C2/issues/393), [#394](https://github.com/SRF-Audio/Shadowbroker-C2/issues/394) | none |
-|  | [#435](https://github.com/SRF-Audio/Shadowbroker-C2/issues/435) | closed | [#417](https://github.com/SRF-Audio/Shadowbroker-C2/issues/417) merged | none | [#858](https://github.com/BigBodyCobain/Shadowbroker/issues/858) | open | none | none |
-|  | [#438](https://github.com/SRF-Audio/Shadowbroker-C2/issues/438) | open | [#409](https://github.com/SRF-Audio/Shadowbroker-C2/issues/409) merged | none | [#854](https://github.com/BigBodyCobain/Shadowbroker/issues/854) | open | none | none |
+|  | [#438](https://github.com/SRF-Audio/Shadowbroker-C2/issues/438) | open | [#409](https://github.com/SRF-Audio/Shadowbroker-C2/issues/409) merged | none | [#854](https://github.com/BigBodyCobain/Shadowbroker/issues/854) | changes requested | none | none |
 |  | [#440](https://github.com/SRF-Audio/Shadowbroker-C2/issues/440) | open | none | none | none | not opened | none | none |
-|  | [#484](https://github.com/SRF-Audio/Shadowbroker-C2/issues/484) | closed | [#487](https://github.com/SRF-Audio/Shadowbroker-C2/issues/487) merged | none | [#876](https://github.com/BigBodyCobain/Shadowbroker/issues/876) | open | none | none |
-|  | [#489](https://github.com/SRF-Audio/Shadowbroker-C2/issues/489) | closed | [#490](https://github.com/SRF-Audio/Shadowbroker-C2/issues/490) merged | none | [#877](https://github.com/BigBodyCobain/Shadowbroker/issues/877) | open | none | none |
-|  | [#491](https://github.com/SRF-Audio/Shadowbroker-C2/issues/491) | closed | [#492](https://github.com/SRF-Audio/Shadowbroker-C2/issues/492) merged | none | [#878](https://github.com/BigBodyCobain/Shadowbroker/issues/878) | open | none | none |
-|  | [#494](https://github.com/SRF-Audio/Shadowbroker-C2/issues/494) | closed | [#495](https://github.com/SRF-Audio/Shadowbroker-C2/issues/495) merged | none | [#879](https://github.com/BigBodyCobain/Shadowbroker/issues/879) | open | none | none |
+|  | [#484](https://github.com/SRF-Audio/Shadowbroker-C2/issues/484) | closed | [#487](https://github.com/SRF-Audio/Shadowbroker-C2/issues/487) merged | none | [#876](https://github.com/BigBodyCobain/Shadowbroker/issues/876) | changes requested | none | none |
+|  | [#491](https://github.com/SRF-Audio/Shadowbroker-C2/issues/491) | closed | [#492](https://github.com/SRF-Audio/Shadowbroker-C2/issues/492) merged | none | [#878](https://github.com/BigBodyCobain/Shadowbroker/issues/878) | changes requested | none | none |
 |  | [#514](https://github.com/SRF-Audio/Shadowbroker-C2/issues/514) | open | none | none | none | not opened | none | none |
-|  | [#532](https://github.com/SRF-Audio/Shadowbroker-C2/issues/532) | open | [#519](https://github.com/SRF-Audio/Shadowbroker-C2/issues/519) merged | none | [#872](https://github.com/BigBodyCobain/Shadowbroker/issues/872) | open | none | none |
-|  | [#533](https://github.com/SRF-Audio/Shadowbroker-C2/issues/533) | open | [#520](https://github.com/SRF-Audio/Shadowbroker-C2/issues/520) merged | none | [#873](https://github.com/BigBodyCobain/Shadowbroker/issues/873) | open | none | none |
+|  | [#532](https://github.com/SRF-Audio/Shadowbroker-C2/issues/532) | open | [#519](https://github.com/SRF-Audio/Shadowbroker-C2/issues/519) merged | none | [#872](https://github.com/BigBodyCobain/Shadowbroker/issues/872) | changes requested | none | none |
+|  | [#533](https://github.com/SRF-Audio/Shadowbroker-C2/issues/533) | open | [#520](https://github.com/SRF-Audio/Shadowbroker-C2/issues/520) merged | none | [#873](https://github.com/BigBodyCobain/Shadowbroker/issues/873) | merged | none | none |
 |  | [#555](https://github.com/SRF-Audio/Shadowbroker-C2/issues/555) | open | [#558](https://github.com/SRF-Audio/Shadowbroker-C2/issues/558) open | none | none | not opened | none | none |
+|  | [#569](https://github.com/SRF-Audio/Shadowbroker-C2/issues/569) | open | [#570](https://github.com/SRF-Audio/Shadowbroker-C2/issues/570) open | none | none | not opened | none | none |
 
 </details>
 
