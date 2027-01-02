@@ -705,30 +705,6 @@
   },
   {
     "fork_blocked_by": [],
-    "fork_pr": 152,
-    "fork_pr_state": "merged",
-    "issue": 150,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 813,
-    "upstream_pr_state": "approved"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 182,
-    "fork_pr_state": "merged",
-    "issue": 180,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 816,
-    "upstream_pr_state": "approved"
-  },
-  {
-    "fork_blocked_by": [],
     "fork_pr": 262,
     "fork_pr_state": "merged",
     "issue": 261,
@@ -737,7 +713,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 852,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -749,19 +725,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 853,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 277,
-    "fork_pr_state": "merged",
-    "issue": 276,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 857,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -835,43 +799,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 851,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 350,
-    "fork_pr_state": "merged",
-    "issue": 349,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 855,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 377,
-    "fork_pr_state": "merged",
-    "issue": 366,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 861,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 374,
-    "fork_pr_state": "merged",
-    "issue": 373,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 856,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "merged"
   },
   {
     "fork_blocked_by": [
@@ -985,18 +913,6 @@
   },
   {
     "fork_blocked_by": [],
-    "fork_pr": 417,
-    "fork_pr_state": "merged",
-    "issue": 435,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 858,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
     "fork_pr": 409,
     "fork_pr_state": "merged",
     "issue": 438,
@@ -1005,7 +921,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 854,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -1029,19 +945,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 876,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 490,
-    "fork_pr_state": "merged",
-    "issue": 489,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 877,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -1053,19 +957,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 878,
-    "upstream_pr_state": "open"
-  },
-  {
-    "fork_blocked_by": [],
-    "fork_pr": 495,
-    "fork_pr_state": "merged",
-    "issue": 494,
-    "issue_state": "closed",
-    "priority": null,
-    "upstream_blocked_by": [],
-    "upstream_issues": [],
-    "upstream_pr": 879,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -1089,7 +981,7 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 872,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "changes requested"
   },
   {
     "fork_blocked_by": [],
@@ -1101,13 +993,25 @@
     "upstream_blocked_by": [],
     "upstream_issues": [],
     "upstream_pr": 873,
-    "upstream_pr_state": "open"
+    "upstream_pr_state": "merged"
   },
   {
     "fork_blocked_by": [],
     "fork_pr": 558,
     "fork_pr_state": "open",
     "issue": 555,
+    "issue_state": "open",
+    "priority": null,
+    "upstream_blocked_by": [],
+    "upstream_issues": [],
+    "upstream_pr": null,
+    "upstream_pr_state": "not opened"
+  },
+  {
+    "fork_blocked_by": [],
+    "fork_pr": 570,
+    "fork_pr_state": "open",
+    "issue": 569,
     "issue_state": "open",
     "priority": null,
     "upstream_blocked_by": [],
