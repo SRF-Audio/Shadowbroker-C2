@@ -223,7 +223,7 @@ Generated from GitHub by the Register workflow. The live version, with deploymen
 
 This variant adds 229 changes, 23 of which are integrated upstream.
 
-Compared against upstream `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
+Compared against upstream `0.9.86` at [`102a2bf`](https://github.com/BigBodyCobain/Shadowbroker/commit/102a2bfc2c22b037dd02a9151531fc487c4f5455), the tip of `upstream-main`. The full fork diff is [upstream-main...main](https://github.com/SRF-Audio/ShadowBroker-C2/compare/upstream-main...main).
 
 ### Features
 
@@ -449,7 +449,7 @@ Compared against upstream `0.9.86` at [`e4cda06`](https://github.com/BigBodyCoba
 | Add the parity engine that decides from git merges whether upstream holds each fork change | [#561](https://github.com/SRF-Audio/ShadowBroker-C2/pull/561) | none | `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/f452a82ffa5a6454490697dc99cf92aed36b930b...c9041ed87d5759fe71879db25d85e107ec87c9d1) | Fork only |
 | Read names and runners from repository variables | [#564](https://github.com/SRF-Audio/ShadowBroker-C2/pull/564) | none | `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/7c6e58ba09c4aa9cb7c551ff26a76fcdf2aa9445...c95cf251453725a5479a98018c85071fb9ce59fc) | Fork only |
 | Judge parity commit by commit for fork-context PRs | [#567](https://github.com/SRF-Audio/ShadowBroker-C2/pull/567) | none | `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/093564ee1fe62b29984488f276047346f1441701...e138196259bf94e18f470f2b5f253136a2949493) | Fork only |
-| Sync fork files with upstream 102a2bf | [#570](https://github.com/SRF-Audio/ShadowBroker-C2/pull/570) | [#569](https://github.com/SRF-Audio/ShadowBroker-C2/issues/569) | `0.9.86` at [`e4cda06`](https://github.com/BigBodyCobain/Shadowbroker/commit/e4cda0610872f3aa2ed647ed0f0ca54b8408f3ce) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/991ebe7c0058cf0e2a7bb61868c166b94fafc9f6...d4dd360872e3c417e2b1dd35e1f6881de82fafde) | Fork only |
+| Sync fork files with upstream 102a2bf | [#570](https://github.com/SRF-Audio/ShadowBroker-C2/pull/570) | [#569](https://github.com/SRF-Audio/ShadowBroker-C2/issues/569) | `0.9.86` at [`102a2bf`](https://github.com/BigBodyCobain/Shadowbroker/commit/102a2bfc2c22b037dd02a9151531fc487c4f5455) | [diff](https://github.com/SRF-Audio/ShadowBroker-C2/compare/991ebe7c0058cf0e2a7bb61868c166b94fafc9f6...d4dd360872e3c417e2b1dd35e1f6881de82fafde) | Fork only |
 
 </details>
 
