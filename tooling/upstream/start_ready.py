@@ -124,14 +124,12 @@ def merged_prs(content, fork):
 
 
 def resolve(content, fork):
-    """Return the merged fork PR for a card, or a reason it cannot be determined."""
+    """Return the latest merged upstream-bound fork PR that closes a card, or a reason there is none."""
     found = merged_prs(content, fork)
     if not found:
         return None, "no merged fork PR is linked as closing this card"
-    if len(found) > 1:
-        numbers = ", ".join(f"#{pr['number']}" for pr in sorted(found, key=lambda pr: pr["number"]))
-        return None, f"several merged fork PRs ({numbers}) are linked, so it is unclear which to submit"
-    pr = found[0]
+    upstream_bound = [pr for pr in found if pr["headRefName"].startswith("fix/")]
+    pr = max(upstream_bound or found, key=lambda item: item["number"])
     if not pr["headRefName"].startswith("fix/"):
         return None, f"merged PR #{pr['number']} comes from {pr['headRefName']}, which is not an upstream-bound fix/* branch"
     return pr, None
