@@ -17,7 +17,7 @@ from typing import Any
 
 import requests
 
-from services.heap_trim import release_free_memory
+from services.periodic_trim import release_free_memory
 
 
 def _aircraft_db_user_agent() -> str:

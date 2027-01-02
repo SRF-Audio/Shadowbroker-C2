@@ -14,7 +14,7 @@ from typing import Any
 
 import requests
 
-from services.heap_trim import release_free_memory
+from services.periodic_trim import release_free_memory
 
 logger = logging.getLogger(__name__)
 

@@ -18,7 +18,7 @@ from typing import Any
 
 import requests
 
-from services.heap_trim import release_free_memory
+from services.periodic_trim import release_free_memory
 from services.fetchers.route_deviation import UNKNOWN, classify_route
 
 
