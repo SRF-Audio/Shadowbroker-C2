@@ -74,10 +74,9 @@ class Resolve(unittest.TestCase):
         self.assertEqual(entries[0]["action"], "error")
         self.assertIn("no merged fork PR", entries[0]["reason"])
 
-    def test_several_merged_prs_is_an_error(self):
-        entries = start.plan([issue(10, [pr(20), pr(21)])], FORK, None, lookups())
-        self.assertEqual(entries[0]["action"], "error")
-        self.assertIn("#20, #21", entries[0]["reason"])
+    def test_several_merged_prs_submit_the_latest_upstream_bound_one(self):
+        entries = start.plan([issue(10, [pr(20), pr(21), pr(22, head="tooling/x")])], FORK, None, lookups())
+        self.assertEqual([(e["action"], e["fork_pr"]) for e in entries], [("start", 21)])
 
     def test_pr_from_a_non_upstream_branch_is_an_error(self):
         entries = start.plan([issue(10, [pr(20, head="tooling/x")])], FORK, None, lookups())
