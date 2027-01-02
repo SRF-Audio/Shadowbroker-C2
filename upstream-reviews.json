@@ -1,0 +1,139 @@
+{
+  "generated_at": "2027-01-02T15:41:04.099848+00:00",
+  "owner": "SRF-Audio",
+  "pull_requests": [
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/meshtastic-chat-time-order-upstream",
+      "head_sha": "b0825e6cf3e52a3f2a5eeeeae8f112f679fe6759",
+      "mergeable_state": "blocked",
+      "number": 878,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "The sorting, stable keys and sender colours are good. The new scrolling has one problem: scroll up, collapse the chat and open it again. It then opens at the oldest message and no longer follows new ones, even at the bottom. The scroll listener isn't attached again, because its effect doesn't depend on `expanded`. Could you add that, start at the bottom when the chat reopens, and add a test for the scrolling?\n",
+          "commit": "3285319c5b3a2aa077b6946f296e8a56881a0f1c",
+          "id": 6587017778,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:35:07Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/878#pullrequestreview-6587017778",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Show Meshtastic chat in time order with stable rows",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/878"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/geodesic-distance-upstream",
+      "head_sha": "5dc4e55efbbbbd3e0552cd49f1b6295e6ca2a06b",
+      "mergeable_state": "blocked",
+      "number": 876,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "The ruler is the only thing here that measures distance this way, and there's no BRAA readout in this app, so most of `trackKinematics.ts` would be unused. Could you cut this down to the distance function the ruler needs, with its reference tests? If the rest is for a feature you're planning, please send it together with that feature.\n",
+          "commit": "a6cecda0870c125266695e241a37221644f8a95a",
+          "id": 6587017650,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:35:06Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/876#pullrequestreview-6587017650",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Measure distance and bearing on the WGS84 ellipsoid",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/876"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/toolbar-fit-upstream",
+      "head_sha": "9aee8ff70d9696ace39b62c36c5eeed62416835c",
+      "mergeable_state": "blocked",
+      "number": 872,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "Thanks, the toolbar does run under the panels. This conflicts with main now, because the toolbar got a Time Machine button. Could you merge main and check that the button fits at 1440 px too? Please also leave out the unused-code cleanup in `page.tsx`, so this PR only changes the layout.\n",
+          "commit": "7f4b6f3f06b3cba855feb05f5b97a7a7d524f056",
+          "id": 6587017531,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:35:04Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/872#pullrequestreview-6587017531",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Fit the bottom toolbar between the side panels",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/872"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/map-antialias-flat-upstream",
+      "head_sha": "13c1d366b48a72b63773f15e172ef5da5045753b",
+      "mergeable_state": "blocked",
+      "number": 854,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "Thanks, this is worth having: with software rendering, dragging the flat map went from about 7 to 12 fps for me. One problem: after switching views, clicks that clear the selection are ignored until the new map fires `load`. When the basemap host is slow or blocked, that can take very long or never happen, so the selection gets stuck. Could you end that state in a way that doesn't wait for the network, for example right after the old map is removed, or with a short timeout? The style file itself can be the part that hangs, so `styledata` isn't enough.\n",
+          "commit": "0667879b786ab083ed9b2676677786cdcb946ab8",
+          "id": 6587017414,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:35:02Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/854#pullrequestreview-6587017414",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Turn off canvas multisampling on the flat map",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/854"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/static-database-memory-upstream",
+      "head_sha": "701888f622dc1d7c6bcfd63f937ab4998ad1d494",
+      "mergeable_state": "blocked",
+      "number": 853,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "This is a good saving and I'd like to merge it. Two things first:\n\n1. #816 is going in and changes the same part of `route_database.py`, so please merge main once it lands. `_airline_names` and `lookup_airline_name` need to stay.\n2. #857 adds the same `malloc_trim` helper as `services/periodic_trim.py`. Please import `release_free_memory` from there and drop `services/heap_trim.py`.\n",
+          "commit": "740d5d1e39acaba6bd6d21b80460f8820371efe7",
+          "id": 6587017299,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:35:01Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/853#pullrequestreview-6587017299",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Shrink the route and aircraft databases and stream the route download",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/853"
+    },
+    {
+      "comments": [],
+      "draft": false,
+      "head_ref": "fix/timemachine-snapshot-memory-upstream",
+      "head_sha": "26f327edc1a2d68dd052006d40880f78087d5fbe",
+      "mergeable_state": "blocked",
+      "number": 852,
+      "review_comments": [],
+      "reviews": [
+        {
+          "body": "Thanks, this fixes a real memory problem and I'd like to merge it. Testing it, I found that cleared history can come back:\n\n1. When the old file is damaged, it stays in place and is imported again on every start, so cleared snapshots return after a restart. Could you rename it after the first import, for example to `.damaged`?\n2. If someone clears while the migration is still running, the rest of the old snapshots are added afterwards. Clearing should stop the migration and remove the old file. `remove_before` needs the same care.\n3. If a `.meta.json` file can't be read, `load()` deletes its data file as an orphan. Please keep the data in that case.\n\nA test for each would be great.\n",
+          "commit": "702fcc88c679e56882d954d3200655f8ce3dbf40",
+          "id": 6587017183,
+          "state": "CHANGES_REQUESTED",
+          "submitted_at": "2027-01-02T00:34:59Z",
+          "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/852#pullrequestreview-6587017183",
+          "user": "BigBodyCobain"
+        }
+      ],
+      "title": "Keep Time Machine snapshots on disk instead of in memory",
+      "url": "https://github.com/BigBodyCobain/Shadowbroker/pull/852"
+    }
+  ],
+  "upstream": "BigBodyCobain/Shadowbroker"
+}
