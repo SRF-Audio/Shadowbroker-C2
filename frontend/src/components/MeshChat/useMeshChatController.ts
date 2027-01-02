@@ -1297,7 +1297,7 @@ export function useMeshChatController({
     const grew = meshMessages.length > seenMeshCountRef.current;
     seenMeshCountRef.current = meshMessages.length;
     if (grew && !stickToBottomRef.current) setHasNewMeshMessages(true);
-  }, [meshMessages]);
+  }, [meshMessages, stickToBottomRef]);
 
   const jumpToLatestMessage = useCallback(() => {
     setHasNewMeshMessages(false);
