@@ -233,6 +233,8 @@
     {"title": "Read names and runners from repository variables", "kind": "unclassified", "pr": 564, "fork_issues": []},
     {"title": "Judge parity commit by commit for fork-context PRs", "kind": "unclassified", "pr": 567, "fork_issues": []},
     {"title": "Sync fork files with upstream 102a2bf", "kind": "unclassified", "pr": 570, "fork_issues": [569]},
-    {"title": "Check by content that upstream changes are in main", "kind": "unclassified", "pr": 573, "fork_issues": []}
+    {"title": "Check by content that upstream changes are in main", "kind": "unclassified", "pr": 573, "fork_issues": []},
+    {"title": "Bring the six upstream change-request fixes back to fork main", "kind": "unclassified", "pr": 576, "fork_issues": []},
+    {"title": "Open the pin popup from an AI Intel pin row and drag pins between layers", "kind": "fix", "pr": 551, "fork_issues": [6, 21]}
   ]
 }
