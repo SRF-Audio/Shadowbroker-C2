@@ -54,7 +54,6 @@ from services.fetchers.unusual_whales import fetch_unusual_whales  # noqa: F401
 from services.fetchers.earth_observation import (  # noqa: F401
     fetch_earthquakes,
     fetch_firms_fires,
-    fetch_firms_country_fires,
     fetch_space_weather,
     fetch_weather,
     fetch_weather_alerts,
@@ -468,7 +467,6 @@ def update_slow_data():
         fetch_news,
         fetch_earthquakes,
         fetch_firms_fires,
-        fetch_firms_country_fires,
         fetch_weather,
         fetch_space_weather,
         fetch_internet_outages,
@@ -1070,6 +1068,17 @@ def start_scheduler():
         "interval",
         minutes=5,
         id="memory_profile_log",
+        max_instances=1,
+        misfire_grace_time=300,
+    )
+
+    from services.periodic_trim import trim_and_log
+
+    _scheduler.add_job(
+        lambda: _run_task_with_health(trim_and_log, "heap_trim"),
+        "interval",
+        minutes=5,
+        id="heap_trim",
         max_instances=1,
         misfire_grace_time=300,
     )

@@ -833,6 +833,8 @@ def _try_build_fast_delta(
     for key in _DELTA_FAST_KEYS:
         since = client_lv.get(key)
         if since is None:
+            if not server_lv.get(key) and not get_latest_data_subset_refs(key).get(key):
+                continue
             # Client never saw this layer — force full snapshot recovery.
             return None
         patch = compute_layer_row_delta(key, since)

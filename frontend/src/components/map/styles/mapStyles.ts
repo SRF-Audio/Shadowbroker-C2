@@ -263,6 +263,13 @@ export function globeSunLight(date: Date = new Date()): LightSpecification {
 
 export function syncGlobeSky(map: MaplibreMap, globe: boolean): void {
   try {
+    const targetProjection = globe ? 'globe' : 'mercator';
+    if (
+      typeof map.setProjection === 'function' &&
+      map.getProjection?.()?.type !== targetProjection
+    ) {
+      map.setProjection({ type: targetProjection });
+    }
     const current = map.getSky();
     const light = globe ? globeSunLight() : DEFAULT_LIGHT;
     if (JSON.stringify(map.getLight()) !== JSON.stringify(light)) map.setLight(light);
@@ -273,6 +280,27 @@ export function syncGlobeSky(map: MaplibreMap, globe: boolean): void {
     } else if (current && Object.keys(current).length) {
       (map.setSky as (sky?: SkySpecification) => MaplibreMap)(undefined);
     }
+  } catch {
+  }
+}
+
+export interface WebglRecoveryOptions {
+  isGlobe: boolean;
+  theme: string;
+  basemapPalette: BasemapPalette;
+  customLayerIds: readonly string[];
+  ensureCustomLayers?: (map: MaplibreMap) => void;
+}
+
+export function recoverMapWebglContext(map: MaplibreMap, opts: WebglRecoveryOptions): void {
+  try {
+    for (const layerId of opts.customLayerIds) {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+    }
+    if (opts.theme !== 'light') applyBasemapPalette(map, opts.basemapPalette);
+    syncGlobeSky(map, opts.isGlobe);
+    opts.ensureCustomLayers?.(map);
+    map.triggerRepaint?.();
   } catch {
   }
 }

@@ -43,6 +43,7 @@ import {
   CARTO_ATTRIBUTION_HTML,
   OPENFREEMAP_ATTRIBUTION_HTML,
   OSM_ATTRIBUTION_HTML,
+  recoverMapWebglContext,
   syncGlobeSky,
 } from '@/components/map/styles/mapStyles';
 import {
@@ -125,10 +126,14 @@ import {
   svgFireOrange,
   svgFireRed,
   svgFireDarkRed,
+  svgFireRoutine,
+  svgFireBurning,
   svgFireClusterSmall,
   svgFireClusterMed,
   svgFireClusterLarge,
   svgFireClusterXL,
+  svgFireClusterRoutine,
+  svgFireClusterBurning,
   svgPotusPlane,
   svgPotusHeli,
   svgAirlinerCyan,
@@ -299,6 +304,8 @@ import {
   buildSatellitesGeoJSON,
   buildCarriersGeoJSON,
   findSelectedEntity,
+  formatFireAge,
+  formatFireTime,
   buildProximityRingsGeoJSON,
   buildUkraineAlertsGeoJSON,
   buildUkraineAlertLabelsGeoJSON,
@@ -306,6 +313,7 @@ import {
   buildWeatherAlertLabelsGeoJSON,
   buildSarAnomaliesGeoJSON,
   buildSarAoisGeoJSON,
+  type FireProperties,
   type FlightLayerConfig,
 } from '@/components/map/geoJSONBuilders';
 
@@ -510,7 +518,7 @@ function useFeedIds(fc: GeoJSON.FeatureCollection | null, enabled: boolean, abov
 const MaplibreViewer = ({
   activeLayers,
   activeStyle,
-  projection = 'FLAT',
+  projection = 'GLOBE',
   activeFilters,
   filterFitRevision = 0,
   filterHighlightEnabled,
@@ -526,6 +534,7 @@ const MaplibreViewer = ({
   onRightClick,
   regionDossier,
   regionDossierLoading,
+  onQueryRegionImagery,
   onViewStateChange,
   measureMode,
   onMeasureClick,
@@ -1229,10 +1238,14 @@ const MaplibreViewer = ({
       loadImg('fire-orange', svgFireOrange);
       loadImg('fire-red', svgFireRed);
       loadImg('fire-darkred', svgFireDarkRed);
+      loadImg('fire-routine', svgFireRoutine);
+      loadImg('fire-burning', svgFireBurning);
       loadImg('fire-cluster-sm', svgFireClusterSmall);
       loadImg('fire-cluster-md', svgFireClusterMed);
       loadImg('fire-cluster-lg', svgFireClusterLarge);
       loadImg('fire-cluster-xl', svgFireClusterXL);
+      loadImg('fire-cluster-routine', svgFireClusterRoutine);
+      loadImg('fire-cluster-burning', svgFireClusterBurning);
       // Data center icon
       loadImg('datacenter', svgDataCenter);
       // Power plant icon
@@ -1290,6 +1303,7 @@ const MaplibreViewer = ({
     if (theme !== 'light') applyBasemapPalette(e.target, basemapPalette);
     initializeMap(e.target);
     syncGlobeSky(e.target, isGlobe);
+    ensureAltitudeLayerRef.current?.(e.target);
     setMapReady(true);
   }, [initializeMap, theme, basemapPalette, isGlobe]);
 
@@ -1307,6 +1321,37 @@ const MaplibreViewer = ({
     if (theme !== 'light') applyBasemapPalette(map, basemapPalette);
     syncGlobeSky(map, isGlobe);
   }, [isGlobe, theme, basemapPalette]);
+
+  const webglRecoveryOptsRef = useRef({ isGlobe, theme, basemapPalette });
+  useEffect(() => {
+    webglRecoveryOptsRef.current = { isGlobe, theme, basemapPalette };
+  }, [isGlobe, theme, basemapPalette]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current?.getMap();
+    const canvas = map?.getCanvas?.();
+    if (!map || !canvas) return;
+    const onLost = (evt: Event) => {
+      evt.preventDefault();
+    };
+    const onRestored = () => {
+      const opts = webglRecoveryOptsRef.current;
+      recoverMapWebglContext(map, {
+        isGlobe: opts.isGlobe,
+        theme: opts.theme,
+        basemapPalette: opts.basemapPalette,
+        customLayerIds: [ALTITUDE_LAYER_ID, GLOBE_NIGHT_LAYER_ID],
+        ensureCustomLayers: (m) => ensureAltitudeLayerRef.current?.(m),
+      });
+    };
+    canvas.addEventListener('webglcontextlost', onLost, false);
+    canvas.addEventListener('webglcontextrestored', onRestored, false);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onLost, false);
+      canvas.removeEventListener('webglcontextrestored', onRestored, false);
+    };
+  }, [mapReady]);
 
 
 
@@ -3192,6 +3237,10 @@ const MaplibreViewer = ({
             cartoApiKey ? CARTO_ATTRIBUTION_HTML : OPENFREEMAP_ATTRIBUTION_HTML,
             '<a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol (ODbL)</a>',
             '<a href="https://opensky-network.org" target="_blank" rel="noopener">OpenSky</a>',
+            '<a href="https://avioadsb.org" target="_blank" rel="noopener">Data: AvioADSB (CC BY-NC 4.0)</a>',
+            '<a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>',
+            '<a href="https://airframes.io" target="_blank" rel="noopener">Airframes.io</a>',
+            '<a href="https://portal.swim.faa.gov" target="_blank" rel="noopener">FAA SWIM SCDS (non-operational)</a>',
             '<a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a>',
             '<a href="https://aisstream.io" target="_blank" rel="noopener">aisstream.io</a>',
             '<a href="https://meshtastic.liamcottle.net" target="_blank" rel="noopener">Meshtastic map by Liam Cottle</a>',
@@ -3351,30 +3400,46 @@ const MaplibreViewer = ({
           cluster={true}
           clusterRadius={40}
           clusterMaxZoom={10}
+          clusterProperties={{
+            fresh: ['+', ['get', 'fresh']],
+            burning: ['+', ['get', 'burning']],
+          }}
         >
-          {/* Cluster fire icons — flame shape to differentiate from Global Incidents circles */}
           <Layer
             id="firms-clusters"
             type="symbol"
             filter={['has', 'point_count']}
             layout={{
               'icon-image': [
-                'step',
-                ['get', 'point_count'],
-                'fire-cluster-sm',
-                10,
-                'fire-cluster-md',
-                50,
-                'fire-cluster-lg',
-                200,
-                'fire-cluster-xl',
+                'case',
+                ['>', ['get', 'burning'], 0],
+                'fire-cluster-burning',
+                [
+                  'step',
+                  ['get', 'fresh'],
+                  'fire-cluster-routine',
+                  1,
+                  'fire-cluster-sm',
+                  10,
+                  'fire-cluster-md',
+                  50,
+                  'fire-cluster-lg',
+                  200,
+                  'fire-cluster-xl',
+                ],
               ],
-              'icon-size': ['step', ['get', 'point_count'], 1.0, 10, 1.1, 50, 1.2, 200, 1.3],
+              'icon-size': ['step', ['get', 'fresh'], 1.0, 10, 1.1, 50, 1.2, 200, 1.3],
+              'symbol-sort-key': ['+', ['get', 'fresh'], ['*', ['get', 'burning'], 100000]],
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
-              'text-field': '{point_count_abbreviated}',
+              'text-field': [
+                'case',
+                ['any', ['==', ['get', 'fresh'], 0], ['==', ['get', 'fresh'], ['get', 'point_count']]],
+                ['to-string', ['get', 'point_count_abbreviated']],
+                ['to-string', ['get', 'fresh']],
+              ],
               'text-font': ['Noto Sans Bold'],
-              'text-size': ['step', ['get', 'point_count'], 9, 10, 10, 50, 11, 200, 12],
+              'text-size': ['step', ['get', 'fresh'], 9, 10, 10, 50, 11, 200, 12],
               'text-offset': [0, 0.15],
               'text-allow-overlap': true,
             }}
@@ -3392,6 +3457,7 @@ const MaplibreViewer = ({
             layout={{
               'icon-image': ['get', 'iconId'],
               'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.4, 5, 0.6, 8, 0.8, 12, 1.0],
+              'symbol-sort-key': ['+', ['get', 'fresh'], ['get', 'burning']],
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
             }}
@@ -7264,6 +7330,38 @@ const MaplibreViewer = ({
             );
           })()}
 
+        {selectedEntity?.type === 'firms_fire' &&
+          (() => {
+            const fire = selectedEntity.extra as FireProperties | undefined;
+            if (!fire) return null;
+            const days = fire.earlier_days;
+            const accent = fire.fresh ? '#f97316' : '#9ca3af';
+            return (
+              <Popup longitude={fire.lng} latitude={fire.lat} closeButton={false} closeOnClick={false} onClose={() => onEntityClick?.(null)} className="threat-popup" maxWidth="260px">
+                <div className="map-popup bg-[#1a1035] min-w-[180px]" style={{ borderColor: `${accent}66` }}>
+                  <div className="map-popup-title pb-1" style={{ color: accent, borderBottom: `1px solid ${accent}33` }}>
+                    {days === undefined ? 'FIRE' : fire.fresh ? 'NEW HEAT' : 'ROUTINE HEAT'}
+                  </div>
+                  <div className="map-popup-row">Last seen: <span className="text-white">{formatFireAge(fire.acq_date, fire.acq_time)} ({formatFireTime(fire.acq_date, fire.acq_time)})</span></div>
+                  {fire.first_date && fire.first_time && `${fire.first_date}${fire.first_time}` !== `${fire.acq_date}${fire.acq_time}` && (
+                    <div className="map-popup-row">First seen: <span className="text-white">{formatFireAge(fire.first_date, fire.first_time)}</span></div>
+                  )}
+                  <div className="map-popup-row">Power: <span className="text-white">{fire.frp.toFixed(1)} MW</span></div>
+                  <div className="map-popup-row">Confidence: <span className="text-white">{fire.confidence}</span></div>
+                  {days !== undefined && (
+                    <div className="map-popup-row">Hot here earlier this week: <span className="text-white">{days === 0 ? 'no' : `${days} ${days === 1 ? 'day' : 'days'}`}</span></div>
+                  )}
+                  {fire.satellite && <div className="map-popup-row">Satellite: <span className="text-white">{fire.satellite}</span></div>}
+                  {fire.live && <div className="map-popup-row">The spot can be off by a few miles</div>}
+                  {!fire.fresh && <div className="map-popup-row">Likely a gas flare or a factory</div>}
+                  <div className="mt-1.5 text-[10px] tracking-wider" style={{ color: `${accent}99` }}>
+                    HEAT SEEN BY SATELLITE — NASA FIRMS
+                  </div>
+                </div>
+              </Popup>
+            );
+          })()}
+
         {/* Volcano popup */}
         {selectedEntity?.type === 'volcano' &&
           (() => {
@@ -7958,6 +8056,8 @@ const MaplibreViewer = ({
               lat={selectedEntity.extra.lat}
               lng={selectedEntity.extra.lng}
               onClose={() => onEntityClick(null)}
+              placeName={regionDossier.local?.name || regionDossier.location?.display_name}
+              onQueryImagery={onQueryRegionImagery}
             />
           )}
 

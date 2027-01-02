@@ -18,8 +18,13 @@ function loadTrackedCatalog(): Promise<TrackedCatalog> {
     pending = fetch(`${API_BASE}/api/tracked/catalog`)
       .then((res) => {
         if (!res.ok) throw new Error(`catalog ${res.status}`);
-        return res.json() as Promise<TrackedCatalog>;
+        return res.json() as Promise<Partial<TrackedCatalog>>;
       })
+      .then((value) => ({
+        categories: Array.isArray(value?.categories) ? value.categories : [],
+        operators: Array.isArray(value?.operators) ? value.operators : [],
+        source: value?.source ?? null,
+      }))
       .catch(() => {
         pending = null;
         return EMPTY_CATALOG;

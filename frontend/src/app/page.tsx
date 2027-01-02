@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { motion } from '@/lib/motion';
-import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Target, Clock } from 'lucide-react';
 import WorldviewLeftPanel from '@/components/WorldviewLeftPanel';
 
 import NewsFeed from '@/components/NewsFeed';
@@ -132,7 +132,7 @@ export default function Dashboard() {
   }, [selectedEntity]);
   const [trackedSdr, setTrackedSdr] = useState<KiwiSDR | null>(null);
   const [trackedScanner, setTrackedScanner] = useState<Scanner | null>(null);
-  const { regionDossier, regionDossierLoading, handleMapRightClick } = useRegionDossier(
+  const { regionDossier, regionDossierLoading, handleMapRightClick, queryRegionImagery } = useRegionDossier(
     selectedEntity,
     setSelectedEntity,
   );
@@ -274,8 +274,13 @@ export default function Dashboard() {
 
   // SSR/hydration cannot read localStorage in useState — load saved UI prefs after mount.
   useEffect(() => {
-    setActiveLayers(loadActiveLayers());
-    setActiveStyle(loadMapStyle());
+    const hydratedStyle = loadMapStyle();
+    const hydratedLayers = loadActiveLayers();
+    if (hydratedStyle === 'SATELLITE') {
+      hydratedLayers.highres_satellite = true;
+    }
+    setActiveLayers(hydratedLayers);
+    setActiveStyle(hydratedStyle);
     const restoredFilters = loadActiveFilters();
     setLiveDataFilterActive(hasActiveFilter(restoredFilters));
     setMapProjection(loadMapProjection());
@@ -760,6 +765,7 @@ export default function Dashboard() {
             onRightClick={handleMapRightClick}
             regionDossier={regionDossier}
             regionDossierLoading={regionDossierLoading}
+            onQueryRegionImagery={queryRegionImagery}
             onViewStateChange={setMapView}
             measureMode={measureMode}
             onMeasureClick={handleMeasureClick}
@@ -1000,8 +1006,8 @@ export default function Dashboard() {
               {/* FIND / LOCATE */}
               <div className="flex-shrink-0">
               <FindLocateBar
-                onLocate={(lat, lng, _entityId, _entityType) => {
-                  setFlyToLocation({ lat, lng, ts: Date.now() });
+                onLocate={(lat, lng, _entityId, _entityType, bounds) => {
+                  setFlyToLocation({ lat, lng, bounds, ts: Date.now() });
                 }}
                 onFilter={(filterKey, value) => {
                     setActiveFilters((prev) => {
@@ -1079,7 +1085,6 @@ export default function Dashboard() {
                     Swap 1 / 2
                   </button>
                 )}
-                {/* LOCATE BAR + VOICE MIC — flex row wrap (§5.1) */}
                 <div className="relative flex items-center gap-2 self-stretch">
                   {(bullseyes.primary || bullseyes.secondary) && (
                     <div className="flex items-center gap-2">
@@ -1091,6 +1096,30 @@ export default function Dashboard() {
                     onLocate={(lat, lng, bounds) => setFlyToLocation({ lat, lng, bounds, ts: Date.now() })}
                     onOpenChange={setLocateBarOpen}
                   />
+                  {!locateBarOpen && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const b = viewBoundsRef.current;
+                        let lat = mouseCoords?.lat ?? mapView.latitude;
+                        let lng = mouseCoords?.lng ?? 0;
+                        if (b) {
+                          lat = (b.south + b.north) / 2;
+                          lng = b.west <= b.east ? (b.west + b.east) / 2 : (((b.west + b.east + 360) / 2 + 180) % 360) - 180;
+                        }
+                        void handleMapRightClick({ lat, lng });
+                      }}
+                      aria-label="Open 44-Year Satellite Time Machine (or right-click anywhere on the map)"
+                      title="Right-click anywhere on the map — or click here for the current view — to open the 44-Year Satellite Time Machine (Present → 1982)"
+                      className="sb-chip flex items-center gap-2 px-3.5 py-2 text-[11px] font-mono tracking-[0.13em] uppercase text-cyan-300 hover:text-cyan-100 whitespace-nowrap"
+                    >
+                      <Clock size={12} aria-hidden="true" />
+                      <span>Time Machine</span>
+                      <span className="hidden xl:inline text-[10px] tracking-[0.1em] text-[var(--text-muted)]">
+                        · Right-click map
+                      </span>
+                    </button>
+                  )}
                   <div className={locateBarOpen ? 'max-[1759px]:hidden' : ''}>
                     <ErrorBoundary name="VoiceMicButton">
                       <VoiceMicButton />
