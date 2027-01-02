@@ -231,6 +231,7 @@
     {"title": "Start upstream runs from Upstream Ready board cards", "kind": "unclassified", "pr": 556, "fork_issues": []},
     {"title": "Add the parity engine that decides from git merges whether upstream holds each fork change", "kind": "unclassified", "pr": 561, "fork_issues": []},
     {"title": "Read names and runners from repository variables", "kind": "unclassified", "pr": 564, "fork_issues": []},
-    {"title": "Judge parity commit by commit for fork-context PRs", "kind": "unclassified", "pr": 567, "fork_issues": []}
+    {"title": "Judge parity commit by commit for fork-context PRs", "kind": "unclassified", "pr": 567, "fork_issues": []},
+    {"title": "Sync fork files with upstream 102a2bf", "kind": "unclassified", "pr": 570, "fork_issues": [569]}
   ]
 }
